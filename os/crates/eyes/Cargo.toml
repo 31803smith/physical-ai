@@ -64,9 +64,8 @@ pai-camera = { path = "../camera" }
 # The camera worker's boot and its operations' clock (`BootId`, `MonoTime`),
 # and the required-face trial's boots.
 pai-turn-owner = { path = "../turn-owner" }
-# The effective user a private folder is checked against (`process`), and
-# pai-npu's faces socket (`net`).
-rustix = { version = "=1.1.5", features = ["process", "net"] }
+# The effective user a private folder is checked against (`process`).
+rustix = { version = "=1.1.5", features = ["process"] }
 
 # A photo's parts on the bus's eyes/photo (`photo_parts`), and the
 # recorded bus messages a replay test reads.
