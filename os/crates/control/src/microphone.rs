@@ -718,7 +718,10 @@ mod tests {
             rig.microphone.stream("c_1", false, rig.events()).unwrap(),
             json!({"stream": "off"})
         );
-        rig.ears.send(block(13)).unwrap();
+        // With the last stream off the listener may already have dropped its
+        // end (CI, train 29 shard 1): a block then has nowhere to go, which is
+        // the point, so a failed send is as good as an unheard one.
+        let _ = rig.ears.send(block(13));
         settle();
         assert_eq!(rig.frames().len(), 3);
         assert_eq!(rig.last_event(), None);
