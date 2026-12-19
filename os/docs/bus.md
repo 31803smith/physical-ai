@@ -737,7 +737,12 @@ receipt with the caller's unit, outcome, sizes and duration.
 The `voice/say` and `tasks/run` actions send the words through a private
 goal service. Keep the words out of feedback, status, cancellation and
 results. The `actions/call`, `schedule/call` and `eyes/who` services also
-use private calls.
+use private calls. So does `camera/reauthorize`, the eyes' ask of their root
+camera helper (#10152, [eyes.md](eyes.md), "The camera's helper"), though it
+carries nothing personal: a private call is the one that checks both ends,
+the helper taking asks only from `pai-eyes.service` and the eyes sending
+only to root's service socket and taking answers only from
+`pai-eyes-camera-helper.service`.
 
 A caller may give a call up while it waits (`Client::call_while`, which
 reads whether the call is still wanted every 20 ms, `KEEP_EVERY`): it ends
@@ -828,7 +833,10 @@ and a Linux test build that had it would not compile), and no product service li
 Programs add bus endpoints alongside existing sockets. Each caller moves
 after checks in the virtual lamp and on a lamp. The socket can go when
 its last caller has moved. Secrets, locks and leases that carry no data,
-camera device access and read-only settings stay off the bus.
+camera device access and read-only settings stay off the bus. An ask
+about the camera's device is no device access: the eyes' ask to
+re-authorize it went onto the bus (`camera/reauthorize`, #10152), while
+the device itself stays the helper's and its lock the eyes'.
 
 ## Bus design decisions
 
