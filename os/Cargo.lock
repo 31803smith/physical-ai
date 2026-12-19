@@ -3872,6 +3872,7 @@ dependencies = [
 name = "pai-vision-eval"
 version = "0.1.0"
 dependencies = [
+ "pai-env",
  "pai-ipc",
  "serde",
  "serde_json",

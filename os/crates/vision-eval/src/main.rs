@@ -520,7 +520,7 @@ fn count_down(seconds: u32, input: &Input) -> bool {
 
 /// Ask the eyes to remember `id`; their one-line answer, or what failed.
 fn ask_to_remember(service: &'static str, id: &str) -> String {
-    let root = std::env::var_os("PAI_BUS_ROOT")
+    let root = pai_env::var_os("PAI_BUS_ROOT")
         .map(PathBuf::from)
         .filter(|root| root.is_absolute())
         .unwrap_or_else(|| PathBuf::from(pai_ipc::eyes_who::DEFAULT_ROOT));
