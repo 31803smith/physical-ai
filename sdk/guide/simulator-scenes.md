@@ -120,6 +120,12 @@ camera shows in place of a vision model. Each `work/mail` message is a one-time 
 A goal with `"mentions": ["break", "fresh air"]` passes only when the robot's
 `voice/said` text contains one of those words, in any case.
 
+`"after": "photo/take"` counts only what comes once that topic has been sent,
+such as a message with the photo after the photo. Add `"first": true` and only
+the first message on the topic after each `after` is judged: `"topic":
+"world/state", "after": "photo/take", "first": true` reads the state that comes
+right after each photo, not one that comes later.
+
 ## Connect a client
 
 Call `sim/scene` or `sim/play` with `{}` for the corresponding list. Send

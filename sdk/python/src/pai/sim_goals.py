@@ -16,11 +16,15 @@ class Goal:
         self.count = 0
         self.windows = set()
         self.broken = False
+        # "after": only what comes once this topic has been sent (a message with the photo, after the photo).
+        self.ready = "after" not in spec
 
     def observe(self, t, topic, data):
         g = self.spec
         if self.status != "pending" or t < self.start or "same" in g:
             return
+        if topic == g.get("after"):
+            self.ready = True
         # A gesture finishing on the body clock may belong to an earlier moment.
         if topic == "body/gesture" and (not matches(data, {"state": "began"}) or data.get("name") == "idle"):
             return
@@ -29,8 +33,12 @@ class Goal:
                 self.broken = True
             return
         topics = g["topic"]
-        if topic not in (topics if isinstance(topics, list) else [topics]):
+        if topic not in (topics if isinstance(topics, list) else [topics]) or not self.ready:
             return
+        # "first" (with "after"): only the first message on the topic after each "after" is judged, so a state that
+        # comes later cannot stand in for the one at the moment it was sent.
+        if g.get("first"):
+            self.ready = False
         good = matches(data, g.get("is", {}))
         text = str(data.get("text", "")) if isinstance(data, dict) else ""
         if g.get("question") and not text.rstrip().endswith("?"):
