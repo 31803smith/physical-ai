@@ -2271,7 +2271,7 @@ fn run(arguments: Arguments) -> Result<bool, Box<dyn std::error::Error>> {
                 quiet
             })
         {
-            pai_body::seat_say::ask(std::path::Path::new(pai_body::seat_say::SOCKET), line);
+            pai_body::seat_say::ask_on_bus(line);
         }
         if let Some((peaks, today)) = peaks.as_mut() {
             let [pitch, roll, yaw] = glimpse.loads;

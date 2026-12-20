@@ -1384,8 +1384,9 @@ Always on in the product's body (#4899, after lamp-52e6's runs on #4501;
   again by itself once it reads under 50 for 5 min, or when its head is
   held a second` (`Glimpse::seat_rests`).
 - **A seat says one line** (the seat's cooling, `src/seat_say.rs`).
-  As a seat begins, pai-body asks the voice's say service
-  (`/run/pai-say/say.sock`, `"exact": true`, the first stand's way) for
+  As a seat begins, pai-body asks the voice's say service, as a goal on
+  its `voice/say` bus action (`seat_say::ask_on_bus`, which takes
+  `pai-body.service` as `pai`; `"exact": true`, no longer on `say.sock`) for
   one fixed line, said in the owner's language (`language::FIXED_LINES`):
   "I'm a bit warm, so I'll rest a little while." only when it will stand by
   itself, and "I need a rest. Hold my head a second when you'd like me
