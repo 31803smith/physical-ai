@@ -17,9 +17,24 @@ const BAD: &str = "unverified product unit inventory";
 /// No lamp has a unit of that name, so the move adds each
 /// ([`super::graph::Graph::adding_unit`]): its file and its link into the
 /// target, both withdrawn by a return. 21233's camera socket and template
-/// have no new unit: the move leaves them as they are, as a round leaves a
-/// unit its build no longer carries.
+/// have no new unit: the move retires them ([`RETIRED`]).
 pub(super) const ADDED: &[&str] = &["lamp-eyes-camera-helper.service"];
+/// 21233's units no build carries now (#10152: the eyes' camera socket and
+/// its template, whose helper answers the bus). Left as found they would
+/// fail at every boot after the move, because the socket's
+/// `SocketGroup=lampos` names the group the move renames to `pai` (Bench M2,
+/// #10966 c7877596855). So the move retires each one it finds: its file and
+/// its activation links, saved as originals with nothing in their place
+/// ([`super::graph::Graph::retiring`]); its old drop-ins are parked as found
+/// with the rest. A return puts them back as found. Never started as a part:
+/// it has no new name.
+pub(super) const RETIRED: &[&str] = &["lamp-eyes-camera.socket", "lamp-eyes-camera@.service"];
+
+/// Whether an activation link names a [`RETIRED`] unit.
+pub(super) fn retired_link(link: &str) -> bool {
+    link.rsplit_once('/')
+        .is_some_and(|(_, name)| RETIRED.contains(&name))
+}
 type Triple = (&'static str, &'static str, &'static str);
 
 pub(super) fn rows() -> Result<Vec<Triple>, String> {
@@ -120,7 +135,9 @@ fn original(dir: &std::os::fd::OwnedFd, name: &str, owner: u32) -> Result<Option
     let file = match openat(dir, name, flags, Mode::empty()) {
         Ok(fd) => fs::File::from(fd),
         Err(rustix::io::Errno::NOENT)
-            if matches!(name, "lampos.slice" | "lamp-region.path") || ADDED.contains(&name) =>
+            if matches!(name, "lampos.slice" | "lamp-region.path")
+                || ADDED.contains(&name)
+                || RETIRED.contains(&name) =>
         {
             return Ok(None);
         }
@@ -161,7 +178,12 @@ pub(super) fn inspect_originals(
     let owner = fs::symlink_metadata(root).map_err(|_| BAD)?.uid();
     let dir = pai_bus::files::dir(&root.join("etc/systemd/system")).map_err(|_| BAD)?;
     let mut approved = BTreeMap::new();
-    for (from, _, _) in rows()? {
+    let rows = rows()?;
+    let names = rows
+        .iter()
+        .map(|(from, _, _)| *from)
+        .chain(RETIRED.iter().copied());
+    for from in names {
         match original(&dir, from, owner) {
             Ok(Some(text)) => {
                 approved.insert(from.into(), text);
@@ -177,7 +199,11 @@ pub(super) fn inspect_originals(
 /// packaged `[Install]` sections. Pass the recorded selection back on replay.
 pub fn enabled(root: &Path) -> Result<Vec<String>, String> {
     let dir = root.join("etc/systemd/system");
-    let names: BTreeSet<_> = rows()?.into_iter().map(|(old, _, _)| old).collect();
+    let names: BTreeSet<_> = rows()?
+        .into_iter()
+        .map(|(old, _, _)| old)
+        .chain(RETIRED.iter().copied())
+        .collect();
     let mut result = Vec::new();
     for entry in fs::read_dir(&dir).map_err(|_| BAD)? {
         let entry = entry.map_err(|_| BAD)?;
@@ -219,7 +245,11 @@ pub(super) fn validate_activation(
 ) -> Result<(), String> {
     let mut units: Vec<(&str, &str, &str)> = rows()?;
     units.extend_from_slice(generated);
-    let links: Vec<_> = previous.iter().map(String::as_str).collect();
+    let links: Vec<_> = previous
+        .iter()
+        .map(String::as_str)
+        .filter(|link| !retired_link(link))
+        .collect();
     crate::unit::activation::plan(&units, &links)?;
     Ok(())
 }
@@ -233,7 +263,12 @@ pub fn graph<'a>(
 ) -> Result<Graph<'a>, String> {
     let mut units: Vec<_> = rows()?;
     units.extend_from_slice(generated);
-    let links: Vec<_> = previous.iter().map(String::as_str).collect();
+    // A retired unit's links are saved by `Graph::retiring`, not planned.
+    let links: Vec<_> = previous
+        .iter()
+        .map(String::as_str)
+        .filter(|link| !retired_link(link))
+        .collect();
     Graph::new(root, sequence, &units, &links)
 }
 
@@ -286,14 +321,14 @@ mod tests {
             }
             fs::copy(shipped.join(format!("{from}.fixture")), dir.join(from)).unwrap();
         }
-        // The camera helper's 21233 socket and template are no original:
-        // never read, so never refused or kept (#10152).
-        for left in crate::migration::host::tests::LEFT_AS_FOUND {
+        // The camera helper's 21233 socket and template are originals the
+        // move retires (#10152): read and pinned, as every renamed unit.
+        for left in RETIRED {
             fs::copy(shipped.join(format!("{left}.fixture")), dir.join(left)).unwrap();
         }
         let found = originals(&root).unwrap();
-        assert_eq!(found.len(), 59);
-        assert!(!found.keys().any(|name| name.contains("eyes-camera")));
+        assert_eq!(found.len(), 61);
+        assert!(RETIRED.iter().all(|name| found.contains_key(*name)));
         use std::os::unix::fs::{PermissionsExt, symlink};
         let name = "lamp-voice.service";
         let path = dir.join(name);

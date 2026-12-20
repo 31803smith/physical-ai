@@ -6,7 +6,8 @@ use crate::{
 use std::os::unix::fs::symlink;
 const OLD: &str = "tests/fixtures/21233";
 /// 21233's units the move no longer maps (#10152: the camera helper's socket
-/// and template, whose helper is now on the bus): left as found, both ways.
+/// and template, whose helper is now on the bus): retired by the move and
+/// put back by a return (`catalog::RETIRED`).
 pub(in crate::migration) const LEFT_AS_FOUND: [&str; 2] =
     ["lamp-eyes-camera.socket", "lamp-eyes-camera@.service"];
 pub(in crate::migration) fn fixture() -> (tempfile::TempDir, State, Manifest) {
@@ -19,7 +20,7 @@ pub(in crate::migration) fn fixture() -> (tempfile::TempDir, State, Manifest) {
     let units = root.join("etc/systemd/system");
     // 21233's units: each old name the move maps but the one no lamp has
     // (`catalog::ADDED`), and the camera's socket and template, which it no
-    // longer maps and leaves as found (#10152).
+    // longer maps and retires (#10152).
     for name in include_str!("../original-units.txt")
         .lines()
         .filter_map(|line| line.split_ascii_whitespace().next())
@@ -773,8 +774,21 @@ fn image_round_trip_with(on: bool, older: bool, leftover: Option<&str>, boot: bo
         fs::create_dir_all(record.parent().unwrap()).unwrap();
         fs::write(&record, legacy_record).unwrap();
     }
+    // 21233's install enables the camera socket (#10152; Bench M2 on 22641,
+    // #10966 c7877596855): left as found, its `SocketGroup=lampos` failed at
+    // every boot once the move renamed the group. Retired, and put back.
+    let camera = dir.join("sockets.target.wants/lamp-eyes-camera.socket");
+    fs::create_dir_all(camera.parent().unwrap()).unwrap();
+    symlink("../lamp-eyes-camera.socket", &camera).unwrap();
     let mut manager = Manager::default();
     let baseline = capture(&root, &state).unwrap();
+    assert!(
+        baseline
+            .enabled
+            .iter()
+            .any(|link| link == "sockets.target.wants/lamp-eyes-camera.socket")
+    );
+    assert!(!baseline.independent().contains("lamp-eyes-camera.socket"));
     let baseline: Baseline =
         serde_json::from_slice(&serde_json::to_vec(&baseline).unwrap()).unwrap();
     for (old, _) in carried {
@@ -819,6 +833,12 @@ fn image_round_trip_with(on: bool, older: bool, leftover: Option<&str>, boot: bo
         .finish_with(true, &mut manager, || baseline.publish_boot(&root))
         .unwrap();
     baseline.check_return_controls(&root).unwrap();
+    for name in LEFT_AS_FOUND {
+        assert!(fs::symlink_metadata(dir.join(name)).is_err(), "{name}");
+    }
+    // Stopped by the move, not left listening until the next boot.
+    assert!(manager.stops.iter().any(|u| u == "lamp-eyes-camera.socket"));
+    assert!(fs::symlink_metadata(&camera).is_err());
     if boot {
         assert!(manager.stops.iter().any(|u| u == "user@996.service"));
         assert_eq!(
@@ -889,6 +909,11 @@ fn image_round_trip_with(on: bool, older: bool, leftover: Option<&str>, boot: bo
     }
     baseline.verify_restored(&root).unwrap();
     assert_eq!(baseline.originals(&root).unwrap(), units);
+    assert!(LEFT_AS_FOUND.iter().all(|name| units.contains_key(*name)));
+    assert_eq!(
+        fs::read_link(&camera).unwrap(),
+        Path::new("../lamp-eyes-camera.socket")
+    );
     for file in [link, dir.join("pai.slice"), dir.join("pai-region.path")] {
         assert_eq!(
             fs::symlink_metadata(file).unwrap_err().kind(),

@@ -31,8 +31,8 @@ Share only counts and failure labels. Never post the file or raw journal.
   [the rename table](rename-installed.json), including template instances and
   the two old slices the fixed updater still uses. The table still maps 21233's
   `lamp-eyes-camera.socket` and its template, as the rename's record, but the
-  move leaves them as found under their old names (#10152), and the comparison
-  expects them so (`lamp_runtime.LEFT_AS_FOUND`). The unit the move adds,
+  move retires both (#10152), so the comparison neither requires them after it
+  nor allows one left behind (`lamp_runtime.RETIRED`). The unit the move adds,
   `pai-eyes-camera-helper.service`, is never counted as extra (`ADDED`). On installed lamps,
   `lamp-journal-setup.timer` and `lamp-journal-setup.service` keep their names.
   An active `lampos-voice.slice`

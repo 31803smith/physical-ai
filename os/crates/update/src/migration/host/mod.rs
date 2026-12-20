@@ -208,7 +208,10 @@ impl Baseline {
             .iter()
             .filter_map(|link| {
                 let (_, name) = link.split_once('/')?;
-                (name != "lampos.target" && !name.ends_with(".slice")).then(|| name.to_owned())
+                (name != "lampos.target"
+                    && !name.ends_with(".slice")
+                    && !catalog::RETIRED.contains(&name))
+                .then(|| name.to_owned())
             })
             .collect()
     }
@@ -296,6 +299,16 @@ impl Baseline {
         for old in catalog::ADDED {
             graph = graph.adding_unit(old)?;
         }
+        // Only a baseline whose inventory pinned them retires them.
+        let retired: Vec<&str> = match &self.inventory {
+            Inventory::Files(saved) => catalog::RETIRED
+                .iter()
+                .copied()
+                .filter(|name| saved.contains_key(*name))
+                .collect(),
+            Inventory::Legacy(_) => Vec::new(),
+        };
+        graph = graph.retiring(&retired, &self.enabled);
         graph.original_links = Some(self.enabled.clone());
         graph.sdk = self.sdk;
         if let Some(present) = self.sysstat {

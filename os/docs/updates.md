@@ -2843,15 +2843,22 @@ or newer") until it is installed again. The test:
 
 ### A unit a build no longer carries
 
-No round removes a unit, and neither does the move to the new names: a unit
-the lamp has that the build no longer carries is left as it is, enabled or
-not. The first such units are the eyes' camera socket and its template
-(#10152): their helper now answers the bus's `camera/reauthorize` from its
-own resident unit, `pai-eyes-camera-helper.service`, which a round adds as
-any new part ("A part added over the air", below) and the move adds as an
-older lamp's region watch (`catalog::ADDED`, "Preparing and reversing private state" below). A lamp
-updated from an older build therefore keeps `pai-eyes-camera.socket` (or
-21233's `lamp-eyes-camera.socket`) listening, with its template. That
+No round removes a unit: a unit the lamp has that the build no longer
+carries is left as it is, enabled or not. The first such units are the eyes'
+camera socket and its template (#10152): their helper now answers the bus's
+`camera/reauthorize` from its own resident unit,
+`pai-eyes-camera-helper.service`, which a round adds as any new part ("A part
+added over the air", below) and the move adds as an older lamp's region watch
+(`catalog::ADDED`, "Preparing and reversing private state" below).
+
+The move to the new names retires 21233's `lamp-eyes-camera.socket` and
+`lamp-eyes-camera@.service` (`catalog::RETIRED`, `Graph::retiring`): each
+file it finds and the socket's `sockets.target.wants` link are saved as
+originals with nothing in their place, and a return puts them back as found.
+Left as found, the socket failed at every boot after the move, since its
+`SocketGroup=lampos` names the group the move renames to `pai` (Bench M2 on
+22641, #10966). A lamp updated by rounds from an older build of the new names
+keeps `pai-eyes-camera.socket` listening, with its template. That
 leftover is inert: the socket has `Accept=yes`, so a connection starts only
 the template, whose command (`pai-eyes reauthorize-camera`) the new eyes
 binary no longer has, and which ends refused, answering nothing and never

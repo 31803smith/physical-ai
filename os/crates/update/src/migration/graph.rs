@@ -259,6 +259,26 @@ impl<'a> Graph<'a> {
         Ok(self)
     }
 
+    /// 21233's units no build carries now ([`super::catalog::RETIRED`]):
+    /// each activation link the baseline recorded and each file it found,
+    /// saved as originals with nothing in their place, before the grant.
+    /// Staging pins each one's bytes, as for every original; their old
+    /// drop-ins (the template's exit note) are parked as found with every
+    /// other old drop-in. A return puts them back (files first, then links),
+    /// and replay decides from the same journaled baseline, never the live
+    /// tree.
+    pub(super) fn retiring(mut self, files: &[&str], links: &[String]) -> Self {
+        let steps: Vec<(String, Action<'a>)> = links
+            .iter()
+            .filter(|link| super::catalog::retired_link(link))
+            .map(|link| (link.clone(), Action::Save))
+            .chain(files.iter().map(|&file| (file.to_owned(), Action::Save)))
+            .collect();
+        let grant = self.actions.len() - 1;
+        self.actions.splice(grant..grant, steps);
+        self
+    }
+
     /// A compatibility alias also inherits its old systemd drop-ins.
     /// Journal only product hooks. The updater and its fallback stay put.
     /// Call after adding units absent from the pinned original inventory.
@@ -586,6 +606,19 @@ impl<'a> Graph<'a> {
         before_publish: impl FnOnce() -> Result<(), String>,
     ) -> Result<(), String> {
         self.fence.prepare(reserve, manager)?;
+        // A retired socket is no part of the fence: stopped here, before its
+        // file goes aside, or it listens under its old name until the next
+        // boot. Its template's instances end with their one ask. A stop that
+        // fails (a replay after the file went aside) holds nothing back: the
+        // socket is gone at the next boot either way.
+        for (name, action) in &self.actions {
+            if matches!(action, Action::Save)
+                && !name.contains('@')
+                && super::catalog::RETIRED.contains(&name.as_str())
+            {
+                let _ = manager.stop(name);
+            }
+        }
         if let Some(plan) = self.late {
             plan.verify(&self.fence.root)?;
         }
