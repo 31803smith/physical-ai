@@ -1597,17 +1597,24 @@ class FakeRing:
             said = ("light/outranked", {"source": source, "by": shown[0] if shown else self.by})
         threading.Timer(0.05 if self.fast else 0.35, self.bridge.emit, said).start()
 
+    def reset_claims(self) -> None:
+        """Release outstanding light claims before loading a fresh practice scene."""
+        with self._lock:
+            self._held.clear()
+
     def _showing(self) -> None:
         """What it shows, said about every 0.8 s as the robot does (1.2 a second), and light/reached
         again about every 4 s while a light of a program shows."""
         tick = 0
         while not self.bridge._closed.wait(RING_TICK):
             tick += 1
-            with self._lock:
-                shown = self._shown(self._now())
-            self.bridge.emit("light/drawn", shown[1] if shown else self.bridge.kept["light/state"], keep=True)
-            if shown is not None and tick % RING_REPEAT == 0 and self.says == "reached":
-                self.bridge.emit("light/reached", {"source": shown[0], "light": shown[1]})
+            # A practice reset must not land between choosing a claim and drawing it.
+            with self.bridge.lock:
+                with self._lock:
+                    shown = self._shown(self._now())
+                self.bridge.emit("light/drawn", shown[1] if shown else self.bridge.kept["light/state"], keep=True)
+                if shown is not None and tick % RING_REPEAT == 0 and self.says == "reached":
+                    self.bridge.emit("light/reached", {"source": shown[0], "light": shown[1]})
 
 
 # think/slow's answers, as the robot's agent gives them on the bridge.

@@ -243,6 +243,8 @@ def _parser(json_errors: bool = False, moving: bool = False) -> argparse.Argumen
         sub.set_defaults(run=run)
         return sub
 
+    from . import env_cli
+    env_cli.register(commands)
     command("robots", _robots, "list nearby robots with their kind and address")
     use = command("use", _use, "remember a verified robot for future commands")
     choice = use.add_mutually_exclusive_group(required=True)
@@ -1227,7 +1229,7 @@ def _sim(args: argparse.Namespace) -> int:
         testing.FakeBody(bridge, drop=True, why="dropped: held by a hand", reason="a hand holds it")
     else:
         testing.FakeBody(bridge)
-    testing.FakeRing(bridge)
+    ring = testing.FakeRing(bridge)
     # --fast is for tests and CI: it never spends a key's allowance.
     relay, relay_notes = (None, []) if args.fast else sim_relay.find()
     if args.fast:
@@ -1242,7 +1244,10 @@ def _sim(args: argparse.Namespace) -> int:
     testing.SimApps(bridge, programs_by=args.programs_by)  # pai deploy runs a program here, as on a robot
     testing.seed_catalog(bridge)  # last: every other topic of the reference, with its example
     sim_services.SimServices(bridge)  # last: every other service in the reference
-    sim_senses.room(bridge)
+    player = sim_senses.room(bridge)
+    if args.mirror and player is not None and not trust:
+        from . import env_output
+        env_output.install_actions(bridge, player, ring)
     browser = sim_browser.install(bridge, relay)
     sim_senses.camera(bridge, card=not args.fast)
     if not args.fast:

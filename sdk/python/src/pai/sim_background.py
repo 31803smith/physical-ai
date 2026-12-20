@@ -127,6 +127,8 @@ def _start(options: Sequence[str]) -> tuple[dict, bool]:
                 if line.startswith('{"robot"'):
                     ready = json.loads(line)
                     said = {"robot": ready["robot"], "pid": ready.get("pid", child.pid), "log": str(log)}
+                    if "--mirror" in options:
+                        said["mirror"] = options[options.index("--mirror") + 1]
                     (folder() / "sim.json").write_text(json.dumps(said))
                     return said, True
             if child.poll() is not None or time.monotonic() > until:

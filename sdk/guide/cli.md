@@ -336,6 +336,11 @@ export ROBOT=127.0.0.1:8765
 A lamp on another port keeps it at both ends: for `192.0.2.10:9876`, `pai doctor` gives
 `ssh -N -L 9876:127.0.0.1:9876` and `export ROBOT=127.0.0.1:9876`.
 
+## `env` · Practice in a room
+
+See [Practice in a local environment](environments.md) to list rooms, open a
+starter program and run a scenario with the simulated lamp.
+
 ## `sim` · A simulated lamp, with no lamp
 
 Runs a virtual lamp on this computer until Ctrl-C. A test stand-in: the [simulated lamp](../README.md#1-set-up) is closer. Run:
