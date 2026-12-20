@@ -64,8 +64,9 @@ how the lamp is (needs, mood, body), how the person is (mood, focus), and what t
 3. **Fast feelings and mood everywhere (amygdala, the dials).** Light and posture react to how a person sounds and
    looks in about 0.3 s, before any words. The voice reads the lamp's mood too: its length and its tone.
 4. **The body answers first (cerebellum).** People reply in about 0.2 s, because they predict the end of a
-   sentence. The lamp's first sound took 1.25 s at the median in the release gate of 15 December. A nod or a pulse
-   of light at 0.2 s, then the words.
+   sentence. The lamp's first sound came 4.2 s after the person stopped, at the median, on 11 December (#9658); the
+   release gate's 1.25 s of 15 December is timed from the final words, not from the person stopping. A nod or a
+   pulse of light at 0.2 s, then the words.
 5. **An idle mind and a fuller sleep (default mode, hippocampus).** Alone: connect memories, prepare tomorrow,
    keep one thought to share. At night: keep what mattered and let the rest fade.
 6. **Noticing its own mistakes (anterior cingulate).** Catch "that went badly" as it happens (the person repeats
