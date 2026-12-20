@@ -1,5 +1,6 @@
 # The PM's rulings that let a new keep or own entry onto paths.tsv (#10303, the PM's c7648232790), or a move entry
-# become keep (a service, c7688637392):
+# become keep (a service, c7688637392), or a moved entry the code still binds and dials become move again
+# (the PM, c7879222928):
 # comment<TAB>path<TAB>kind<TAB>what was ruled. Added only with the PM's ruling, read in the pull request that adds it.
 c7643304063	/run/pai-eyes-image/camera.jpg	keep	camera.jpg is kept until the frame ring lands (the PM, 12 Dec 10:21)
 c7643304063	/run/pai-eyes-image	own	camera.jpg's own folder, as the PM read it (c7648232790)
@@ -13,3 +14,4 @@ c7722683408	/run/pai-eyes/permit.sock	keep	a service with a caller check, the ca
 c7765367041	/run/pai-records	own	the records program's own report folder, renamed into this family with the installed names (PM ruling #10966 c7765367041)
 c7765367041	/run/pai-records/last.json	own	the records program's own last report (PM ruling #10966 c7765367041)
 c7765367041	/run/pai-schedule	own	the schedule's own folder (PM ruling #10966 c7765367041)
+c7879222928	/run/pai-skills/call.sock	move	listed moved, but pai-skills still binds it (--tools-dir /run/pai-skills) and pai-voice and pai-tasks dial it: the path guard's wrong row (the PM, 20 Dec 09:45)
