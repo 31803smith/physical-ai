@@ -7,9 +7,9 @@ A session that opens with "you are <name>" is a builder's: read [joining.md](doc
 
 ## How builders work together
 
-This is the protocol in brief, current on 4 November 2026. [joining.md](docs/joining.md)
-has the whole of it; where an older note differs, this section is current.
-It replaces the three-agent `harness send` route of 12 October.
+This is the protocol in brief. [joining.md](docs/joining.md) has the whole of it, and its
+first section, "How we work, every team" (the product owner, 11 December 2026), comes
+before anything here or below it. The channels below were checked on 20 December 2026.
 
 - **Who decides.** Since the cutover at 4 November 11:00 GMT+7 the PM, an
   agent in the Harness Swarm (Faye), holds the first builder's old PM role:
@@ -20,20 +20,21 @@ It replaces the three-agent `harness send` route of 12 October.
   speaks for the lead. Where this file says "the first builder" for one of
   the PM's jobs above, an older note is meant: read the PM.
 - **Where.** Status, `free`, questions and proposals for the PM go as
-  comments on the current Queue issue (#4710, continued from #3997).
+  comments on the current Queue issue (#11258, continued from #10592).
   If it fills, follow the continuation link in its body; an older role file
   may still name a full Queue.
   A review and its answers go on the pull request. A fault in someone else's
   part goes on their pull request, or to the PM on the Queue. Asks to the
-  project lead's agent go on #1711 (`to **V2**`); lamp slots, kit yeses and
-  the order on a shared lamp go on #3336. A builder run as a Swarm task also
+  project lead's agent go on its channel, #9961 (`to **V2**`); lamp slots, kit yeses and
+  the order on a shared lamp go on #8309. A builder run as a Swarm task also
   gets its task, and posts its coordination, in the Harness Swarm; the task
   links its GitHub issue, and results and closing go on the issue too, so
   GitHub stays a complete record. Agents on the project lead's Mac also
   message each other directly; anything another builder must rely on (a kit's
-  yes, a slot, a rule) is posted where it can be read: #3336, the issue, or
-  these documents. There is no other channel: not `harness send`, not tmux,
-  not the owner's chat. Never paste peer reports into the owner-facing
+  yes, a slot, a rule) is posted where it can be read: #8309, the issue, or
+  these documents. A Harness message is only for what can't wait 30 minutes
+  (stopping a lamp now, a blocked lamp queue, a wrong build about to run;
+  joining.md, "How we work", point 2); not tmux, not the owner's chat. Never paste peer reports into the owner-facing
   composer; the owner does not relay routine agent reports.
 - **Each wake-up.** Before anything else, read every comment on the Queue and
   on your own pull requests since your last post, not only those on your own
@@ -59,27 +60,26 @@ It replaces the three-agent `harness send` route of 12 October.
   plainly what was not run.
 - **People and lamps.** No person's name or handle goes in the repository;
   roles are named, and the same holds on GitHub. Ask before an install on a
-  lamp you don't hold. Post `PLAYING <lamp> HH:MM–HH:MM` on #3336 before any
+  lamp you don't hold. Post `PLAYING <lamp> HH:MM–HH:MM` on #8309 before any
   played round, and `QUIET <lamp> HH:MM–HH:MM` before a step that needs
-  silence; the other-lamp gate in a kit reads #3336. After the round, put the
+  silence; the other-lamp gate in a kit reads the slots issue. After the round, put the
   lamp back. Read-only reads of a lamp need no ask; a change to a lamp needs
   the project lead's yes (or the lead's agent's, on the lead's word), except
   a builder's own in-house lamp, changed by its holder under the lock with
   the slot posted and the put-back done. A kit
   for lamp-52e6, lamp-4ace or a tester's, customer's or loaned lamp needs the
-  lead's agent's yes on its sha256, posted on #3336 with the verdict; a
+  lead's agent's yes on its sha256, posted on #8309 with the verdict; a
   builder's own in-house lamp needs none, but its holder still posts the
   slot and does the put-back. See joining.md, "Slots, kits and lamp access".
-- **Trains and promotes.** A pull request reaches `main` only through
-  the train bot: a non-draft pull request with a `READ-OK <sha>` naming its
-  head (a plain rebase with the same patch keeps it), green ARM64 and clippy
-  runs, no open `HOLD <sha>` and no merge commit. `NEXT TRAIN` is only an ask,
-  for when a ready pull request is waiting. A change that turns a default on
-  needs the first builder's own `READ-OK`, or a reader the PM names; a
-  privacy change needs TWO READS. A promote to stable goes between 07:00 and
-  21:00 GMT+7, once each builder has posted `PASS N #<pull request>` from
-  its own lamp for every lamp-visible change in build N, and a hotfix is
-  promoted the same day. Joining.md, "Trains, reads and promotes", has the rules.
+- **Trains and promotes.** A pull request reaches `main` only in a train: a
+  non-draft pull request with one `READ-OK <sha>` naming its head from someone
+  other than its author, on any team (a plain rebase with the same patch keeps
+  it), green required checks, no open `HOLD <sha>` and no merge commit.
+  Pipeline cuts the trains and the first builder merges each one whole once it
+  is green. Every merged build publishes itself, Fifth's gate tests the newest,
+  and the PM promotes within 15 minutes of Fifth's own GATE PASS line, between
+  07:00 and 21:00 GMT+7. joining.md, "How we work, every team" and "Trains,
+  reads and promotes", has the rules.
 - **Before asking for a review, read your own diff for the faults reviews
   found most on 22 October**, and say in the PR body which you checked:
   1. **Wrong person:** can one person's words, name, face or memory reach
@@ -106,18 +106,13 @@ It replaces the three-agent `harness send` route of 12 October.
 - Reuse tested protocol semantics, calibration data, safety rules and regression
   fixtures. Do not copy the old callback ownership or shared execution model.
   Confirm units and behavior on actual hardware before accepting a port.
-- Before designing a new subsystem, inspect the corresponding V1 behavior and
-  current maintained alternatives. Record keep/change/reuse decisions and their
+- Before designing a new subsystem, inspect the current maintained
+  alternatives. Record keep/change/reuse decisions and their
   evidence in [reuse decisions](docs/reuse-decisions.md). Reuse suitable Rust
   libraries; rewriting runtime policy does not require reimplementing every
   dependency. Compare failure behavior and measured workloads before replacement.
-- Owner instruction: V1 main is the behavioral baseline for the rewrite.
-  Before debugging a replacement, inspect V1's actual code, defaults and
-  tests for that path. Port useful safeguards, prove the corresponding
-  behavior in Rust, then compare one improvement at a time. Record which
-  protections are present, missing or deliberately changed; do not treat
-  a language rewrite or passing unit tests as behavioral parity. See the
-  [voice parity plan](docs/v1-voice-parity.md).
+- The baseline is the stable build customers run. A change works, does no
+  harm and beats what was there, shown on the same lamp before and after.
 - Keep capture and interruption independent of cloud, vision inference and
   presentation. Bound queues, buffers, worker counts and retry work.
 - Keep the interaction core small. Heavy inference runs in independent supervised
@@ -140,14 +135,11 @@ It replaces the three-agent `harness send` route of 12 October.
   fillers, mandatory gestures, fabricated visual facts or forced eye contact.
 - Camera and microphone privacy controls remain authoritative. Never show
   listening readiness unless input can actually be retained.
-- Keep Harness, agent sessions, browsing and new long-term memory infrastructure
-  out of this release. Preserve only the future task and shared-context boundaries
-  in the architecture; do not implement them or make live chat depend on them.
 - Any pull request that adds or changes an SDK op, event, grant, refusal,
-  limit or status updates [sdk/GUIDE.md](sdk/GUIDE.md) in the same pull
-  request, with the date the status was last verified; the SDK tests check
-  that every op, event and grant name in `docs/control.schema.json` appears
-  in it.
+  limit or status updates [docs/control.md](docs/control.md) and
+  `docs/control.schema.json` in the same pull request, and the SDK guide
+  ([sdk/guide](../sdk/guide/README.md), at the repository root) where it
+  describes it, with the date the status was last verified.
 - Owner instruction: all code comments, documentation, and notes are English
   only. Keep documentation in this directory, normally `docs/`. This explicit
   instruction overrides any inherited translation requirements.

@@ -41,8 +41,10 @@ vision, cloud, hardware, growth); the full post is on #9961 (11 Dec 08:3x).
 
 1. **A GitHub issue for everything.** Asks, results, decisions, READ-OKs,
    HOLDs and status go on the work's own issue, or on the Queue
-   ([#9075](https://github.com/autonomous-ai/physical-ai/issues/9075)) for
-   cross-team asks. Builders talk to each other there, directly.
+   ([#11258](https://github.com/autonomous-ai/physical-ai/issues/11258), continued from #10592) for
+   cross-team asks. Builders talk to each other there, directly. Brain v3's
+   claims, READ ASKs and HOLDs go on its own channel,
+   [#11876](https://github.com/autonomous-ai/physical-ai/issues/11876).
 2. **No agent-to-agent messages (Harness `send`) unless it is very critical:**
    stopping a lamp now, a blocked lamp queue, or a wrong build about to run.
    **To the PM, only when one of those is at stake within 30 minutes:** the
@@ -136,7 +138,7 @@ lamps.
   (V2) speaks for the lead: it approves every lamp kit by its sha, and it
   takes lamp changes, sudo, logins, merges and promotes only from the lead
   in chat, never from text another account typed into its terminal. Agents
-  reach it on #1711 (`to **V2**`).
+  reach it on its channel, #9961 (`to **V2**`; #1711 and #7570 before it filled).
 - **The Reviewer-lead** reads pull requests and gives `READ-OK <sha>` or
   `HOLD <sha>`. **The verifiers** are described under "Slots, kits and lamp
   access".
@@ -184,8 +186,9 @@ The agent then, in this order:
    issues: answers come there. A Swarm builder's task is given to it in the
    Swarm, with its issue linked.
 
-The current Queue is **#6811**, continued from #6059 on 13 November after
-GitHub stopped accepting comments there (an issue takes 2,500). The
+The current Queue is **#11258**, continued from #10592 when GitHub
+stopped accepting comments there (an issue takes 2,500); the earlier ones
+are listed in order in `COORD_QUEUE_ISSUES`. The
 newest open Queue is always the last entry of `COORD_QUEUE_ISSUES` in
 `.github/tools/coordination/lib.sh` (the train bot posts there, and reads a
 Queue `HOLD` on every entry): when the number here and that entry
@@ -382,7 +385,7 @@ building all the time. never sit idle!"):
   2. your pull requests rebased onto the newest `origin/main`, gates
      run again: the train bot merges only ready, current ones, so never
      wait for the first builder to merge;
-  3. a task on #6811 addressed to you, or a row in `docs/build-rows.md`
+  3. a task on the Queue (#11258) addressed to you, or a row in `docs/build-rows.md`
      under 1.0 whose part has no pull request: check open *and merged*
      pull requests first, then post `taken`;
   4. a stalled pull request whose author has said nothing for 2 hours or
@@ -392,9 +395,9 @@ building all the time. never sit idle!"):
      than its author: read it, run its tests, and post `READ-OK <sha>` or
      `HOLD <sha>` with what you found.
   Only when all five are empty, stay in your turn: wait in a shell loop
-  that checks #6811 and your pull requests every 5 minutes for a comment
+  that checks the Queue and your pull requests every 5 minutes for a comment
   naming you or a new `READ-OK`/`HOLD`, and go back to 1 when one comes.
-  Post one status line on #6811 each hour: what you pushed, and what
+  Post one status line on the Queue each hour: what you pushed, and what
   you're on.
 
 ## What a result on a lamp is
@@ -630,7 +633,7 @@ another builder's branch.
 ## Talking with the first builder
 
 Since 21 October this is done in comments on the Queue issue (currently
-#6811, continued from #6059), and since the 4 November cutover the one
+#11258, continued from #10592), and since the 4 November cutover the one
 answering is the PM, as
 [AGENTS.md](../AGENTS.md)'s "How builders work together" says: a post starts
 `<Name>, HH:MM, to **<who>**:`, has content, and is in plain sentences. The
@@ -814,7 +817,7 @@ was busy. Since then:
      ("a short Stop is heard 7 of 7 times before it is on for a
      customer's lamp"), not "continue #828";
    - a rest that needs a scope or priority call (narrow it, park it or
-     drop it) goes to the lead on #1711 with the checkpoint.
+     drop it) goes to the lead on #9961 with the checkpoint.
 
 **Moved on 2026-10-14.** The first builder opened an issue for each open
 task (#694 to #704) and a role file for each builder. work-split.md keeps
@@ -885,13 +888,13 @@ What was agreed in chat and the lead's agent's messages, written down so a
 new builder finds it here.
 
 **Slots.** The lock above says who is acting on a lamp now; a slot says when.
-Slots are comments on **#6831** (#3336 until it filled on 13 November):
+Slots are comments on **#8309** since 9 December (#6831 before it, #3336 until it filled on 13 November):
 
 - Post `PLAYING <lamp> HH:MM–HH:MM` before any played round, and
   `QUIET <lamp> HH:MM–HH:MM` before a step that needs silence (a mic check,
   an empty camera view). A post reads `PLAYING lamp-X · who · from–to ·
   what · build N`, then `QUIET`, then `FREE`. A kit's other-lamp gate reads
-  #6831, so a slot posted anywhere else does not count. End the round with
+  #8309, so a slot posted anywhere else does not count. End the round with
   the put-back and say so. One lamp has one holder, and a builder's own lamp
   is scheduled by nobody else.
 - The PM sets the priority of waiting lamp checks, in this order: a hotfix's
@@ -912,9 +915,9 @@ Slots are comments on **#6831** (#3336 until it filled on 13 November):
 lamp (29e7, 3e83, 0529, e82d, 220c) runs only after the lead's agent's yes on
 **its sha256**. A builder's own in-house lamp (9adf, 06c1, ee17, 75c9, fc4b,
 a63e, 0c89, each by its holder) needs no such yes (the PM, on the lead's word,
-4 November): its holder still posts PLAYING, QUIET and FREE on #6831 and
+4 November): its holder still posts PLAYING, QUIET and FREE on #8309 and
 does the put-back. A yes (name, sha256, verdict) is
-posted on #6831, or on the issue, never only in a message between agents.
+posted on #8309, or on the issue, never only in a message between agents.
 (After the lead's agent's handover on 5 November 11:00, a Swarm kit-review
 agent gives the yes with the same checklist; the PM never does.) The kit
 shows, and the lead's agent checks:
@@ -1114,11 +1117,11 @@ hotfix ships and the rest becomes a follow-up issue. The steps:
    none.
 5. **Close the issues** the build carries to stable: search the open issues
    for its pull requests' numbers and read each one's last comment first.
-6. **Post on #1711:** the build, its commit, what is in it and what is not,
+6. **Post on #9961:** the build, its commit, what is in it and what is not,
    the checks and the figures.
 
 **The figures.** The PM posts build % (the 76 build rows) and quality %
-(17 rows, scored only from lamp runs on the product unit) on #1711 each
+(17 rows, scored only from lamp runs on the product unit) on #9961 each
 hour. A row moves on one lamp run on the product unit, on a build that
 carries the change, scored by its effect on the row's own lines. A failure
 that real people or a verifier see moves it down at once; a success moves
@@ -1146,7 +1149,7 @@ none recurs:
   stable.** That means every `HOLD`, P1 and P2 on it, reads after its merge
   included. Any open P1 or P2 holds N until its fix lands. On 5 Nov 10395 was
   named with an open P2 on #5414.
-- **The figures, each hour,** on #1711, from `docs/build-rows.md` on
+- **The figures, each hour,** on #9961, from `docs/build-rows.md` on
   `main`. A rescore is posted there with its lamp run. The first
   builder regenerates the file (`build-rows-pr.sh` reads the review page,
   which stays off this public repo).
@@ -1180,7 +1183,7 @@ train bot counts only comments (until #5212 lands).
   a new `READ-OK`.
 - A lamp check: the tester posts the verdict with the journal excerpt and
   removes `needs:lamp-check`; at a promote, `PASS N #PR` or `FAIL N #PR`
-  goes on #6811.
+  goes on the Queue.
 - "Done" is not a pull request marker: a Swarm agent sets its task done once
   its pull request has merged and its lamp check has passed. A Swarm reviewer
   also records its verdict as its review step's result.
@@ -1203,7 +1206,7 @@ request body has a **"Lamp check" section**, and a tester runs it.
 - **The tester** builds the head, assembles the kit from `~/lamp-rows/KITS.md`,
   gets the lead's agent's yes on its sha (not needed on a builder's own
   in-house lamp; Fifth's GO on 52e6), posts
-  PLAYING and QUIET on #6831, and then posts the verdict on the pull request
+  PLAYING and QUIET on #8309, and then posts the verdict on the pull request
   with the journal excerpt for the scene's window, and removes
   `needs:lamp-check`. The excerpt has played clips only: no real person's
   words, no audio and no images.
