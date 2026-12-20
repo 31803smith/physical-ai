@@ -3273,8 +3273,9 @@ says `onboarding_page_supported: true` then, and `onboarding_page_version:
 - **done.** `{"page": "done"}`: "You're a skill master now! Keep exploring,
   just say Hey Lamp anytime. Have fun!", once.
 - **The line.** Every line is in `crate::onboarding_page`, one constant
-  each. Handed to the voice's say socket (`PAI_SAY_SOCKET`, else
-  `/run/pai-say/say.sock`), skill `onboarding-app`, let go after 30 s:
+  each. Handed to the voice's say action (`voice/say` on the bus, which
+  takes `pai-cloud.service` as `pai`; no longer `say.sock`), skill
+  `onboarding-app`, let go after 30 s:
   as written (`exact`, no chat) for an English owner; as a note said in the
   person's language otherwise, these lines having no translation. Only
   once nobody is talking and no other line is playing (the say service's

@@ -1098,7 +1098,7 @@ impl Lamp for Real {
         };
         let (data, line) = crate::onboarding_page::PAGES.lock().ok()?.done(seen)?;
         if !line.is_empty() {
-            crate::onboarding_page::say(&line, self.language() == "en");
+            crate::onboarding_page::say(self.bus.as_ref(), &line, self.language() == "en");
         }
         data
     }

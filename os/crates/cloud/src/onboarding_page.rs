@@ -26,7 +26,7 @@
 //!   (`made_skill::on_line`, "I made <Name>, and it's on.").
 //! - **done:** [`DONE`], once.
 //!
-//! Each line goes to the voice's say socket: as written (`exact`, no chat)
+//! Each line goes to the voice's say action (`voice/say` on the bus): as written (`exact`, no chat)
 //! for an English owner; as a note in the person's language otherwise,
 //! these lines having no translation (`crate::say` in pai-voice: said only
 //! once nobody is talking and the lamp's own line has ended). Behind
@@ -381,32 +381,59 @@ pub fn say_request(line: &str, english: bool) -> Value {
     })
 }
 
-/// Hands `line` to the voice's say socket (`PAI_SAY_SOCKET`, else pai-voice's
-/// default), on a thread of its own: nothing here waits for it to be said.
-pub fn say(line: &str, english: bool) {
-    let request = say_request(line, english).to_string() + "\n";
-    let socket =
-        pai_env::var_os("PAI_SAY_SOCKET").unwrap_or_else(|| "/run/pai-say/say.sock".into());
+/// The voice's say action on the bus (`voice/say`, its private goal
+/// service), which takes `pai-cloud.service` as `pai`: the page's lines'
+/// way since the bus program data goal (the PM's 09:45 on the Queue).
+pub const SAY_ACTION: &str = "voice/say";
+const SAY_STEM: &str = "pai_msgs/Say";
+/// How this part names itself on the bus.
+const SAY_SOURCE: &str = "cloud";
+
+/// Hands `line` to the voice's say action on `bus`, on a thread of its own:
+/// nothing here waits for it to be said. With no bus, nothing is said.
+pub fn say(bus: Option<&pai_bus::Bus>, line: &str, english: bool) {
+    let Some(bus) = bus.cloned() else {
+        return;
+    };
+    let request = say_request(line, english);
     std::thread::spawn(move || {
-        use std::io::{BufRead, Write};
-        let Ok(mut stream) = std::os::unix::net::UnixStream::connect(&socket) else {
-            return;
-        };
-        let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(2)));
-        let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(
-            SAY_EXPIRES_MS + 10_000,
-        )));
-        if stream.write_all(request.as_bytes()).is_ok() {
-            // The outcome, once known; the connection stays open until then.
-            let mut outcome = String::new();
-            let mut lines = std::io::BufReader::new(stream);
-            while lines.read_line(&mut outcome).is_ok_and(|read| read > 0)
-                && outcome.contains("\"begun\"")
-            {
-                outcome.clear();
-            }
-        }
+        let _ = asked_on_bus(&bus, &request);
     });
+}
+
+/// `request` asked as a goal on `bus`'s say action and waited on to its
+/// end, as the socket's connection stayed open until the outcome: the
+/// result's `outcome`, or why it was never asked.
+fn asked_on_bus(bus: &pai_bus::Bus, request: &Value) -> Result<String, String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    // The result is subscribed here, before the goal, so it can't be missed.
+    let mut client = pai_bus::action::Client::new_private(bus, SAY_ACTION, SAY_STEM, SAY_SOURCE)
+        .map_err(|error| format!("no say action: {error}"))?;
+    let call = format!(
+        "cloud-page-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    );
+    let goal = match client.goal(&call, request, Duration::from_secs(5)) {
+        Ok(Ok(goal)) => goal,
+        Ok(Err(reason)) => return Ok(format!("refused ({reason})")),
+        Err(error) => return Err(format!("the say action: {error}")),
+    };
+    let until = Instant::now() + Duration::from_millis(SAY_EXPIRES_MS + 10_000);
+    while Instant::now() < until {
+        if let Ok(Some(result)) = client.result(Duration::from_millis(50))
+            && result.goal_id == goal
+        {
+            return Ok(result
+                .body
+                .get("outcome")
+                .and_then(Value::as_str)
+                .unwrap_or("ended")
+                .to_owned());
+        }
+    }
+    Ok("no outcome".to_owned())
 }
 
 #[cfg(test)]
@@ -749,5 +776,49 @@ mod tests {
         let asked = say_request(DONE, false);
         assert!(asked["note"].as_str().unwrap().contains(DONE));
         assert!(asked.get("text").is_none());
+    }
+
+    /// The bus way (the bus program data goal): the page's line is the
+    /// socket's request, word for word, as a goal on `voice/say`; its end is
+    /// the action's result, and a refusal says why.
+    #[test]
+    fn a_line_goes_to_the_say_action() {
+        use pai_bus::action::{Outcome, Server};
+        use pai_bus::service::{Caller, Writer};
+        let root = format!("/tmp/pagesay{}", std::process::id());
+        std::fs::create_dir_all(&root).unwrap();
+        let bus = pai_bus::Bus::new(&root).unwrap();
+        let mut voice = Server::bind_private_for_test(
+            &bus,
+            SAY_ACTION,
+            SAY_STEM,
+            "voice",
+            // The product's writer is `pai-cloud.service` as `pai`; `root`
+            // is a user every test machine has.
+            &[Writer::new("pai-cloud.service", "root")],
+            Caller {
+                pid: 1,
+                uid: 0,
+                unit: Some("pai-cloud.service".into()),
+            },
+        )
+        .unwrap();
+        let wait = Duration::from_secs(10);
+        let request = say_request(DONE, true);
+        std::thread::scope(|scope| {
+            let asked = scope.spawn(|| asked_on_bus(&bus, &request));
+            let goal = voice.recv_goal(wait).unwrap().expect("a goal");
+            assert_eq!(goal.body, request);
+            let id = voice.accept(goal).unwrap();
+            voice
+                .finish(&id, Outcome::Succeeded, &json!({"outcome":"spoken"}))
+                .unwrap();
+            assert_eq!(asked.join().unwrap(), Ok("spoken".to_owned()));
+            let asked = scope.spawn(|| asked_on_bus(&bus, &request));
+            let goal = voice.recv_goal(wait).unwrap().expect("a goal");
+            voice.refuse(goal, "busy").unwrap();
+            assert_eq!(asked.join().unwrap(), Ok("refused (busy)".to_owned()));
+        });
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
