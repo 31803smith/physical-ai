@@ -12,6 +12,7 @@ pub mod harness;
 pub mod hermes_config;
 pub mod hold;
 pub mod make_try;
+pub mod moved_home;
 pub mod net_bridge;
 pub mod now;
 pub mod one_session;

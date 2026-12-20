@@ -8,7 +8,9 @@
 //! Only the programs' own files are rewritten ([`wanted`]): launchers in
 //! `.local/bin`, venv scripts and `pyvenv.cfg`, Hermes's and OpenClaw's
 //! configs and its installs' records, and user units: the classes Fifth's
-//! five-lamp sweep found (#9961 c7829035215). The person's data (sessions,
+//! five-lamp sweep found (#9961 c7829035215). Harness's runtime records,
+//! hook routes and installed DSH, the agents' hook settings and Harness's
+//! autostart entry in the tasks home join them (#11635). The person's data (sessions,
 //! notes, memories, work, settings, their skills) arrives byte for byte,
 //! under the owner's rule; #11523's pointers make an old path in it resolve.
 //! Of those, a text file is a regular file of one link, at most [`MOST`]
@@ -49,6 +51,10 @@ const KEPT_AS_SAID: [&str; 3] = ["var/lib/pai-memory", "var/lib/pai/skills", "op
 /// most of a store's files.
 const NOT_WALKED: [&str; 2] = ["node_modules", ".git"];
 
+/// Harness's records of the runtime it runs, in `.harness/runtime`: each
+/// names one path (#11635).
+pub(crate) const HARNESS_RUNTIME: [&str; 3] = ["current-node", "current-grid", "current-tmux"];
+
 /// The programs' own files an old root is rewritten in, by their place in
 /// the store (`rel`, the folders below it): never the person's data.
 fn wanted(rel: &[String], name: &str, venv_bin: bool) -> bool {
@@ -66,11 +72,28 @@ fn wanted(rel: &[String], name: &str, venv_bin: bool) -> bool {
     }
     match rel.as_slice() {
         [".local", "bin"] => return true,
+        // The agents' hook commands Harness writes in the tasks home, and
+        // its daemon's autostart entry (agent-builder, #11635 c7882999915).
+        [".claude"] => return name == "settings.json",
+        [".codex"] => return name == "config.toml",
+        [".config", "autostart"] => return name == "harnessd.desktop",
         [".config", "systemd", "user"] => return unit(name),
         [".config", "systemd", "user", drop] => {
             return drop.ends_with(".d") && name.ends_with(".conf");
         }
         _ => (),
+    }
+    // Harness's own records of where its runtime is (#11635, agent-builder
+    // on Nova): `current-node` naming the old home makes its daemon start
+    // from a folder that isn't there, so `harness start` never binds. Its
+    // hook routes and installed DSH name paths too.
+    if rel.first() == Some(&".harness") {
+        return match &rel[1..] {
+            ["runtime"] => HARNESS_RUNTIME.contains(&name),
+            ["hook-routes"] => name.ends_with(".json"),
+            ["dsh"] => name == "installed.json",
+            _ => false,
+        };
     }
     let Some(at) = rel.iter().position(|r| *r == ".hermes") else {
         return false;
@@ -998,6 +1021,85 @@ mod tests {
                 .join(NEXT)
                 .exists()
         );
+    }
+
+    /// #11635 (agent-builder on Nova): Harness's `current-node` still named
+    /// `/var/lib/lampos-tasks` after the move, so its daemon never started.
+    /// Its runtime records, hook routes, installed DSH, the agents' hook
+    /// settings and its autostart entry are the programs' own files: the
+    /// move renames the root in each, and the return puts back the bytes.
+    /// Its other files, a route that isn't JSON, and a person's notes are
+    /// left.
+    #[test]
+    fn harnesss_runtime_records_follow_the_move_and_the_return() {
+        let tmp = moved();
+        let root = &tmp.path().canonicalize().unwrap();
+        let node = b"/var/lib/lampos-tasks/.harness/runtime/node-v24.22.3-linux-arm64/bin/node";
+        let route = b"{\"cwd\":\"/var/lib/lampos-tasks/work\"}\n";
+        let dsh = b"[{\"path\":\"/var/lib/lampos-tasks/.harness/dsh/a\"}]\n";
+        let files: [(&str, &[u8]); 8] = [
+            (
+                "var/lib/pai-tasks/.claude/settings.json",
+                b"{\"command\":\"/var/lib/lampos-tasks/.local/bin/harness hook\"}\n",
+            ),
+            (
+                "var/lib/pai-tasks/.codex/config.toml",
+                b"command = \"/var/lib/lampos-tasks/.local/bin/harness hook\"\n",
+            ),
+            (
+                "var/lib/pai-tasks/.config/autostart/harnessd.desktop",
+                b"Exec=/var/lib/lampos-tasks/.local/bin/harness start\n",
+            ),
+            ("var/lib/pai-tasks/.harness/runtime/current-node", node),
+            (
+                "var/lib/pai-tasks/.harness/runtime/current-grid",
+                b"/var/lib/lampos-tasks/.harness/runtime/grid-1/grid\n",
+            ),
+            (
+                "var/lib/pai-tasks/.harness/runtime/current-tmux",
+                b"/var/lib/lampos-tasks/.harness/runtime/tmux-3/tmux\n",
+            ),
+            ("var/lib/pai-tasks/.harness/hook-routes/a1.json", route),
+            ("var/lib/pai-tasks/.harness/dsh/installed.json", dsh),
+        ];
+        let left: [(&str, &[u8]); 4] = [
+            (
+                "var/lib/pai-tasks/.claude/projects/p/notes.md",
+                b"/var/lib/lampos-tasks/x\n",
+            ),
+            (
+                "var/lib/pai-tasks/.harness/runtime/notes",
+                b"/var/lib/lampos-tasks/x\n",
+            ),
+            (
+                "var/lib/pai-tasks/.harness/hook-routes/a1.txt",
+                b"/var/lib/lampos-tasks/x\n",
+            ),
+            (
+                "var/lib/pai-tasks/.harness/harness.log",
+                b"/var/lib/lampos-tasks/x\n",
+            ),
+        ];
+        for (rel, text) in files.iter().chain(&left) {
+            put(root, rel, text);
+        }
+        switch(root, true).unwrap();
+        for (rel, text) in &files {
+            assert_eq!(
+                String::from_utf8(get(root, rel)).unwrap(),
+                String::from_utf8(text.to_vec())
+                    .unwrap()
+                    .replace("/var/lib/lampos-tasks/", "/var/lib/pai-tasks/"),
+                "{rel}"
+            );
+        }
+        for (rel, text) in &left {
+            assert_eq!(get(root, rel), *text, "{rel}");
+        }
+        switch(root, false).unwrap();
+        for (rel, text) in files.iter().chain(&left) {
+            assert_eq!(get(root, rel), *text, "{rel}");
+        }
     }
 
     /// tests-9674 on lamp-dbda (#9961): Hermes's web cache index still

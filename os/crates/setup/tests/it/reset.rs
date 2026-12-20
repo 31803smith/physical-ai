@@ -1813,6 +1813,18 @@ fn var_lib_constants() -> Vec<String> {
                                 ));
                                 "/var/lib/pai/voice/onboarding/progress.json"
                             }
+                            // Tasks' repair of a moved lamp's Harness records (#11635)
+                            // names the tasks home's old name to find it; the store is
+                            // the moved one.
+                            ("tasks/src/moved_home.rs", "/var/lib/lampos-tasks")
+                                if line.starts_with("pub const OLD_HOME:") =>
+                            {
+                                assert!(pai_update::private_stores::valid_pair(
+                                    "var/lib/lampos-tasks",
+                                    "var/lib/pai-tasks"
+                                ));
+                                "/var/lib/pai-tasks"
+                            }
                             _ => store,
                         };
                         found.push(live.to_owned());

@@ -176,6 +176,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         );
         return Ok(());
     }
+    // #11635: a lamp moved before the move rewrote Harness's runtime records
+    // gets them repaired here, once, before anything starts Harness.
+    if let Some(home) = std::env::var_os("HOME") {
+        for line in pai_tasks::moved_home::repair(std::path::Path::new(&home)) {
+            eprintln!("tasks: {line}");
+        }
+    }
     // Targets written for a newer build: the part runs with hand-overs off
     // and says so, rather than stopping and saying nothing (#1505).
     let targets_path = targets.ok_or("--targets is required")?;

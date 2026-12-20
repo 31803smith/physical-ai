@@ -34,6 +34,8 @@ KEPT_PREFIXES = (
     ".github/scripts/old-names",
     # The renamed-setting reads check, which names each old spelling it looks for.
     ".github/scripts/setting-reads",
+    # Tasks' repair of a moved lamp's Harness records (#11635): it finds the old home to rewrite it.
+    "os/crates/tasks/src/moved_home.rs",
 )
 KEPT_PARTS = {"tests", "test", "fixtures", "testdata", "test-data", "__snapshots__"}
 TEST_FILE = re.compile(r"(test_.*|(.*[_.-])?tests?\.[A-Za-z0-9]+|.*\.jsonl)")

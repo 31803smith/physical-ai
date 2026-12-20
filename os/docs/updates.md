@@ -5230,6 +5230,19 @@ move, the updater rewrites absolute Tasks paths before starting Tasks.
 Even a version probe can rewrite the launcher. Undo restores its saved bytes
 before sealing the reverse inventory and restores the original link. Other
 Tasks writes survive and a deleted launcher stays absent.
+Harness's own records of the old home move with it (#11635, 20 Dec): after the move
+the updater rewrites the original home to `/var/lib/pai-tasks` in
+`.harness/runtime/current-node`, `current-grid` and `current-tmux`,
+`.harness/hook-routes/*.json`, `.harness/dsh/installed.json`, the agents'
+hook settings (`.claude/settings.json`, `.codex/config.toml`) and
+`.config/autostart/harnessd.desktop`, and a return puts the old bytes back
+(`migration/host/texts.rs`). A `current-node` left on the old home made
+Harness's daemon start from a folder that isn't there, so `harness start`
+never bound. A lamp moved before this build gets its three `current-*`
+records repaired by Tasks itself when it starts after the next update
+(`crates/tasks/src/moved_home.rs`): forward only, only a record of one path
+whose twin under the new home exists. The other files keep resolving
+through the old home's link to the new one, which stays.
 Factory reset keeps the Harness executable because it is installed software.
 The Tasks home moves as a unit, so the old launcher target and the new one
 refer to the same program. The reset plan wipes the owner's authentication,

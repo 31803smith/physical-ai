@@ -645,6 +645,20 @@ lệnh kiểm tra phiên bản cũng có thể ghi lại tập lệnh. Khi hoàn
 cập nhật khôi phục nội dung gốc trước khi chốt danh sách dữ liệu để chuyển
 về và khôi phục liên kết ban đầu. Dữ liệu khác do Tasks ghi vẫn được giữ.
 Tập lệnh đã xóa sẽ không được tạo lại.
+Các bản ghi riêng của Harness về thư mục cũ cũng đi theo (#11635, 20 Dec):
+sau khi di chuyển, trình cập nhật đổi thư mục gốc ban đầu thành
+`/var/lib/pai-tasks` trong `.harness/runtime/current-node`, `current-grid` và
+`current-tmux`, `.harness/hook-routes/*.json`, `.harness/dsh/installed.json`,
+thiết lập hook của các tác tử (`.claude/settings.json`, `.codex/config.toml`)
+và `.config/autostart/harnessd.desktop`; khi chuyển về, nội dung cũ được trả
+lại nguyên từng byte (`migration/host/texts.rs`). Một `current-node` còn trỏ
+vào thư mục cũ khiến tiến trình nền của Harness khởi động từ một thư mục
+không tồn tại, nên `harness start` không bao giờ gắn được cổng. Đèn đã di
+chuyển trước bản dựng này được chính Tasks sửa ba bản ghi `current-*` khi
+khởi động sau lần cập nhật kế tiếp (`crates/tasks/src/moved_home.rs`): chỉ
+theo chiều tiến, chỉ với bản ghi là một đường dẫn có bản tương ứng dưới thư
+mục mới. Các tệp còn lại vẫn truy cập được qua liên kết từ thư mục cũ sang
+thư mục mới, liên kết này được giữ nguyên.
 Đặt lại về trạng thái xuất xưởng giữ tệp thực thi Harness vì đây là phần
 mềm đã cài. Tác vụ di chuyển cả thư mục Tasks nên hai đường dẫn cũ và mới
 trỏ đến cùng chương trình. Kế hoạch đặt lại xóa dữ liệu xác thực, kết nối,
