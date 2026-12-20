@@ -380,6 +380,10 @@ class Lamp:
             if not self._open:
                 raise self._gone()
         _this_process().lamps.add(self)
+        # Only the child's connection to the assigned practice simulator counts.
+        if (os.environ.get("PAI_ENV_READY") == "1" and os.environ.get("PAI_ENV_PRACTICE") == "1"
+                and url.rstrip("/") == "ws://" + os.environ.get("ROBOT", "")):
+            os.write(2, b"PAI_ENV_READY\n")
 
     # What a developer calls.
 

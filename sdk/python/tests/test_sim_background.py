@@ -64,9 +64,10 @@ def test_a_background_sim_that_cannot_start_says_why(tmp_path):
     with socket.socket() as held:
         held.bind(("127.0.0.1", 0))
         held.listen()
-        refused = run_cli(tmp_path, "sim", "--background", "--port", str(held.getsockname()[1]))
-    assert refused.returncode == 1 and refused.stderr.startswith("Starting your virtual lamp... failed\n")
-    assert "sim.log" in refused.stderr and refused.stderr.endswith("Try:\n  pai sim\n")
+        port = held.getsockname()[1]
+        refused = run_cli(tmp_path, "sim", "--background", "--port", str(port))
+    assert refused.returncode == 1 and not refused.stdout
+    assert refused.stderr == f"pai: Port {port} is in use. Run pai sim without --port to choose a free port.\n"
     assert run_cli(tmp_path, "sim", "stop").stdout == "No virtual lamp is running.\n"
 
 

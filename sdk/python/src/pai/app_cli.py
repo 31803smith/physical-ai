@@ -29,10 +29,12 @@ def add(command: Callable[[str, Run, str], argparse.ArgumentParser], common: arg
     """Add `pai app`, `pai login` and `pai logout` to pai: ``command`` is pai's own maker of a command,
     and ``common`` gives each verb --robot and --json, as every command has them."""
     login = _store_options(command("login", _login, "sign in to the Store with your Autonomous account's emailed code"))
+    login.add_argument("--site", action="store_true", help="sign in for environment submissions in your browser")
     login.add_argument("--email", help="the account's email (asked if left out)")
     login.add_argument("--code", help="the emailed code, when you already have one (asked if left out)")
     login.add_argument("--token", help="keep this account token instead of signing in (also PAI_STORE_TOKEN)")
-    _store_options(command("logout", _logout, "forget the Store sign-in kept here"))
+    logout = _store_options(command("logout", _logout, "forget the Store sign-in kept here"))
+    logout.add_argument("--site", action="store_true", help="revoke the environment submission sign-in")
 
     app = command("app", _which, "an app for the Store, from a folder: check, pack and submit")
     verbs = app.add_subparsers(dest="verb", required=True, metavar="verb")
@@ -173,6 +175,10 @@ def _login(args: argparse.Namespace) -> int:
     from . import cli
     from .store import Store, save_token
 
+    if args.site:
+        from . import env_submit
+        return env_submit.sign_in(args, logout=False)
+
     where = _where(args)
     if args.token:
         path = save_token(args.token, where, args.email)
@@ -197,6 +203,10 @@ def _login(args: argparse.Namespace) -> int:
 def _logout(args: argparse.Namespace) -> int:
     from . import cli
     from .store import forget_token
+
+    if args.site:
+        from . import env_submit
+        return env_submit.sign_in(args, logout=True)
 
     where = _where(args)
     forgot = forget_token(where)

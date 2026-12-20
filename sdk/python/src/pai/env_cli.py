@@ -14,8 +14,9 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import client, env_check, env_new, env_output, environments as data
+from . import client, env_check, env_new, env_output, env_submit, environments as data
 from .errors import LampError
+from . import env_diagnostics
 
 MARKER = ".pai-env.json"
 
@@ -39,6 +40,7 @@ def register(commands):
             sub.add_argument("--speed", type=float, default=1, help="simulation speed, 0.1 to 100")
     env_new.register(subs)
     env_check.register(subs)
+    env_submit.register(subs)
 
 
 def run(args):
@@ -46,6 +48,8 @@ def run(args):
         raise ValueError("pai env uses only the local simulator")
     if args.action == "ls":
         entries = [data.listing(row) for row in data.catalog()["entries"].values()]
+        if not entries:
+            raise ValueError("No environments found. Set PAI_ENVIRONMENTS to the absolute path of your environments folder.")
         if args.kind:
             entries = [entry for entry in entries if entry["robot"] == args.kind]
         if args.json:
@@ -112,12 +116,13 @@ def _connect(robot):
 def _open(args):
     from . import sim_background
     name = args.name
-    if not args.json:
-        print(f"Opening {name}…", flush=True)
+    if Path(MARKER).is_file():
+        raise ValueError(f"Already in a project. Run pai env test here or cd .. before pai env open {name}.")
     info, folder = data.resolve(name)
     items = [item for _, item in data.variations(data.read(folder / "challenge.json"))]
     scored = info.get("scored", any(item.get("rubric") for item in items))
     dest = Path.cwd() / name
+    reopening = dest.exists()
     marker = dest / MARKER
     if dest.is_symlink() or (dest.exists() and (not marker.is_file() or marker.is_symlink()
                                                 or data.read(marker).get("name") != name)):
@@ -134,7 +139,7 @@ def _open(args):
     said, started = sim_background.start(["--mirror", str(viewer)])
     robot = said["robot"]
     if not started and said.get("mirror") != str(viewer):
-        raise ValueError("Another background simulator is running. Stop it with pai sim stop before opening.")
+        raise ValueError("Another simulator is running. Run pai sim stop, then retry pai env open.")
     try:
         with _connect(robot) as sim:
             if sim.latest("sim/stage").get("playing"):
@@ -159,21 +164,33 @@ def _open(args):
         print(json.dumps(dict(folder=str(dest), viewer=url, robot=robot, problem=problem,
                               practice_only=not scored, scenarios=env_output.scenarios(items))))
     else:
+        if reopening:
+            print(f"Reopened {name} and kept your files. Edit {name}/main.py to continue.")
         label = "" if scored else " · Practice only"
         print(f"{info['title']}{label}\n{problem}\nViewer: {url}")
         if len(items) > 1:
             print(f"{len(items)} practice scenarios. See {name}/PROBLEM.md for all of them.")
         print(f"Read {name}/PROBLEM.md and edit {name}/main.py, then run:\n  cd {name}\n  pai env test\nStop with pai sim stop.")
         if not args.no_open:
-            webbrowser.open(url)
+            _browse(url, name)
+
+
+def _browse(url, name):
+    try:
+        opened = webbrowser.open(url)
+    except (webbrowser.Error, OSError):
+        opened = False
+    if not opened:
+        print(f"No browser opened. Visit {url} or run pai env test in {name} without a viewer.", file=sys.stderr)
 
 
 def _test(args):
     from . import sim_background
     if not Path(MARKER).is_file() or not Path("main.py").is_file():
-        raise ValueError("Run pai env test inside a starter folder from pai env open.")
+        raise ValueError("Change to the folder containing main.py and .pai-env.json, then run pai env test.")
     if not 0.1 <= args.speed <= 100:
         raise ValueError("Choose a speed from 0.1 to 100")
+    env_diagnostics.check_source()
     project = data.read(Path(MARKER))
     name, robot = project["name"], project["robot"]
     if {"robot": robot, "where": "background"} not in sim_background.running():
@@ -228,25 +245,24 @@ def _play(sim, robot, moment, args, *, scored):
         # The simulator has processed our subscription before main.py can publish.
         sim.call("sim/scene", {})
         env = {**os.environ, "ROBOT": robot, "PAI_ENV_PRACTICE": "1"}
+        env["PAI_ENV_READY"] = "1"
         program = subprocess.Popen([sys.executable, "-u", "main.py"], env=env,
                                    stdout=sys.stderr if args.json else subprocess.PIPE,
-                                   text=True, errors="replace")
+                                   stderr=subprocess.PIPE, text=True, errors="replace")
+        diagnostics = env_diagnostics.Diagnostics(program)
         relay = None
         if program.stdout is not None:
             relay = threading.Thread(target=_relay_program, args=(program.stdout,), daemon=True)
             relay.start()
         playing = False
         try:
-            time.sleep(0.5)
-            if program.poll() not in (None, 0):
-                raise LampError(f"main.py exited with status {program.returncode}")
+            diagnostics.wait()
             initial = sim.call("sim/play", {"moment": moment["name"], "speed": args.speed})
             playing = True
             for entry in events:
                 if events.dropped:
                     raise LampError("Practice output overflowed. Retry at a lower speed.")
-                if program.poll() not in (None, 0):
-                    raise LampError(f"main.py exited with status {program.returncode}")
+                diagnostics.check()
                 if "stage" not in entry:
                     topic = entry["event"]
                     _report(args, topic, env_output.describe(topic, entry["value"]))
@@ -275,7 +291,9 @@ def _play(sim, robot, moment, args, *, scored):
                 except subprocess.TimeoutExpired:
                     program.kill()
                     program.wait()
+            diagnostics.reader.join(timeout=1)
             if relay is not None:
                 relay.join(timeout=1)
             if playing:
-                sim.call("sim/play", {"stop": True})
+                with contextlib.suppress(LampError):
+                    sim.call("sim/play", {"stop": True})

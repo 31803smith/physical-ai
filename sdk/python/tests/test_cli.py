@@ -1221,7 +1221,8 @@ def test_connection_failure_has_a_recovery_step(capsys):
 def test_busy_sim_port_says_how_to_start_another(capsys, at):
     code, out, err = run_cli(capsys, 'sim', '--port', at.rsplit(':', 1)[1])
     assert (code, out) == (1, '')
-    assert err.startswith('Starting your virtual lamp... failed\n\n  Port') and err.endswith('Try:\n  pai sim\n')
+    assert err.startswith("pai: Port ") and "without --port" in err and len(err.splitlines()) == 1
+
 
 
 @pytest.mark.parametrize('command,what', [('pub', 'message'), ('call', 'request')])

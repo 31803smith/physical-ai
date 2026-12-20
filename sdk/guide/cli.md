@@ -765,3 +765,17 @@ Ctrl-C ends your wait only: a move, a line or a task the lamp already has goes o
 
 More: [the Python library](../python/README.md), [Concepts](concepts.md), and whole programs in
 [Part 4](../README.md#part-4-build-full-programs).
+
+## Submit an environment program
+
+Run `pai login --site` to open robot.autonomous.ai. Check the account shown, request
+a one-time code and paste it into your terminal within five minutes. The site sign-in
+lasts 30 days. Use `pai logout --site` to revoke it. Store sign-in stays separate.
+
+Run `pai env submit` from the environment folder containing `.pai-env.json` and
+`main.py`. Review the folder first. The command uploads the program and data
+(up to 60 files and 5 MB), skipping dotfiles, hidden directories, Python caches,
+venv, node_modules and the generated PROBLEM.md. Keep credentials and unrelated files outside this folder.
+The terminal prints a run link immediately after acceptance, then the official
+score, reasons and rank. Use `pai env submit --json` for machine-readable output.
+If you interrupt the wait, open the run link to check the result.

@@ -111,6 +111,7 @@ def guide(title, items, notes=""):
         lines.extend(["", notes.strip()])
     lines.extend(["", "## Commands", "", "Run `pai env test` for local practice. Add `--variation N` to select a scenario.", ""])
     if scored:
+        lines.append("Official runs play in real time. Use `pai.sleep` instead of `time.sleep` so pauses match during fast practice.\n")
         lines.append("Run `pai login --site` to sign in, then `pai env submit` for an official score.")
     else:
         lines.append("Practice only. This environment has no official score. "

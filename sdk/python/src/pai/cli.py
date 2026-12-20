@@ -129,6 +129,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     except LampError as error:
         return failure(FAILED, _in_lm_words(str(error)))
     except KeyboardInterrupt:
+        if args.command == "env":
+            action = args.action
+            tip = {"submit": "Run pai env submit again when ready.",
+                   "open": "Run pai env open again from the parent folder.",
+                   "test": "Run pai env test to restart practice."}.get(action, f"Run pai env {action} again when ready.")
+            return _fail(INTERRUPTED, f"Stopped pai env {action}. {tip}", as_json)
+        if args.command in ("login", "logout") and getattr(args, "site", False):
+            return _fail(INTERRUPTED, f"Stopped. Run pai {args.command} --site again when ready.", as_json)
         if _streams(args):  # Ctrl-C is how echo, hz and logs -f end
             return OK
         # Anything else stopped before it finished: never said as done (exit 130, as a shell's).
@@ -1218,6 +1226,8 @@ def _sim(args: argparse.Namespace) -> int:
         bridge = testing.lamp_bridge(port=port, record=False, fast=args.fast, trust=trust)
     except OSError as error:
         if args.port is not None:
+            if error.errno == errno.EADDRINUSE or getattr(error, "winerror", None) == 10048:
+                return _fail(FAILED, f"Port {args.port} is in use. Run pai sim without --port to choose a free port.", args.json)
             if not args.json:
                 return terminal.problem(FAILED, "Starting your virtual lamp", f"Port {args.port}: {error}", "pai sim")
             return _fail(FAILED, f"no simulated robot on port {args.port}: {error}; "
@@ -1453,6 +1463,14 @@ def _sim_background(args: argparse.Namespace) -> int:
                 if trouble:
                     print(trouble, file=sys.stderr)
     except sim_background.SimFailed as error:
+        if isinstance(error, sim_background.StartFailed) and args.port is not None:
+            try:
+                detail = (error.reason[5:] if error.reason.startswith("pai: ") else json.loads(error.reason)["error"])
+            except (ValueError, TypeError, KeyError):
+                pass
+            else:
+                if isinstance(detail, str) and detail.startswith(f"Port {args.port} is in use."):
+                    return _fail(FAILED, detail, args.json)
         if not args.json:
             if args.what:
                 action = "Stopping your virtual lamp" if args.what == "stop" else "Checking your virtual lamp"

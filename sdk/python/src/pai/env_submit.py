@@ -1,0 +1,226 @@
+"""Submit the current environment program and wait for its official score."""
+from __future__ import annotations
+
+import argparse
+import getpass
+import http.client
+import io
+import json
+import os
+import re
+import sys
+import time
+import webbrowser
+import zipfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .errors import LampError
+from .store import client as store
+
+DEFAULT_SITE = "https://robot.autonomous.ai"
+LIMIT = 5_000_000
+
+
+def site():
+    """Production or an explicit loopback address. Never send a site token elsewhere."""
+    url = os.environ.get("PAI_SITE_URL") or DEFAULT_SITE
+    if url in (DEFAULT_SITE, DEFAULT_SITE + "/"):
+        return DEFAULT_SITE
+    if re.fullmatch(r"https?://(?:localhost|127[.]0[.]0[.]1|\[::1\])(?::[1-9][0-9]{0,4})?/?", url):
+        parsed = urlsplit(url)
+        if parsed.port is None or parsed.port <= 65535:
+            return url.rstrip("/")
+    raise ValueError("PAI_SITE_URL must be https://robot.autonomous.ai or a loopback URL such as http://127.0.0.1:8800")
+
+
+def site_account():
+    # Separate the two credentials even if a custom Store uses the same origin.
+    origin = site()
+    return store.Endpoints(account="site:" + origin, store=origin)
+
+
+def register(subparsers):
+    submit = subparsers.add_parser(
+        "submit", help="send this program for an official score",
+        description="Run pai login --site first. From the folder made by pai env open, send main.py "
+                    "and its supporting files for an official score. Review the folder for secrets first. "
+                    "Limit: 60 files and 5 MB. The run link appears before the score, reasons and rank.",
+    )
+    submit.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                        help="write the final result as JSON on stdout")
+    submit.set_defaults(run=run)
+
+
+def request(method, path, token, body=None):
+    # Never follow redirects with credentials or program bytes.
+    headers = {"Authorization": f"Bearer {token}"}
+    if body is not None:
+        headers["Content-Type"] = "application/zip"
+    origin = urlsplit(site())
+    connect = http.client.HTTPSConnection if origin.scheme == "https" else http.client.HTTPConnection
+    connection = connect(origin.hostname, origin.port, timeout=45)
+    try:
+        connection.request(method, path, body=body, headers=headers)
+        response = connection.getresponse()
+        if response.status == 401 and path.startswith("/api/submit"):
+            raise LampError("Your sign-in expired. Run pai login --site, then retry pai env submit." if method == "POST"
+                            else "Your sign-in expired. Run pai login --site and open the run link above.")
+        if response.status >= 500:
+            raise http.client.HTTPException()
+        result = json.loads(response.read(1_000_000))
+        if not isinstance(result, dict):
+            raise ValueError
+        if not 200 <= response.status < 300:
+            raise LampError(result.get("error") or f"Site returned HTTP {response.status}")
+        return result
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        why = "The site took too long to reply." if isinstance(error, TimeoutError) else f"Could not reach {site()}."
+        if method == "POST" and path.startswith("/api/submit"):
+            if isinstance(error, ConnectionRefusedError):
+                raise LampError(f"{why} Check the site address and retry pai env submit.") from error
+            raise LampError(f"{why} Check your runs on the site before submitting again.") from error
+        if method == "GET" and path.startswith("/api/submit/"):
+            raise LampError(f"{why} Open the run link above to check your score later.") from error
+        raise LampError(f"{why} Check your connection and try again.") from error
+    finally:
+        connection.close()
+
+
+def credential():
+    token, _ = store.saved_token(site_account())
+    if not token or not re.fullmatch("[A-Za-z0-9_-]{43}", token):
+        raise LampError("Run pai login --site, then retry pai env submit.")
+    return token
+
+
+def sign_in(args, logout):
+    if any(getattr(args, key, None) for key in ("token", "code", "email", "account", "store", "staging")):
+        raise ValueError("Use --site by itself for environment submissions.")
+    where = site_account()
+    try:
+        if logout:
+            result, message = {"signed_out": True}, f"Signed out of {site()}"
+            if store.saved_token(where)[0] is not None:
+                try:
+                    request("DELETE", "/api/cli/token", credential())
+                except (LampError, OSError):
+                    result["revocation_confirmed"] = False
+                    message = f"Signed out on this device. Could not confirm revocation at {site()}."
+                finally:
+                    store.forget_token(where)
+        else:
+            url = f"{site()}/auth/cli"
+            print(f"Get your one-time code at {url}", file=sys.stderr, flush=True)
+            try:
+                webbrowser.open(url)
+            except (OSError, webbrowser.Error):
+                pass  # The link above also works in a browser on another device.
+            code = getpass.getpass("Paste the code here: ").strip()
+            if not re.fullmatch("[A-Za-z0-9_-]{20}", code):
+                raise ValueError("Paste the code from the sign-in page.")
+            answer = request("POST", "/api/cli/token", code)
+            token = answer.get("token")
+            if (not isinstance(token, str) or not re.fullmatch("[A-Za-z0-9_-]{43}", token)
+                    or not isinstance(answer.get("handle"), str) or not answer["handle"].strip()):
+                raise LampError("Invalid site sign-in response. Run pai login --site again.")
+            store.save_token(token, where)
+            result = {"signed_in": True, "handle": answer["handle"]}
+            message = f"Signed in as @{answer['handle']} on {site()}"
+    except (OSError, EOFError, KeyError) as error:
+        raise LampError("Could not finish sign-in. Check your terminal and PAI_HOME.") from error
+    print(json.dumps(result) if args.json else message)
+    return 0
+
+
+def pack(root):
+    out = io.BytesIO()
+    left, count = LIMIT, 0
+    if not (root / "main.py").is_file():
+        raise ValueError("This program needs a main.py file.")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for here, dirs, files in os.walk(root, onerror=raise_error):
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in {"__pycache__", "venv", "node_modules"}]
+            for name in dirs + files:
+                if not name.startswith(".") and (Path(here) / name).is_symlink():
+                    raise ValueError("Remove symbolic links from the program before submitting.")
+            for name in sorted(files):
+                if name.startswith(".") or name.endswith((".pyc", ".pyo")):
+                    continue
+                file = Path(here) / name
+                if file == root / "PROBLEM.md":
+                    continue
+                if (not file.is_file() or name.lower().endswith((".pem", ".key", ".token", ".env", ".p12"))
+                        or name.lower() in {"credentials.json", "id_rsa", "id_ed25519"}):
+                    raise ValueError(f"Move {name} out of the program before submitting.")
+                count += 1
+                with file.open("rb") as stream:
+                    data = stream.read(left + 1)
+                left -= len(data)
+                if left < 0 or count > 60:
+                    raise ValueError("Move extra files out of this folder, then retry pai env submit with at most 60 files and 5 MB.")
+                archive.writestr(file.relative_to(root).as_posix(), data)
+    return out.getvalue()
+
+
+def raise_error(error):
+    raise error
+
+
+def run(args):
+    root = Path.cwd()
+    marker = root / ".pai-env.json"
+    try:
+        if marker.is_symlink():
+            raise ValueError
+        environment = json.loads(marker.read_text("utf-8"))["name"]
+        if not re.fullmatch("[a-z0-9][a-z0-9-]{0,63}", environment):
+            raise ValueError
+    except (OSError, ValueError, TypeError, KeyError):
+        raise ValueError("Run pai env submit in the folder created by pai env open.") from None
+    from . import environments
+    entry = environments.catalog()["entries"].get(environment)
+    if entry and environments.listing(entry).get("scored") is False:
+        raise LampError(f"{environment} is practice only and does not accept submissions.")
+    try:
+        token = credential()
+        body = pack(root)
+    except OSError as error:
+        raise LampError("Could not read the program or site sign-in.") from error
+    try:
+        answer = request("POST", f"/api/submit?environment={environment}", token, body)
+    except KeyboardInterrupt:
+        print("Submission interrupted. Check your runs on the site before submitting again.", file=sys.stderr)
+        return 130
+    run_id = answer.get("run_id")
+    if not isinstance(run_id, str) or not re.fullmatch("[a-zA-Z0-9_-]{1,64}", run_id):
+        raise LampError("No run ID received. Check your runs on the site before submitting again.")
+    link = f"{site()}/{environment}/{run_id}"
+    print(link, file=sys.stderr, flush=True)
+    started = time.monotonic()
+    next_notice = 30
+    try:
+        while answer.get("status") == "running":
+            elapsed = int(time.monotonic() - started)
+            if elapsed >= 1800:
+                raise LampError(f"Still waiting. Check {link} for the result.")
+            if elapsed >= next_notice and not getattr(args, "json", False):
+                print(f"Waiting for the score ({elapsed // 60}:{elapsed % 60:02d}). "
+                      "Ctrl-C stops waiting and leaves the run on the site.", file=sys.stderr, flush=True)
+                next_notice = elapsed + 60
+            time.sleep(2)
+            answer = request("GET", f"/api/submit/{environment}/{run_id}", token)
+    except KeyboardInterrupt:
+        print(f"Stopped waiting. Find the result at {link}", file=sys.stderr)
+        return 130
+    ok = answer.get("status") == "done" and answer.get("score") is not None
+    if getattr(args, "json", False):
+        print(json.dumps(answer))
+    elif ok:
+        print(f"Score {answer['score']}")
+        for reason in answer.get("reasons") or []:
+            print(f"  {reason}")
+        print(f"Rank {answer['rank'] if answer.get('rank') is not None else 'pending'}")
+    else:
+        raise LampError(answer.get("error") or "The run ended without a score.")
+    return 0 if ok else 1

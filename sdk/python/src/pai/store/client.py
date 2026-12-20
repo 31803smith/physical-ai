@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import secrets
 import struct
 import urllib.error
@@ -161,12 +162,15 @@ def _write(kept: dict[str, Any]) -> Path:
     """The kept tokens, written whole to a 0600 file in a 0700 folder."""
     path = _token_path()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    temporary = path.with_suffix(".tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as out:
-        json.dump(kept, out, indent=2)
-    os.chmod(temporary, 0o600)
-    os.replace(temporary, path)
+    descriptor, name = tempfile.mkstemp(dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as out:
+            json.dump(kept, out, indent=2)
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
     return path
 
 
@@ -195,6 +199,11 @@ def kept_token(where: Endpoints) -> tuple[str | None, str | None]:
     token, _ = env_value(TOKEN_SETTING)
     if token:
         return token, None
+    return saved_token(where)
+
+
+def saved_token(where: Endpoints) -> tuple[str | None, str | None]:
+    """Read this account's stored sign-in without a Store environment override."""
     entry = _tokens().get(where.account)
     if isinstance(entry, dict) and isinstance(entry.get("token"), str):
         return entry["token"], entry.get("email")

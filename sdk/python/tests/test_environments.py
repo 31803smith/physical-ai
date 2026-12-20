@@ -50,7 +50,7 @@ def test_open_reopen_test_and_failed_program(tmp_path, monkeypatch, capsys):
     (root / "scene.json").write_text(json.dumps(scene))
     practice = dict(name="hello", title="Hello", lasts=1, steps=[], variants=[{"lasts": 0.5}])
     (root / "challenge.json").write_text(json.dumps({"practice": [practice]}))
-    (root / "starter/main.py").write_text("import os\nassert os.environ['ROBOT'].startswith('127.0.0.1:')\n")
+    (root / "starter/main.py").write_text("import os, pai\npai.connect().close()\nassert os.environ['ROBOT'].startswith('127.0.0.1:')\n")
     monkeypatch.setattr(environments, "resolve", lambda name: (dict(title="Sample", version="1", name=name), root))
     try:
         assert cli.main(["env", "open", "sample", "--json"]) == 0

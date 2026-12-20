@@ -37,6 +37,7 @@ class StartFailed(SimFailed):
     def __init__(self, reason: str, log: Path):
         super().__init__(f"it did not start: {reason} ({log})")
         self.log = log
+        self.reason = reason
 
 
 def folder() -> Path:
@@ -103,6 +104,7 @@ def _start(options: Sequence[str]) -> tuple[dict, bool]:
         return said, False
     from . import sim_voice  # websockets' server: only here
 
+    child = None
     log = folder() / "sim.log"
     try:
         (folder() / "sim.json").unlink(missing_ok=True)
@@ -138,6 +140,11 @@ def _start(options: Sequence[str]) -> tuple[dict, bool]:
                 last = log.read_text(errors="replace").strip().splitlines()[-1:]
                 raise StartFailed(last[0] if last else "it said nothing", log)
             time.sleep(0.05)
+    except KeyboardInterrupt:
+        if child is not None and child.poll() is None:
+            child.kill()
+            child.wait()
+        raise
     finally:
         if held is not None:
             os.close(held)

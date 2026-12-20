@@ -169,7 +169,7 @@ def test_lm_sim_says_its_address_as_json_and_a_port_in_use_plainly(capsys, monke
         port = taken.getsockname()[1]
         assert cli.main(["sim", "--port", str(port)]) == 1
     out, err = capsys.readouterr()
-    assert out == "" and err.startswith(f"Starting your virtual lamp... failed\n\n  Port {port}: "), err
+    assert out == "" and err == f"pai: Port {port} is in use. Run pai sim without --port to choose a free port.\n"
 
 
 def test_a_plain_publish_on_a_topic_declared_latest_is_kept(bridge, conn):

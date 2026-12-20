@@ -1,0 +1,204 @@
+import io
+import json
+import zipfile
+
+import pytest
+
+from pai import cli, env_submit as site
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PAI_SITE_URL", raising=False)
+    monkeypatch.setenv("PAI_HOME", str(tmp_path / ".config"))
+    (tmp_path / ".pai-env.json").write_text('{"name":"photo-booth"}')
+    (tmp_path / "main.py").write_text("pass")
+    (tmp_path / "facts.json").write_text("{}")
+    (tmp_path / ".env").write_text("private")
+    return tmp_path
+
+
+def test_submit(folder, monkeypatch, capsys):
+    calls = []
+    token = "t" * 43
+
+    def request(method, path, auth, body=None):
+        calls.append((method, path))
+        if method == "POST" and path == "/api/cli/token":
+            assert auth == "c" * 20
+            return dict(token=token, handle="ada")
+        assert auth == token
+        if method == "DELETE":
+            return {}
+        if method == "POST":
+            with zipfile.ZipFile(io.BytesIO(body)) as z:
+                assert sorted(z.namelist()) == ["facts.json", "main.py"]
+            return dict(status="running", run_id="abc")
+        return dict(status="done", run_id="abc", score=0, reasons=["Try again"], rank=2)
+
+    monkeypatch.setattr(site, "request", request)
+    monkeypatch.setattr(site.time, "sleep", lambda _: None)
+    monkeypatch.setattr(site.getpass, "getpass", lambda _: "c" * 20)
+    monkeypatch.setattr(site.webbrowser, "open", lambda _: True)
+    assert cli.main(["login", "--site"]) == 0
+    assert (folder / ".config/store.json").stat().st_mode & 0o077 == 0
+    assert cli.main(["env", "submit"]) == 0
+    out, err = capsys.readouterr()
+    assert "Score 0" in out and "Try again" in out and "Rank 2" in out
+    assert "robot.autonomous.ai/photo-booth/abc" in err and token not in out + err
+    assert calls[1:] == [("POST", "/api/submit?environment=photo-booth"), ("GET", "/api/submit/photo-booth/abc")]
+    assert cli.main(["env", "submit", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["score"] == 0
+    assert cli.main(["logout", "--site"]) == 0
+    assert not (folder / ".config/store.json").exists()
+
+
+def test_no_upload(folder, monkeypatch):
+    monkeypatch.setattr(site, "request", lambda *a: pytest.fail("unexpected request"))
+    assert cli.main(["env", "submit"]) != 0
+    assert cli.main(["login", "--site", "--token", "not-a-site-token"]) != 0
+    (folder / ".pai-env.json").write_text('{"name":"../other"}')
+    assert cli.main(["env", "submit"]) != 0
+
+
+def test_limits(folder):
+    (folder / "large").write_bytes(b"x" * site.LIMIT)
+    with pytest.raises(ValueError, match="5 MB"):
+        site.pack(folder)
+    (folder / "large").unlink()
+    (folder / "link").symlink_to("main.py")
+    with pytest.raises(ValueError, match="symbolic"):
+        site.pack(folder)
+
+
+@pytest.mark.parametrize("url", [
+    "http://robot.autonomous.ai", "https://example.com", "http://localhost.example.com",
+    "http://127.0.0.1@outside.test", "http://localhost:8800/path", "http://localhost:99999",
+    "http://localhost?test", "http://localhost:0", "http://localhost#fragment",
+])
+def test_site_refuses_non_local_overrides(monkeypatch, url):
+    monkeypatch.setenv("PAI_SITE_URL", url)
+    with pytest.raises(ValueError):
+        site.site()
+
+
+def test_local_site_isolation(folder, monkeypatch):
+    monkeypatch.delenv("PAI_SITE_URL", raising=False)
+    assert site.site() == "https://robot.autonomous.ai"
+    site.store.save_token("t" * 43, site.site_account())
+    for url in ["http://127.0.0.1:8800", "http://localhost:8800", "https://[::1]:8800"]:
+        monkeypatch.setenv("PAI_SITE_URL", url + "/")
+        assert site.site() == url
+        with pytest.raises(site.LampError):
+            site.credential()
+        site.store.save_token("u" * 43, site.site_account())
+    monkeypatch.delenv("PAI_SITE_URL")
+    assert site.credential() == "t" * 43
+
+
+def test_wait_and_interrupt(folder, monkeypatch, capsys):
+    monkeypatch.setattr(site, "credential", lambda: "t" * 43)
+    monkeypatch.setattr(site, "request", lambda *args: dict(status="running", run_id="run123"))
+    import types
+    def interrupt(seconds):
+        raise KeyboardInterrupt
+    for args in ([], ["--json"]):
+        times = iter([0, 31])
+        monkeypatch.setattr(site, "time", types.SimpleNamespace(monotonic=lambda: next(times), sleep=interrupt))
+        assert cli.main(["env", "submit", *args]) == 130
+        out, err = capsys.readouterr()
+        assert not out and "Stopped waiting. Find the result at https://robot.autonomous.ai/photo-booth/run123" in err
+        assert ("Waiting for the score (0:31)" in err) == (not args)
+
+
+def test_practice_only_submission_is_one_line(folder, monkeypatch, capsys):
+    def reject(*args):
+        raise site.LampError("This environment does not accept official submissions.")
+
+    monkeypatch.setattr(site, "credential", lambda: "t" * 43)
+    monkeypatch.setattr(site, "request", reject)
+    assert cli.main(["env", "submit"]) != 0
+    out, err = capsys.readouterr()
+    assert not out
+    assert err.splitlines() == ["pai: This environment does not accept official submissions."]
+
+
+
+def test_practice_only_stops_before_login(folder, monkeypatch, capsys):
+    monkeypatch.setenv("PAI_ENVIRONMENTS", str(folder))
+    desk = folder / "desk"
+    desk.mkdir()
+    (desk / "environment.json").write_text('{"name":"desk"}')
+    (desk / "challenge.json").write_text('{"practice":[{"goals":[]}]}')
+    monkeypatch.setattr(site, "credential", lambda: pytest.fail("must refuse before login"))
+    (folder / ".pai-env.json").write_text('{"name":"desk"}')
+    assert cli.main(["env", "submit"]) != 0
+    assert capsys.readouterr().err.splitlines() == ["pai: desk is practice only and does not accept submissions."]
+
+
+def test_local_problem_guide_stays_out_of_submission(tmp_path):
+    (tmp_path / "main.py").write_text("pass")
+    (tmp_path / "PROBLEM.md").write_text("My personal notes")
+    (tmp_path / "support.md").write_text("Required by my program")
+    with zipfile.ZipFile(io.BytesIO(site.pack(tmp_path))) as files:
+        assert sorted(files.namelist()) == ["main.py", "support.md"]
+
+
+@pytest.mark.parametrize("saved", [b"t" * 43, b"bad", b"\xff"])
+def test_local_logout_even_if_revoke_fails(folder, monkeypatch, capsys, saved):
+    site.store.save_token(saved.decode("latin1"), site.site_account())
+
+    def offline(*args):
+        raise site.LampError("offline")
+
+    monkeypatch.setattr(site, "request", offline)
+    assert cli.main(["logout", "--site"]) == 0
+    assert site.store.saved_token(site.site_account())[0] is None
+    assert "Could not confirm revocation" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("response", [dict(token="å" * 43, handle="ada"),
+                                      dict(token=None, handle="ada"), dict(token="t" * 43)])
+def test_bad_exchange_preserves_existing_login(folder, monkeypatch, capsys, response):
+    site.store.save_token("x" * 43, site.site_account())
+    monkeypatch.setattr(site, "request", lambda *args: response)
+    monkeypatch.setattr(site.getpass, "getpass", lambda _: "c" * 20)
+    monkeypatch.setattr(site.webbrowser, "open", lambda _: True)
+    assert cli.main(["login", "--site"]) != 0
+    assert "Invalid site sign-in response" in capsys.readouterr().err
+    assert site.credential() == "x" * 43
+
+
+def test_done_without_optional_fields(folder, monkeypatch, capsys):
+    monkeypatch.setattr(site, "credential", lambda: "t" * 43)
+    monkeypatch.setattr(site, "request", lambda *args: dict(status="done", score=0, run_id="abc"))
+    assert cli.main(["env", "submit"]) == 0
+    assert "Score 0\nRank pending" in capsys.readouterr().out
+
+
+def test_site_and_store_do_not_share_credentials(folder, monkeypatch):
+    where = site.store.Endpoints(account=site.site(), store=site.site())
+    site.store.save_token("a" * 43, where)
+    monkeypatch.setenv("PAI_STORE_TOKEN", "b" * 43)
+    with pytest.raises(site.LampError):
+        site.credential()
+    site.store.save_token("c" * 43, site.site_account())
+    assert site.credential() == "c" * 43
+    monkeypatch.setattr(site, "request", lambda *args: {})
+    assert cli.main(["logout", "--site"]) == 0
+    assert site.store.saved_token(where)[0] == "a" * 43
+    assert site.store.kept_token(where)[0] == "b" * 43
+
+
+def test_failed_replace_cleans_up_new_credential(folder, monkeypatch):
+    site.store.save_token("x" * 43, site.site_account())
+
+    def fail(*args):
+        raise OSError("write failed")
+
+    monkeypatch.setattr(site.store.os, "replace", fail)
+    with pytest.raises(OSError):
+        site.store.save_token("y" * 43, site.site_account())
+    assert site.credential() == "x" * 43
+    assert [p.name for p in (folder / ".config").iterdir()] == ["store.json"]
