@@ -5168,7 +5168,13 @@ expired or names another build. A grant for the same build only renews or
 widens the list, never narrows it, and a grant for a newer build is never
 replaced by an older head's. Taking a lamp out of `LAMPOS_DEV_LAMPS`
 refuses every renewal for the current build: its live grant lapses within six
-hours, and the next build's grant has the shorter list. A lamp leaves the feed
+hours, and the next build's grant has the shorter list. A run takes the list
+as it was when the run started: a push run that started before the list
+changed still grants its build to the old list, and since a grant for the same
+build is never narrowed, every lamp on it takes that build. So change the list
+before the merge whose build should reach fewer lamps (20 Dec: 22693 reached
+all eight lamps, the list having changed five minutes into its push run, #9961).
+A lamp leaves the feed
 by removing its own drop-in. A run cut off after its upload or between its
 renames is finished by the next: a grant left under the new name is deleted and
 uploaded again, and with none in place the revision follows the newest kept.

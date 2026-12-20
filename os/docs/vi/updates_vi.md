@@ -577,7 +577,13 @@ chỉ gia hạn hoặc mở rộng danh sách, không bao giờ thu hẹp, và q
 dựng mới hơn không bao giờ bị thay bằng quyền của bản dựng cũ hơn. Bỏ một đèn
 khỏi `LAMPOS_DEV_LAMPS` làm mọi lần gia hạn cho bản dựng hiện tại bị từ chối:
 quyền đang dùng hết hạn trong vòng sáu giờ, và quyền của bản dựng sau có danh
-sách ngắn hơn. Một đèn rời nguồn bằng cách xóa tệp drop-in của chính nó. Lần
+sách ngắn hơn. Một lần chạy dùng danh sách như lúc nó bắt đầu: lần chạy khi
+đẩy đã bắt đầu trước khi danh sách đổi vẫn cấp bản dựng của nó cho danh sách
+cũ, và vì quyền cho cùng một bản dựng không bao giờ bị thu hẹp, mọi đèn trong
+đó đều nhận bản dựng ấy. Vì vậy hãy đổi danh sách trước lần hợp nhất mà bản
+dựng của nó chỉ nên đến ít đèn hơn (20/12: 22693 đến cả tám đèn, vì danh sách
+đổi năm phút sau khi lần chạy khi đẩy của nó bắt đầu, #9961). Một đèn rời
+nguồn bằng cách xóa tệp drop-in của chính nó. Lần
 chạy bị cắt sau khi tải lên hoặc giữa hai lần đổi tên được lần chạy sau làm
 nốt: quyền còn nằm dưới tên mới bị xóa rồi tải lên lại, và khi không có quyền
 nào đang dùng thì số phiên bản tiếp nối quyền mới nhất được giữ. Tác vụ
