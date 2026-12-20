@@ -296,9 +296,14 @@ lamp also says once when the opt-in is turned off.
   the voice's say service
   ([speaking-first.md](speaking-first.md#asked-by-another-part-the-say-service-939)),
   the way other parts have the lamp say something: `{"skill":"seen",
-  "text":…, "priority":6, "expires_in_ms":120000}` on `--say-socket`
-  (`PAI_SAY_SOCKET`, `/run/pai-say/say.sock` if unset), on a thread of
-  its own so the gate and the frames never wait. The lines:
+  "text":…, "priority":6, "expires_in_ms":120000}` as a goal on the
+  voice's `voice/say` bus action (`said_back::BusSay`; its private goal
+  service takes `pai-seen.service` as `pai`), on a thread of its own so the
+  gate and the frames never wait. "Begun" is the action's feedback
+  (`{"event":"begun"}`), and any other end is its result's `outcome`.
+  `--say-socket`, which units from before pass, is taken and ignored, said
+  once, and `PAI_SAY_SOCKET` is no longer read: the private `say.sock` is no longer
+  dialled from here (the bus program data goal). The lines:
 
   > On: I'll look now and then to see if you're eating, drinking or
   > slouching. I keep none of the pictures.
@@ -353,22 +358,21 @@ lamp also says once when the opt-in is turned off.
     already said it, once (19 Nov 13:55, "say so in one line"). An off from
     the app (`"by":"app"`) still says the off line, and a person's own
     yes still says the on line.
-  - Not begun (no say service, refused, expired): asked again 2 min later
+  - Not begun (no say action, refused, expired): asked again 2 min later
     (`said_back::RETRY_US`), while that line is still the one owed.
   - **A line still queued is withdrawn when the line owed changes**, for
     example a forget before the on line has begun, or another yes. The
-    say service's cancel (`{"cancel":true}`, `say::CANCEL_LINE`) is
-    written on that ask's own connection, since a connection closed
-    cancels nothing ([speaking-first.md](speaking-first.md)). Once its
+    action's cancel is sent for that ask's goal; its end still comes as
+    the result. Once its
     answer comes, the line now owed is asked for at once. An on line
     withdrawn before it began was never said, so no off line follows it:
     a forget then says nothing. One that had begun before the cancel
     reached it counts as said, and the off line follows.
   - **No frame before the on line.** The gate stays closed
     (`not_said_yet`) until the on line for the kept yes has begun. A lamp
-    with no say service never opens the gate: this fails closed by
-    design. The product unit runs as `pai`, the say socket's group
-    (the voice's `PAI_SAY_GROUP=pai`), so it may reach it.
+    with no say action never opens the gate: this fails closed by
+    design. The product unit runs as `pai`, the user the voice's
+    `voice/say` action takes `pai-seen.service` as.
   - **No posture frame before the posture line.** With posture sending,
     the on line owed is the posture line. A yes whose plain line was said
     before posture was switched on is owed the posture line once, and
@@ -1236,8 +1240,8 @@ eat/yawn readings while talking), so `humans/doing_more` is not said; `PAI_SEEN_
   that round: they hear no `seen/opt_in` yet and count no visits until it
   starts. So `humans/doing` does not run out for long when it stops.
 - **As `pai`**, in `pai-parts.slice`, `Nice=10`. That one user covers
-  the three it reaches: the bus (group `pai`), the voice's say socket
-  (`PAI_SAY_GROUP=pai`) and `camera/image`'s folder
+  what it reaches: the bus (group `pai`, the voice's `voice/say` action
+  included, which takes `pai-seen.service` as `pai`) and `camera/image`'s folder
   (`/run/pai-eyes-image`), the eyes' own user's with no group access,
   which every other part's unit has inaccessible but the voice's, whose
   take a look reads `camera/image` too (#10242). Least privilege:

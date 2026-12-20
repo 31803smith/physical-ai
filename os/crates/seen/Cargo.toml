@@ -50,5 +50,9 @@ jpeg-encoder = "=0.7.1"
 # tokio-tungstenite above), so no new package.
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 
+[dev-dependencies]
+# The voice's say action stood in by a test server (`BusSay`'s tests).
+pai-bus = { path = "../bus", features = ["test-seam"] }
+
 [lints]
 workspace = true

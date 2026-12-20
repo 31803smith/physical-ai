@@ -32,7 +32,7 @@ use pai_seen::{
     opt_in_topic::OptInOut,
     outlet::Outlet,
     pose::{self, Pose},
-    said_back::{self, SaidBack, SayService},
+    said_back::{self, BusSay, SaidBack},
     sitting::BREAK_IS_STANDING,
     switched_on,
     watch::Readings,
@@ -47,7 +47,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const USAGE: &str = "usage: pai-seen serve [--bus-root ABSOLUTE_PATH] [--state-folder ABSOLUTE_PATH] [--say-socket ABSOLUTE_PATH] [--camera-image ABSOLUTE_PATH] [--account ABSOLUTE_PATH --key ABSOLUTE_PATH [--public-key-file ABSOLUTE_PATH]] [--run-for-ms N]\n\nIt reads the bus\n(voice/privacy, room/presence, humans/faces/tracked, expression/state,\nmemory/forgot, room/activity, room/stood_up) and the owner's opt-in (consent/state's seen_activity,\ntaken only from pai-voice.service run as root, each message good for 3 s: none, run out or a no is off;\nthe consent folder is never read, and --opt-in-folder, which units from before pass, is taken and ignored),\nsays on diagnostics whether a frame may be asked for, and says the sitting's timers on humans/doing every 30 s\nwhile someone sits at the desk (no stranger check). With --camera-image (the eyes' folder for\ncamera/image's file, /run/pai-eyes-image in the product) a frame is the file the newest good\ncamera/image message names, read there and kept only if it is still that file and the message\nstill good once read (#10152), and\na frame is asked for only while the gate is open and once the ring\nsaid it drew its mark (light/mark, light/mark_drawn). With --account (setup's\nbackend.json) and --key (the account key) too, one burst of 8 frames a minute goes to the\nperception service's activity socket, encrypted, on a socket closed after each burst, and\nwhat was seen goes on humans/doing and humans/doing_seen (#6543 phase 2); without them each\ncopy is dropped at once. No frame is asked for before the on line for the kept yes has\nbegun. The opt-in is said back once each way, on and off (a forget included; an on line not\nbegun is withdrawn), through the voice's say service\n(--say-socket, PAI_SAY_SOCKET or /run/pai-say/say.sock), and what was said back is\nkept in --state-folder (default /var/lib/pai-seen). memory/forgot turns the opt-in off\nuntil the voice removes the kept yes or a later yes is given. With PAI_SEEN_POSTURE=on and the account too, one frame every 30 s goes, encrypted,\nto the pose model on a socket closed after it, and humans/posture is said every 30 s while\nsomeone sits (#6543 phase 3).\nWhether the opt-in stands (the kept yes, not undone by a forget since) is said on seen/opt_in\nonce a second and at once when it changes, and no as it stops: the eyes count visits\n(humans/familiar) only while it says yes.";
+const USAGE: &str = "usage: pai-seen serve [--bus-root ABSOLUTE_PATH] [--state-folder ABSOLUTE_PATH] [--say-socket ABSOLUTE_PATH] [--camera-image ABSOLUTE_PATH] [--account ABSOLUTE_PATH --key ABSOLUTE_PATH [--public-key-file ABSOLUTE_PATH]] [--run-for-ms N]\n\nIt reads the bus\n(voice/privacy, room/presence, humans/faces/tracked, expression/state,\nmemory/forgot, room/activity, room/stood_up) and the owner's opt-in (consent/state's seen_activity,\ntaken only from pai-voice.service run as root, each message good for 3 s: none, run out or a no is off;\nthe consent folder is never read, and --opt-in-folder, which units from before pass, is taken and ignored),\nsays on diagnostics whether a frame may be asked for, and says the sitting's timers on humans/doing every 30 s\nwhile someone sits at the desk (no stranger check). With --camera-image (the eyes' folder for\ncamera/image's file, /run/pai-eyes-image in the product) a frame is the file the newest good\ncamera/image message names, read there and kept only if it is still that file and the message\nstill good once read (#10152), and\na frame is asked for only while the gate is open and once the ring\nsaid it drew its mark (light/mark, light/mark_drawn). With --account (setup's\nbackend.json) and --key (the account key) too, one burst of 8 frames a minute goes to the\nperception service's activity socket, encrypted, on a socket closed after each burst, and\nwhat was seen goes on humans/doing and humans/doing_seen (#6543 phase 2); without them each\ncopy is dropped at once. No frame is asked for before the on line for the kept yes has\nbegun. The opt-in is said back once each way, on and off (a forget included; an on line not\nbegun is withdrawn), on the voice's voice/say\nbus action (--say-socket, which units from before pass, is taken and ignored), and what was said back is\nkept in --state-folder (default /var/lib/pai-seen). memory/forgot turns the opt-in off\nuntil the voice removes the kept yes or a later yes is given. With PAI_SEEN_POSTURE=on and the account too, one frame every 30 s goes, encrypted,\nto the pose model on a socket closed after it, and humans/posture is said every 30 s while\nsomeone sits (#6543 phase 3).\nWhether the opt-in stands (the kept yes, not undone by a forget since) is said on seen/opt_in\nonce a second and at once when it changes, and no as it stops: the eyes count visits\n(humans/familiar) only while it says yes.";
 
 /// One step of the loop.
 const TICK: Duration = Duration::from_millis(100);
@@ -62,7 +62,10 @@ struct Config {
     /// and ignored, said once. The opt-in comes on the topic.
     opt_in_folder_given: bool,
     state_folder: PathBuf,
-    say_socket: PathBuf,
+    /// `--say-socket`, which units from before pass:
+    /// taken and ignored, said once. The line said back goes on the voice's
+    /// `voice/say` action.
+    say_socket_given: bool,
     /// The eyes' folder for `camera/image`'s file: the frames (#10152).
     camera_image: Option<PathBuf>,
     /// Setup's `backend.json`, the account key, and the server's public
@@ -87,8 +90,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Config, String> {
     let mut opt_in_folder_given = false;
     let mut state_folder = PathBuf::from(opt_in::STATE_FOLDER);
     let mut camera_image = None;
-    let mut say_socket = pai_env::var_os("PAI_SAY_SOCKET")
-        .map_or_else(|| PathBuf::from(SayService::DEFAULT_SOCKET), PathBuf::from);
+    let mut say_socket_given = false;
     let mut run_for = None;
     let (mut account, mut key, mut public_key) = (None, None, None);
     let mut seen = std::collections::BTreeSet::new();
@@ -104,7 +106,10 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Config, String> {
             }
             "--state-folder" => state_folder = absolute(args.next(), &flag)?,
             "--camera-image" => camera_image = Some(absolute(args.next(), &flag)?),
-            "--say-socket" => say_socket = absolute(args.next(), &flag)?,
+            "--say-socket" => {
+                absolute(args.next(), &flag)?;
+                say_socket_given = true;
+            }
             "--account" => account = Some(absolute(args.next(), &flag)?),
             "--key" => key = Some(absolute(args.next(), &flag)?),
             "--public-key-file" => public_key = Some(absolute(args.next(), &flag)?),
@@ -131,7 +136,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Config, String> {
         bus_root,
         opt_in_folder_given,
         state_folder,
-        say_socket,
+        say_socket_given,
         camera_image,
         account,
         run_for,
@@ -425,7 +430,13 @@ fn serve_following(
     let mut known = opt_in::Known::default();
     let mut latch = opt_in::OptIn::default();
     let mut readings = Readings::default();
-    let mut mouth = SayService::new(config.say_socket.clone());
+    if config.say_socket_given {
+        eprintln!(
+            "pai-seen: --say-socket is no longer used: the opt-in is said back on the voice's {} action",
+            said_back::SAY_ACTION
+        );
+    }
+    let mut mouth = BusSay::new(bus.clone());
     // Activity's bursts, given the account, and posture's samples with its
     // switch too; else the copies are dropped.
     let mut outlet = Outlet::default();
@@ -1046,7 +1057,7 @@ mod tests {
         let config = parse(args("serve --state-folder /tmp/seen-state")).unwrap();
         assert_eq!(config.state_folder, PathBuf::from("/tmp/seen-state"));
         let config = parse(args("serve --say-socket /run/x/say.sock")).unwrap();
-        assert_eq!(config.say_socket, PathBuf::from("/run/x/say.sock"));
+        assert!(config.say_socket_given, "an old unit's, taken and ignored");
         let config = parse(args("serve --camera-image /run/x/image --run-for-ms 5")).unwrap();
         assert!(config.camera_image.is_some());
         assert!(config.account.is_none());

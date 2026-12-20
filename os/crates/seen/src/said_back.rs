@@ -2,7 +2,10 @@
 //! the lead's addition on it): [`ON_LINE`] when the opt-in turns on, and
 //! [`OFF_LINE`] when it turns off, through the voice's say service
 //! (docs/speaking-first.md, "the say service"), the path other parts use to
-//! have the lamp say something.
+//! have the lamp say something. It goes on the bus, as a goal on the voice's
+//! `voice/say` action ([`BusSay`]); [`SayService`], the private `say.sock`,
+//! is kept for its tests until the socket's last caller has moved (the bus
+//! program data goal, PM 09:45 on the Queue).
 //!
 //! - The on line is said when the opt-in goes from off to on: a kept yes
 //!   this part takes ([`crate::opt_in::OptIn::on`]) that was not said back.
@@ -57,9 +60,10 @@ use pai_msgs::consent::Kept;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Said word for word when the opt-in turns on (the first builder's
 /// wording on #6543).
@@ -448,6 +452,289 @@ impl Mouth for SayService {
         self.answer = None;
         self.asking = None;
         Some(heard)
+    }
+}
+
+/// The voice's say action on the bus (`voice/say`): the same ask as
+/// [`SayService`]'s, sent as a goal on its private goal service, which takes
+/// `pai-seen.service` as a writer. "Begun" is the action's feedback
+/// (`{"event":"begun"}`), and any other end is its result's `outcome`
+/// (`refused`, `expired`, `dropped`, …). A withdrawn ask is the action's
+/// cancel. Each ask runs on a thread of its own, so the gate and the frames
+/// never wait for it. The bus program data goal (PM 09:45): this replaces
+/// the private `say.sock` for the line said back.
+pub struct BusSay {
+    bus: pai_bus::Bus,
+    answer: Option<Receiver<Heard>>,
+    /// The last ask's withdrawal, read by its thread.
+    withdrawn: Option<Arc<AtomicBool>>,
+}
+
+/// The voice's say action (`say::action`'s name and message stem).
+pub const SAY_ACTION: &str = "voice/say";
+pub const SAY_STEM: &str = "pai_msgs/Say";
+/// How this part names itself on the bus.
+const SAY_SOURCE: &str = "seen";
+/// How long the goal and cancel services may take to answer.
+const SAY_CALL_WAIT: Duration = Duration::from_secs(5);
+/// One wait for the action's feedback or result.
+const SAY_POLL: Duration = Duration::from_millis(50);
+
+impl BusSay {
+    pub fn new(bus: pai_bus::Bus) -> Self {
+        Self {
+            bus,
+            answer: None,
+            withdrawn: None,
+        }
+    }
+}
+
+/// A call id of this process's own.
+fn say_call_id() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "seen-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// One ask as a goal, waited on until it begins or ends.
+fn ask_on_bus(bus: &pai_bus::Bus, line: &str, withdrawn: &AtomicBool) -> Heard {
+    // The feedback and result are subscribed here, before the goal, so
+    // neither can come before this client hears them.
+    let mut client =
+        match pai_bus::action::Client::new_private(bus, SAY_ACTION, SAY_STEM, SAY_SOURCE) {
+            Ok(client) => client,
+            Err(error) => return Heard::NotBegun(format!("no say action: {error}")),
+        };
+    if withdrawn.load(Ordering::Acquire) {
+        return Heard::NotBegun("withdrawn before it was asked".into());
+    }
+    let body: serde_json::Value = match serde_json::from_str(ask_line(line).trim()) {
+        Ok(body) => body,
+        Err(error) => return Heard::NotBegun(format!("the ask: {error}")),
+    };
+    let call = say_call_id();
+    let goal = match client.goal(&call, &body, SAY_CALL_WAIT) {
+        Ok(Ok(goal)) => goal,
+        Ok(Err(reason)) => return Heard::NotBegun(format!("refused: {reason}")),
+        Err(error) => return Heard::NotBegun(format!("the say action: {error}")),
+    };
+    let until = Instant::now() + Duration::from_millis(EXPIRES_IN_MS) + Duration::from_secs(10);
+    let mut cancel_sent = false;
+    loop {
+        if !cancel_sent && withdrawn.load(Ordering::Acquire) {
+            cancel_sent = true;
+            // A refused or lost cancel leaves the ask to its own end.
+            let _ = client.cancel(&format!("{call}-cancel"), &goal, SAY_CALL_WAIT);
+        }
+        if let Ok(Some(feedback)) = client.feedback(SAY_POLL)
+            && feedback.goal_id == goal
+            && feedback
+                .body
+                .get("event")
+                .and_then(serde_json::Value::as_str)
+                == Some("begun")
+        {
+            // Begun is enough, as on the socket.
+            return Heard::Begun;
+        }
+        if let Ok(Some(result)) = client.result(Duration::ZERO)
+            && result.goal_id == goal
+        {
+            let outcome = result
+                .body
+                .get("outcome")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("ended");
+            // Spoken with its feedback missed is still said.
+            return if outcome == "spoken" {
+                Heard::Begun
+            } else {
+                Heard::NotBegun(outcome.to_owned())
+            };
+        }
+        if Instant::now() >= until {
+            return Heard::NotBegun("the say action never answered".into());
+        }
+    }
+}
+
+impl Mouth for BusSay {
+    fn ask(&mut self, line: &str) {
+        let (tell, answer) = mpsc::channel();
+        let bus = self.bus.clone();
+        let line = line.to_owned();
+        let withdrawn = Arc::new(AtomicBool::new(false));
+        let its = Arc::clone(&withdrawn);
+        std::thread::spawn(move || {
+            let _ = tell.send(ask_on_bus(&bus, &line, &its));
+        });
+        self.answer = Some(answer);
+        self.withdrawn = Some(withdrawn);
+    }
+
+    fn cancel(&mut self) {
+        if let Some(withdrawn) = self.withdrawn.as_ref() {
+            withdrawn.store(true, Ordering::Release);
+        }
+    }
+
+    fn heard(&mut self) -> Option<Heard> {
+        let answer = self.answer.as_ref()?;
+        let heard = match answer.try_recv() {
+            Ok(heard) => heard,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => Heard::NotBegun("the ask was lost".into()),
+        };
+        self.answer = None;
+        self.withdrawn = None;
+        Some(heard)
+    }
+}
+
+#[cfg(test)]
+mod bus_say_tests {
+    use super::*;
+    use pai_bus::action::{Outcome as Kind, Server};
+    use pai_bus::service::{Caller, Writer};
+    use serde_json::json;
+
+    const WAIT: Duration = Duration::from_secs(10);
+
+    /// A bus of its own, and the voice's say action on it as a test server
+    /// that takes every caller as `pai-seen.service`.
+    struct Fixture(pai_bus::Bus);
+    impl Fixture {
+        fn new() -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let root = format!(
+                "/tmp/seensay{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            );
+            std::fs::create_dir(&root).unwrap();
+            Self(pai_bus::Bus::new(root).unwrap())
+        }
+        fn voice(&self) -> Server {
+            Server::bind_private_for_test(
+                &self.0,
+                SAY_ACTION,
+                SAY_STEM,
+                "voice",
+                // The product's writer is `pai-seen.service` as `pai`; the
+                // test seam names the caller, and `root` is a user every
+                // test machine has.
+                &[Writer::new("pai-seen.service", "root")],
+                Caller {
+                    pid: 1,
+                    uid: 0,
+                    unit: Some("pai-seen.service".into()),
+                },
+            )
+            .unwrap()
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(self.0.root());
+        }
+    }
+
+    /// The mouth's answer, waited for.
+    fn heard(mouth: &mut BusSay) -> Heard {
+        let until = Instant::now() + WAIT;
+        loop {
+            if let Some(heard) = mouth.heard() {
+                return heard;
+            }
+            assert!(Instant::now() < until, "no answer");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// The goal is the socket's ask, word for word; "begun" is said.
+    #[test]
+    fn a_line_begun_by_the_voice_is_said() {
+        let bus = Fixture::new();
+        let mut voice = bus.voice();
+        let mut mouth = BusSay::new(bus.0.clone());
+        mouth.ask(OFF_LINE);
+        let goal = voice.recv_goal(WAIT).unwrap().expect("a goal");
+        let asked: serde_json::Value = serde_json::from_str(ask_line(OFF_LINE).trim()).unwrap();
+        assert_eq!(goal.body, asked);
+        let id = voice.accept(goal).unwrap();
+        voice
+            .feedback(&id, &json!({"event":"begun","at_us":1}))
+            .unwrap();
+        assert_eq!(heard(&mut mouth), Heard::Begun);
+        voice
+            .finish(&id, Kind::Succeeded, &json!({"outcome":"spoken"}))
+            .unwrap();
+    }
+
+    /// A refused goal, and one that ended unsaid, are not said, with why.
+    #[test]
+    fn a_line_refused_or_ended_unsaid_is_not_said() {
+        let bus = Fixture::new();
+        let mut voice = bus.voice();
+        let mut mouth = BusSay::new(bus.0.clone());
+        mouth.ask(ON_LINE);
+        let goal = voice.recv_goal(WAIT).unwrap().expect("a goal");
+        voice.refuse(goal, "busy").unwrap();
+        assert_eq!(heard(&mut mouth), Heard::NotBegun("refused: busy".into()));
+        mouth.ask(ON_LINE);
+        let goal = voice.recv_goal(WAIT).unwrap().expect("a goal");
+        let id = voice.accept(goal).unwrap();
+        voice
+            .finish(&id, Kind::Failed, &json!({"outcome":"expired"}))
+            .unwrap();
+        assert_eq!(heard(&mut mouth), Heard::NotBegun("expired".into()));
+    }
+
+    /// Spoken with its feedback missed is still said.
+    #[test]
+    fn a_line_spoken_is_said_without_its_feedback() {
+        let bus = Fixture::new();
+        let mut voice = bus.voice();
+        let mut mouth = BusSay::new(bus.0.clone());
+        mouth.ask(ON_LINE);
+        let goal = voice.recv_goal(WAIT).unwrap().expect("a goal");
+        let id = voice.accept(goal).unwrap();
+        voice
+            .finish(&id, Kind::Succeeded, &json!({"outcome":"spoken"}))
+            .unwrap();
+        assert_eq!(heard(&mut mouth), Heard::Begun);
+    }
+
+    /// A withdrawn ask is the action's cancel, for that goal; its end still
+    /// answers.
+    #[test]
+    fn a_withdrawn_line_is_cancelled_on_the_action() {
+        let bus = Fixture::new();
+        let mut voice = bus.voice();
+        let mut mouth = BusSay::new(bus.0.clone());
+        mouth.ask(ON_LINE);
+        let goal = voice.recv_goal(WAIT).unwrap().expect("a goal");
+        let id = voice.accept(goal).unwrap();
+        mouth.cancel();
+        let cancel = voice.recv_cancel(WAIT).unwrap().expect("a cancel");
+        assert_eq!(cancel.goal_id, id);
+        voice
+            .finish(&id, Kind::Cancelled, &json!({"outcome":"cancelled"}))
+            .unwrap();
+        assert_eq!(heard(&mut mouth), Heard::NotBegun("cancelled".into()));
+    }
+
+    /// No voice on the bus: not said, and the mouth doesn't hang.
+    #[test]
+    fn with_no_voice_nothing_is_said() {
+        let bus = Fixture::new();
+        let mut mouth = BusSay::new(bus.0.clone());
+        mouth.ask(ON_LINE);
+        assert!(matches!(heard(&mut mouth), Heard::NotBegun(_)));
     }
 }
 
