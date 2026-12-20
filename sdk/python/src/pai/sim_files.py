@@ -32,6 +32,12 @@ PEOPLE = {
     "drink",
     "yawn",
     "laugh",
+    "dance",
+    "toast",
+    "squat",
+    "plank",
+    "read",
+    "write",
 }
 ROOM = {"sound", "event", "air", "door", "screen", "clock", "shot", "if"}
 
@@ -61,6 +67,14 @@ def clean(value, depth=0):
     if isinstance(value, str):
         check("://" not in value and not any(ord(c) < 32 for c in value))
     return value
+
+
+TOPIC = re.compile("[a-z][a-z0-9_]{0,31}(/[a-z][a-z0-9_]{0,31})*")
+
+
+def topic(t):
+    """A name the bridge takes for a topic (pai's own rule): a goal or event on another could never be met."""
+    return isinstance(t, str) and len(t) <= 96 and TOPIC.fullmatch(t)
 
 
 def number(x, low=0):
@@ -103,6 +117,7 @@ def validate(file):
     ]:
         obj[k] = max(lo, min(hi, obj[k]))
     check(isinstance(p["sound"].get("classes", {}), dict))
+    check(re.fullmatch("([01][0-9]|2[0-3]):[0-5][0-9]", p.get("time", "09:00")))
 
     def steps(items, end, start=0):
         for s in items:
@@ -125,7 +140,7 @@ def validate(file):
             if op == "air":
                 check(number(s["co2_ppm"]))
             if op in ("if", "event"):
-                check(isinstance(s["topic"], str) and not s["topic"].startswith("sim/"))
+                check(topic(s["topic"]) and not s["topic"].startswith("sim/"))
                 if op == "if":
                     check(isinstance(s["is"], dict))
                     for branch in ("then", "else"):
@@ -139,7 +154,11 @@ def validate(file):
         check(valid_id(m["name"]) and m["name"] not in names and isinstance(m["title"], str))
         names.add(m["name"])
         check(number(m["lasts"], 0.1) and m["lasts"] <= 3600)
+        check(re.fullmatch("([01][0-9]|2[0-3]):[0-5][0-9]", m.get("time", "09:00")))
         check(isinstance(m["steps"], list) and isinstance(m.get("goals", []), list))
+        check(isinstance(m.get("topics", []), list) and len(m.get("topics", [])) <= 16)
+        for name in m.get("topics", []):
+            check(topic(name) and not name.startswith("sim/"))
         for k, v in m.get("start", {}).items():
             check(isinstance(v, dict) and (k in people or "/" in k and not k.startswith("sim/")))
             if k in people:
@@ -162,9 +181,14 @@ def validate(file):
             check(any(k in g for k in ("topic", "same", "never")))
             check(isinstance(g.get("after", ""), str) and not g.get("after", "").startswith("sim/"))
             check(g.get("first", False) in (True, False) and (not g.get("first") or "after" in g))
+            named = g.get("topic", "voice/said")
+            named = named if isinstance(named, list) else [named]
+            check(all(topic(t) for t in named + g.get("never", []) + ([g["after"]] if "after" in g else [])))
             check(isinstance(g.get("never", []), list))
             check(isinstance(g.get("mentions", []), list) and all(isinstance(x, str) for x in g.get("mentions", [])))
             check(isinstance(g.get("words", []), list) and all(isinstance(w, str) and w for w in g.get("words", [])))
+            # Words that must not be said in the goal's window: a hint that gives the answer misses.
+            check(isinstance(g.get("not_says", []), list) and all(isinstance(w, str) and w for w in g.get("not_says", [])))
 
 
 def load(data, places):

@@ -15,7 +15,8 @@ from .testing import FakeBridge, _think_fast
 WORK = ("work/calendar", "work/build", "work/mail", "work/review", "work/agent", "work/docs")
 # Sample world state that moments set and change: kept for late listeners, cleared on every reset.
 # camera/caption says in words what the simulated camera shows, standing in for a vision model.
-WORLD = (*WORK, "kitchen/recipe", "health/today", "camera/caption")
+# home/scene is what a program asks the home for ("movie" dims the living room); kept so a room can follow it.
+WORLD = (*WORK, "kitchen/recipe", "health/today", "camera/caption", "home/alarm", "media/tv", "home/doorbell", "home/scene", "home/motion")
 
 
 class Player:
@@ -34,7 +35,10 @@ class Player:
         # while it plays, a program may not send what the room says, nor work the simulator (FakeBridge.refused_*).
         self.judged = False
         self.playing = False
+        self.local_practice = False
+        self.deck = None
         self.owned = set()  # the topics this moment's own steps and start send
+        bridge.playback_speed = lambda: self.speed if self.playing else 1.0
         bridge.judging = lambda: self.playing and self.judged
         bridge.judged_topics = lambda: self.owned | ROOM_SAYS
         for topic in ("sim/scene", "sim/stage", "sim/clock", *WORLD):
@@ -75,8 +79,12 @@ class Player:
     def observe(self, topic, data):
         if self.injecting or not isinstance(data, dict):
             return
+        # Only latest publications replace a queued choice. emit holds the room lock.
+        if self.deck and self.playing and topic == "music/play" and self.bridge.kept.get(topic) is data:
+            self.deck.request(data)
         if topic == "voice/said":
-            self.own_until = self.clock() + 0.85 + 0.05 * len(str(data.get("text", "")))
+            duration = 0.85 + 0.05 * len(str(data.get("text", "")))
+            self.own_until = self.clock() + duration / self.bridge.playback_speed()
         if self.goals and self.playing and not self.paused:
             for goal in self.goals:
                 goal.observe(self.t, topic, data)
@@ -161,7 +169,10 @@ class Player:
         self.example = sim_examples.Example(self) if example else None
         self.speed = speed
         self.last = self.clock()
-        self.t = self.step = 0
+        self.t = self.step = self.reaching = 0
+        self.since = self.seconds
+        # A moment may start at its own time of day ("time": "23:35"), else at its place's.
+        self.time_of_day = (m or {}).get("time") or self.place.get("time")
         self.rate = 1
         self.shot = "hero"
         self.caption = ""
@@ -178,10 +189,27 @@ class Player:
                 self.bridge.kept.pop(topic, None)
         if "light/state" in self.bridge.kept:
             light = {"on": True, "colour": "warm", "level": 2 if self.place["light"]["luma"] < 30 else 1}
+            # A place may rest the ring differently: off at a bedside at night.
+            ring = self.place["light"].get("ring")
+            if isinstance(ring, dict) and isinstance(ring.get("on"), bool):
+                light = {"on": ring["on"], "colour": ring.get("colour", "warm"), "level": ring.get("level", 1)}
             self.keep("light/state", light)
             self.keep("light/drawn", light)
+        # Declare event topics before playback so listeners receive the first message.
+        for moment in self.file["moments"]:
+            for topic in moment.get("topics", []):
+                self.declare(topic)
+            for s in moment.get("steps", []):
+                if s.get("do") == "event":
+                    self.declare(s["topic"])
         m = m or {}
         self.duration = m.get("lasts", 0)
+        self.deck = None
+        if self.local_practice and self.playing and self.file["name"] == "dj-club":
+            from .env_deck import Deck
+            facts = self.bridge.kept.get("sim/facts")
+            if isinstance(facts, dict) and isinstance(facts.get("crate"), list):
+                self.deck = Deck(self, facts["crate"])
         start = m.get("start", {})
         for original in self.place["people"]:
             who = original["id"]
@@ -211,9 +239,12 @@ class Player:
             "body/hand", {"pushed": bool(self.hands), "since_us": time.monotonic_ns() // 1000 if self.hands else 0}
         )
 
-    def inject(self, topic, data):
+    def declare(self, topic):
         if not any(c["topic"] == topic for c in self.bridge.channels.values()):
             self.bridge.add_topic(topic, kind="event")
+
+    def inject(self, topic, data):
+        self.declare(topic)
         self.injecting = True
         try:
             self.send(topic, data, topic in WORLD and topic != "work/mail")
@@ -255,6 +286,8 @@ class Player:
             "look": "look up",
             "lean": "lean in",
             "pat": "pat the lamp",
+            "toast": "raise a glass",
+            "plank": "hold a plank",
         }
         name = p.get("name", who) if p else ""
         # The visitor named "You" is addressed in the second person: "You sit down", "Sam sits down".
@@ -364,6 +397,8 @@ class Player:
         self.room.evolve(dt)
 
     def position(self, t):
+        # Messages sent while room time elapses (a calendar counting down) belong to the moment time being reached.
+        self.reaching = t
         self.elapse((t - self.t) * self.rate)
         self.t = t
         for p in self.people.values():
@@ -375,6 +410,8 @@ class Player:
     def dispatch(self, kind, data):
         if kind == "step":
             self.apply(data)
+        elif kind == "deck":
+            self.deck.tick(*data)
         elif kind == "arrive":
             who, move, spot = data
             p = self.people[who]
@@ -398,7 +435,11 @@ class Player:
                         {"request": request, "text": text, "finished": finished, "locale": p.get("locale", "en-US")},
                     )
         elif kind == "example":
-            sim_examples.respond(self.bridge, *data)
+            # (A timed response may lead with a test of whether it is still wanted when it comes due.)
+            if not (data and callable(data[0])):
+                sim_examples.respond(self.bridge, *data)
+            elif data[0]():
+                sim_examples.respond(self.bridge, *data[1:])
         elif kind == "check":
             for goal in self.goals:
                 goal.result(self.t, self.bridge.kept)
@@ -447,7 +488,14 @@ class Player:
             return self.stage()
 
     def stage(self):
-        minutes = int(self.seconds / 60) + 540
+        # A place or a moment may set its own time of day ("time": "23:35"); each run starts there. Otherwise the day
+        # starts at 9:00.
+        at = getattr(self, "time_of_day", None)
+        if isinstance(at, str):
+            hours, mins = at.split(":")
+            minutes = int((self.seconds - self.since) / 60) + int(hours) * 60 + int(mins)
+        else:
+            minutes = int(self.seconds / 60) + 540
         rate = 0 if self.paused else self.speed * self.rate if self.playing else 1
         self.keep(
             "sim/clock",

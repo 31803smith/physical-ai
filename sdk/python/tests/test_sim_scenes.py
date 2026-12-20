@@ -467,3 +467,47 @@ def test_after_must_be_a_topic(room):
         moment = {"name": "w", "title": "W", "lasts": 2, "steps": [], "goals": [goal]}
         with pytest.raises(ValueError):
             p.scene({"scene": 1, "in": "office-reception", "moments": [moment]})
+
+
+@pytest.mark.parametrize("speed", [1, 4, 0.5])
+def test_speech_wait_and_own_voice_follow_playback(room, speed, monkeypatch):
+    from unittest.mock import Mock
+
+    bridge, player = room
+    bridge.fast = False
+    timer = Mock(wraps=time)
+    timer.sleep = Mock()
+    monkeypatch.setattr(testing, "time", timer)
+    player.play({"moment": "focus-timer", "speed": speed})
+    player.rate = 30  # The time-of-day clock is independent of playback.
+    testing._say(bridge, {"text": "Three"})
+    timer.sleep.assert_called_once_with(pytest.approx(1.30 / speed))
+    assert player.own_until == pytest.approx(1.10 / speed)
+    player.play({"stop": True})
+    testing._say(bridge, {"text": "Three"})
+    timer.sleep.assert_called_with(pytest.approx(1.30))
+
+
+def test_fast_playback_advances_the_whole_motion(room, monkeypatch):
+    from unittest.mock import Mock
+
+    bridge, player = room
+    body = bridge.body
+    body.fast = False
+    timer = Mock(wraps=time)
+    timer.sleep = Mock()
+    timer.monotonic.return_value = 0.0
+    monkeypatch.setattr(testing, "time", timer)
+    move = {"move": {"frames": [[0] * 5, [0, 0, 100, 0, 0], [0] * 5], "step_ms": 900}}
+    for name, request, seconds in (("turn", move, 1.8), ("nod", {}, 3.1)):
+        samples = []
+        for speed in (1, 4):
+            player.play({"moment": "focus-timer", "speed": speed})
+            assert body._takes(name, request) == seconds
+            samples.append(body._posture(0.4 / speed)[0])
+            timer.sleep.reset_mock()
+            body._play(name, request)
+            assert [c.args[0] for c in timer.sleep.call_args_list] == pytest.approx(
+                [body.after / speed, (body.after + seconds) / speed])
+        assert samples[0] == pytest.approx(samples[1])
+        assert samples[0] != testing.STANDING["position"]

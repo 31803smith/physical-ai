@@ -313,6 +313,7 @@ class FakeBridge:
         # What the clients did, for a test to read: kept only while ``record`` (pai sim runs
         # without, as it may run for days: Builder #4's P2 on #9506, every payload kept for ever).
         self.record = record
+        self.playback_speed: Callable[[], float] = lambda: 1.0
         self.fast = fast  # quick, for unit tests; else a robot's time, which its parts follow
         self.ops: list[dict[str, Any]] = []  # every JSON message the clients sent, in order
         self.published: list[tuple[str, Any]] = []  # (topic, payload) the clients published
@@ -945,7 +946,8 @@ def _say(bridge: FakeBridge, request: dict[str, Any], *, wait: bool = True) -> d
     if given[0] == "text":
         bridge.emit("voice/said", {"text": words, "finished": True})
     if wait and not bridge.fast and isinstance(words, str):
-        time.sleep(SAY_SECONDS + SAY_SECONDS_A_CHARACTER * len(words))
+        # Use moment playback speed, independent of scripted time-of-day changes.
+        time.sleep((SAY_SECONDS + SAY_SECONDS_A_CHARACTER * len(words)) / bridge.playback_speed())
     return {"outcome": "spoken"}
 
 
@@ -1094,6 +1096,7 @@ class FakeBody:
         self.fast = bridge.fast if fast is None else fast
         self.folded = folded  # stands up first, at its first gesture or move
         # What the body is playing: (began, stand's seconds, a gesture's name or a move, seconds)
+        self._motion_speed = 1.0
         self._motion: tuple[float, float, Any, float] | None = None
         self._was: list[float] | None = None  # the joints at the last state said
         self._mood_now: tuple[str, float] = ("resting", 0.0)  # the mood, and until when
@@ -1130,7 +1133,7 @@ class FakeBody:
                 return folded, False
             return self._attending(standing, now)
         began, stand, what, seconds = motion
-        t = now - began
+        t = max(0.0, now - began) * self._motion_speed
         if t < stand:  # standing up first: the arm unfolds
             share = t / stand
             return [f + (s - f) * share for f, s in zip(folded, standing)], True
@@ -1301,6 +1304,7 @@ class FakeBody:
     def _takes(self, name: str, request: dict[str, Any]) -> float:
         """How long the body plays it, a folded lamp's stand first: none when fast. What it plays
         is noted, for body/joint_states to follow."""
+        self._motion_speed = self.bridge.playback_speed()
         if self.fast:
             return 0.0
         move = request.get("move")
@@ -1318,12 +1322,12 @@ class FakeBody:
     def _play(self, name: str, request: dict[str, Any]) -> None:
         if self.stale:
             self.bridge.emit("body/gesture", {"name": name, "state": "over"})
-        time.sleep(self.after)
+        time.sleep(self.after / self.bridge.playback_speed())
         self.bridge.emit("body/gesture", {"name": "idle", "state": "began"})  # the body's own
         self._begin(name, request)
 
     def begin_example(self, name: str) -> None:
-        """Start on the scene tick. Motion still finishes on the body's own clock."""
+        """Start on the scene tick and play at the current moment speed."""
         self._begin(name, {"gesture": name}, background=True)
 
     def _begin(self, name: str, request: dict[str, Any], background: bool = False) -> None:
@@ -1337,7 +1341,7 @@ class FakeBody:
             self.told.set()
             return
         self.bridge.emit("body/gesture", {"name": name, "state": "began"})
-        duration = self.after + self._takes(name, request)
+        duration = (self.after + self._takes(name, request)) / self._motion_speed
         if background:
             threading.Thread(target=self._finish, args=(name, duration), daemon=True).start()
         else:

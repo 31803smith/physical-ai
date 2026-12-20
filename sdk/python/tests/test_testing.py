@@ -299,7 +299,8 @@ def test_the_simulated_lamp_takes_a_lamps_time_unless_fast(monkeypatch):
 
 
 @pytest.mark.parametrize("fast", [False, True])
-def test_simulated_duration_and_completion_are_exact_on_its_clock(monkeypatch, fast):
+@pytest.mark.parametrize("speed", [1, 4])
+def test_simulated_duration_and_completion_are_exact_on_its_clock(monkeypatch, fast, speed):
     # Host scheduling is covered separately. These exact durations catch missing
     # or doubled waits even when the loopback test allows a Mac scheduling stall.
     clock = types.SimpleNamespace(now=0.0)
@@ -314,17 +315,18 @@ def test_simulated_duration_and_completion_are_exact_on_its_clock(monkeypatch, f
     events = []
     body = object.__new__(FakeBody)  # No threads or sockets: exercise real _play/_takes.
     body.fast, body.folded, body.stale, body.drop, body.after = fast, True, False, False, 0.05
-    body.bridge = types.SimpleNamespace(emit=lambda topic, value: events.append((clock.now, topic, value)))
+    body.bridge = types.SimpleNamespace(playback_speed=lambda: speed,
+                                        emit=lambda topic, value: events.append((clock.now, topic, value)))
     body.told = types.SimpleNamespace(set=lambda: None)
     move = {"move": {"frames": [[0]*5, [5,0,0,0,0], [0]*5], "step_ms": 750}}
     for name, request, duration in (("stretching", {}, 1.31), ("laugh", {}, 0.44), ("move", move, 1.5)):
         began = clock.now
         body._play(name, request)
         expected = 0.0 if fast else duration
-        assert clock.now - began == pytest.approx(0.10 + expected)
+        assert clock.now - began == pytest.approx((0.10 + expected) / speed)
         assert [(event[2]["name"], event[2]["state"]) for event in events[-3:]] == [
             ("idle", "began"), (name, "began"), (name, "over")]
-        assert events[-1][0] - events[-2][0] == pytest.approx(0.05 + expected)
+        assert events[-1][0] - events[-2][0] == pytest.approx((0.05 + expected) / speed)
     words = "Two hours already. Time to stand up and stretch?"
     assert len(words) == 48
     began = clock.now
@@ -332,7 +334,7 @@ def test_simulated_duration_and_completion_are_exact_on_its_clock(monkeypatch, f
     events.clear()
     assert pai.testing._say(body.bridge, {"text": words}) == {"outcome": "spoken"}
     assert events == [(began, "voice/said", {"text": words, "finished": True})]
-    assert clock.now - began == pytest.approx(0.0 if fast else 0.388)
+    assert clock.now - began == pytest.approx(0.0 if fast else 0.388 / speed)
 
 
 def test_the_simulated_agent_works_as_the_lamps_does(monkeypatch):
