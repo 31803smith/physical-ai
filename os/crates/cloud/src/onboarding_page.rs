@@ -385,9 +385,9 @@ pub fn say_request(line: &str, english: bool) -> Value {
 /// service), which takes `pai-cloud.service` as `pai`: the page's lines'
 /// way since the bus program data goal (the PM's 09:45 on the Queue).
 pub const SAY_ACTION: &str = "voice/say";
-const SAY_STEM: &str = "pai_msgs/Say";
+pub(crate) const SAY_STEM: &str = "pai_msgs/Say";
 /// How this part names itself on the bus.
-const SAY_SOURCE: &str = "cloud";
+pub(crate) const SAY_SOURCE: &str = "cloud";
 
 /// Hands `line` to the voice's say action on `bus`, on a thread of its own:
 /// nothing here waits for it to be said. With no bus, nothing is said.

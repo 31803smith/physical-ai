@@ -257,6 +257,8 @@ fn main() -> ExitCode {
     let beat_bus = bus.clone();
     // The energy kept with the character words, said for the body (#6893).
     let energy_bus = bus.clone();
+    // The app's voice preview, asked of the voice's `voice/say` action.
+    let say_bus = bus.clone();
     let alerts_state = std::env::var_os("STATE_DIRECTORY").map(PathBuf::from);
     // A made skill sent to the Skills Store (fourteen-P13), with the skills
     // page.
@@ -306,6 +308,7 @@ fn main() -> ExitCode {
             )
             .taking_the_place(pai_cloud::settings::place_on_from_environment())
             .taking_the_voice(pai_cloud::settings::voice_on_from_environment())
+            .previewing_on(say_bus)
         }),
         // A face from the app's photo (#1968): only with PAI_PHOTO_FACES=on.
         photos: pai_cloud::photos::Place::from_environment(who_bus.clone()),
