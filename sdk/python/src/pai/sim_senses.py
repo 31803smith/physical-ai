@@ -183,7 +183,7 @@ STUFFY = dict(AIR, humidity=54.0, temperature=26.0, co2_ppm=1520, feel="stuffy")
 CHANGES = {"people": ("0", "1"), "touch": ("pet","push"), "hear": ("clap","knock"), "air": ("fresh", "stuffy")}
 
 
-def room(bridge: FakeBridge) -> Player | None:
+def room(bridge: FakeBridge, *, background: bool = True) -> Player | None:
     """Install after seed_catalog. Only pai sim offers these changes, never a robot bridge."""
     bridge.emit("air/state", AIR, keep=True)
     bridge.emit("ears/level", QUIET, keep=True)
@@ -225,7 +225,8 @@ def room(bridge: FakeBridge) -> Player | None:
     bridge.add_service("sim/sense", change)
     if not bridge.fast:
         player = Player(bridge, change)
-        threading.Thread(target=player.run, name="simulated scenes", daemon=True).start()
+        if background:
+            threading.Thread(target=player.run, name="simulated scenes", daemon=True).start()
     return player
 
 

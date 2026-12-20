@@ -1285,8 +1285,14 @@ def _sim(args: argparse.Namespace) -> int:
                     threading.Thread(target=sim_voice.talk, name="simulated robot's ears", daemon=True,
                                      args=(bridge, relay, iter(sys.stdin.readline, ""), sys.stderr,
                                            sim_voice.microphone())).start()
+            preview = None
+            if player is not None and not trust and bridge.pages == sim_background.folder().resolve() / "environment-viewer":
+                from .env_preview import Preview
+                preview = Preview(bridge.pages, player)
             # Wake the main thread regularly for Ctrl-C and Windows stop requests.
             while stop is None or not stop.exists():
+                if preview:
+                    preview.tick()
                 time.sleep(0.25)
         return OK
     except KeyboardInterrupt:  # how it ends

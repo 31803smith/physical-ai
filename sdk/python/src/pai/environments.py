@@ -23,7 +23,56 @@ def read(path: Path) -> dict:
     return data
 
 
+def _registrations():
+    from .sim_background import folder
+    return folder() / "created-environments"
+
+
+def remember(folder: Path):
+    """Only new registers a directory. A matching name in cwd is never enough."""
+    root = _registrations()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder = folder.resolve()
+    stat = folder.stat()
+    with tempfile.TemporaryDirectory(dir=root) as temp:
+        record = Path(temp) / "entry"
+        record.write_text(json.dumps([str(folder), stat.st_dev, stat.st_ino]), encoding="utf-8")
+        record.replace(root / f"{folder.name}.json")
+
+
+def created(name: str):
+    if not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", name):
+        return None
+    try:
+        path, device, inode = json.loads((_registrations() / f"{name}.json").read_text(encoding="utf-8"))
+        folder = Path(path)
+        stat = folder.stat()
+        if (folder.name == name and folder.is_absolute() and folder.resolve() == folder
+                and (stat.st_dev, stat.st_ino) == (device, inode)):
+            return folder
+    except (OSError, TypeError, ValueError):
+        pass  # A deleted or moved project must not prevent opening other environments.
+    return None
+
+
 def catalog():
+    index = _catalog()
+    entries = index["entries"]
+    for item in sorted(_registrations().glob("*.json")):
+        name = item.stem
+        if name in entries:
+            continue
+        folder = created(name)
+        if folder is not None and (folder / "environment.json").is_file():
+            try:
+                info = read(folder / "environment.json")
+            except (OSError, ValueError):
+                continue
+            entries[name] = {"info": info, "folder": folder}
+    return index
+
+
+def _catalog():
     location = os.environ.get("PAI_ENVIRONMENTS")
     if location:
         root = Path(location).expanduser()

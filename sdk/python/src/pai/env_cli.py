@@ -14,7 +14,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import client, env_output, environments as data
+from . import client, env_check, env_new, env_output, environments as data
 from .errors import LampError
 
 MARKER = ".pai-env.json"
@@ -37,6 +37,8 @@ def register(commands):
         if name == "test":
             sub.add_argument("--variation", type=int, default=0, help="practice variation, starting at 0")
             sub.add_argument("--speed", type=float, default=1, help="simulation speed, 0.1 to 100")
+    env_new.register(subs)
+    env_check.register(subs)
 
 
 def run(args):
@@ -74,14 +76,16 @@ def _copy_assets(source, dest):
             shutil.copyfile(path, out)
 
 
-def _viewer(folder: Path, name: str):
-    from . import sim_background, testing
+def _viewer(folder: Path, name: str, *, target=None, trusted=False):
+    from . import env_preview, sim_background, testing
     pages = testing.mirror_pages()
     if not pages:
         raise ValueError("This SDK has no Mirror build. Install the SDK wheel or build sdk/apps/mirror.")
-    target = sim_background.folder().resolve() / "environment-viewer"
+    if target is None:
+        target = sim_background.folder().resolve() / "environment-viewer"
     # Serve a private copy. Never put a working program or an arbitrary repository under the web root.
     shutil.copytree(pages, target, dirs_exist_ok=True)
+    env_preview.select(folder, name, target, trusted=trusted)
     for prefix in ("rooms", "mirror/rooms"):
         dest = target / prefix
         dest.mkdir(parents=True, exist_ok=True)
@@ -121,7 +125,12 @@ def _open(args):
     scene, _, _, problem = data.practice(folder, name, 0)
     if not (folder / "starter" / "main.py").is_file():
         raise ValueError(f"No starter for {name}")
-    viewer = _viewer(folder, name)
+    viewer = sim_background.folder().resolve() / "environment-viewer"
+    viewer.mkdir(parents=True, exist_ok=True)
+    # The simulator checks for an index at startup. Only switch viewers after
+    # it accepts the scene, so a failed open leaves the active preview alone.
+    if not (viewer / "index.html").exists():
+        (viewer / "index.html").touch()
     said, started = sim_background.start(["--mirror", str(viewer)])
     robot = said["robot"]
     if not started and said.get("mirror") != str(viewer):
@@ -137,6 +146,7 @@ def _open(args):
                 source = folder / "starter" / filename
                 if filename == "main.py" or source.is_file():
                     shutil.copyfile(source, dest / filename)
+        _viewer(folder, name)
         digest = env_output.write_guide(folder, marker, info["title"], items)
         marker.write_text(json.dumps(dict(name=name, version=info["version"], robot=robot,
                                           guide_sha256=digest)) + "\n", encoding="utf-8")

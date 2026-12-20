@@ -1,5 +1,7 @@
 # The `pai` command
 
+To build your own room, see [Create an environment](create-environment.md).
+
 [Install physical-ai-sdk](../README.md#1-set-up), then run `pai robots`. Each row gives the network
 name, robot kind and address. A bridge without profile metadata shows `unknown`.
 If discovery is unavailable, use the address directly.

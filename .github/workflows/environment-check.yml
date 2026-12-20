@@ -1,0 +1,67 @@
+name: Practice environments
+on:
+  pull_request:
+    paths:
+      - 'environments/**'
+      - '.github/workflows/environment-check.yml'
+concurrency:
+  group: environment-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      folders: ${{ steps.list.outputs.folders }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: list
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, subprocess
+          changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z",
+              os.environ["BASE"]+"..."+os.environ["HEAD"], "--", "environments/"])
+          folders = set()
+          for name in changed.decode().split("\0"):
+              path = pathlib.Path(name)
+              if len(path.parts) >= 3:
+                  folder = pathlib.Path(*path.parts[:2])
+                  if folder.is_dir():
+                      folders.add(str(folder))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("folders=" + json.dumps(sorted(folders)), file=out)
+          PY
+  check:
+    needs: changed
+    if: needs.changed.outputs.folders != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: ${{ fromJSON(needs.changed.outputs.folders) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build Mirror with the proposed room sources
+        working-directory: sdk/apps/mirror
+        run: npm ci && npm run build
+      - run: python -m pip install -e sdk/python
+      - name: Draw the room and play all public practice variations
+        env:
+          FOLDER: ${{ matrix.folder }}
+        run: pai env check "$FOLDER" --require-render
