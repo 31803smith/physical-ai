@@ -365,6 +365,33 @@ fn a_lost_reply_is_replayed_without_a_second_write() {
     assert_eq!(retry.join().unwrap().unwrap(), json!(42));
 }
 
+/// #10152: a reply too large for one message is refused to the caller
+/// waiting for it, at once, as the retry's refusal always was; never left
+/// to time out.
+#[test]
+fn an_oversized_reply_is_told_to_its_caller_at_once_and_to_a_retry() {
+    let root = Root::new();
+    let mut server = root.server(true);
+    let mut client = root.client(true);
+    let started = Instant::now();
+    let task = thread::spawn(move || client.call("big", &Value::Null, WAIT));
+    let req = server.recv(WAIT).unwrap().unwrap();
+    let error = server
+        .reply(req, Ok(json!("x".repeat(crate::MOST_BYTES))))
+        .unwrap_err();
+    assert_eq!(error.kind(), E::InvalidInput);
+    let told = task.join().unwrap().unwrap_err();
+    assert_eq!(told.kind(), E::Other, "{told}");
+    assert_eq!(told.to_string(), "reply too large");
+    assert!(started.elapsed() < WAIT, "{:?}", started.elapsed());
+    let retry = call(root.client(true), "big");
+    assert!(server.recv(WAIT).unwrap().is_none());
+    assert_eq!(
+        retry.join().unwrap().unwrap_err().to_string(),
+        "reply too large"
+    );
+}
+
 #[test]
 fn oversized_request_never_reaches_the_server_and_production_fails_closed() {
     let root = Root::new();

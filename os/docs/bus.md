@@ -704,7 +704,11 @@ reply for that caller and ID without repeating the write.
 
 A message must fit in 60,000 bytes. Refer to a picture or sound by its
 topic and sequence number instead of copying it into the request, or send
-its bytes as a private call's [attachment](#attachments).
+its bytes as a private call's [attachment](#attachments). A private reply
+too large for one message is refused to the caller at once with the error
+`reply too large` (`Server::reply` also returns `InvalidInput` to the
+server), and a retry of the same `call_id` gets the same refusal (#10152):
+the caller is never left to time out.
 
 ### Following an action
 

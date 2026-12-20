@@ -12,6 +12,10 @@ Dùng `pai_bus::service` cho yêu cầu ngắn có một câu trả lời. Ví d
 phiên bản 1, `memory/recall/request` kiểu `pai_msgs/RecallRequest` và
 `memory/recall/reply` kiểu `pai_msgs/RecallReply`. Mỗi gói gồm cả phần đầu
 tối đa 60.000 byte. Tham chiếu ảnh hoặc âm thanh bằng chủ đề và seq.
+Một câu trả lời riêng quá lớn cho một gói bị từ chối ngay với bên gọi bằng
+lỗi `reply too large` (`Server::reply` cũng trả `InvalidInput` cho máy chủ),
+và lần thử lại cùng `call_id` nhận đúng lời từ chối đó (#10152): bên gọi
+không bao giờ phải chờ đến hết thời hạn.
 
 Tên dịch vụ phải có ít nhất hai thành phần, ví dụ `part/verb` hoặc
 `voice/say/goal`. Kiểu gốc phải nằm trực tiếp trong gói `pai_msgs`.

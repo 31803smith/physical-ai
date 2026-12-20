@@ -71,7 +71,7 @@ fn retry(deadline: Instant, mut send: impl FnMut() -> io::Result<usize>) -> io::
     Err(E::WouldBlock.into())
 }
 
-#[derive(Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 struct Address {
     source: String,
     boot: String,
@@ -844,7 +844,7 @@ impl Server {
             bytes,
         };
         let Some(caller) = kernel.filter(|_| allowed) else {
-            self.send(dest, &Err("not allowed".into()), None)?;
+            self.send(&dest, &Err("not allowed".into()), None)?;
             return Ok(None);
         };
         let Ok(Call {
@@ -884,7 +884,7 @@ impl Server {
             self.keep(abandoned.key, Err("abandoned".into()));
         }
         if let Some((_, answer)) = self.kept.iter().find(|(k, _)| k == &key) {
-            self.send(dest, &answer.clone(), None)?;
+            self.send(&dest, &answer.clone(), None)?;
             return Ok(None);
         }
         if let Some(p) = self.pending.iter_mut().find(|p| p.key == key) {
@@ -895,7 +895,7 @@ impl Server {
             return Ok(None);
         }
         if self.pending.len() >= 64 {
-            self.send(dest, &Err("busy".into()), None)?;
+            self.send(&dest, &Err("busy".into()), None)?;
             return Ok(None);
         }
         let token = Arc::new(());
@@ -972,10 +972,21 @@ impl Server {
             .ok_or(E::InvalidInput)?;
         let pending = self.pending.swap_remove(index);
         let mut failure = None;
-        for dest in pending.destinations {
+        let mut too_large = Vec::new();
+        for dest in &pending.destinations {
             if let Err(e) = self.send(dest, &result, attached) {
+                if e.kind() == E::InvalidInput {
+                    too_large.push(dest);
+                }
                 failure = Some(e);
             }
+        }
+        // A reply too large for one message is the refusal a retry gets
+        // (below), told to the caller now rather than left to its deadline
+        // (#10152).
+        let refusal: Outcome = Err("reply too large".into());
+        for dest in too_large {
+            let _ = self.send(dest, &refusal, None);
         }
         if failure
             .as_ref()
@@ -992,13 +1003,13 @@ impl Server {
 
     fn send(
         &mut self,
-        dest: Destination,
+        dest: &Destination,
         result: &Outcome,
         attached: Option<(usize, &OwnedFd)>,
     ) -> io::Result<()> {
         let at = self.bus.now().monotonic_us;
         let reply = Reply {
-            to: dest.to,
+            to: dest.to.clone(),
             ok: result.is_ok(),
             body: result.as_ref().ok().cloned(),
             error: result.as_ref().err().cloned(),
@@ -1006,10 +1017,10 @@ impl Server {
         };
         if let Some(done) = &mut self.done {
             let payload = serde_json::to_vec(&reply)?;
-            let target = dest.socket.ok_or(E::PermissionDenied)?;
+            let target = dest.socket.as_ref().ok_or(E::PermissionDenied)?;
             let file = attached.map(|(_, file)| file.as_fd());
             let sent = self.replies.directed(at, &payload, false, |bytes| {
-                crate::attach::send(&target, bytes, file).map(|_| ())
+                crate::attach::send(target, bytes, file).map(|_| ())
             });
             // Never copy error text, ids or application data into receipts.
             let status = match (&sent, result) {
