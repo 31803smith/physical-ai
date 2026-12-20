@@ -11,6 +11,7 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
 import websockets
 
 import lampos
@@ -48,6 +49,13 @@ THREADED_APP = APP.replace(
     "async def main():\n    threading.Thread(target=reader, daemon=True).start()",
 )
 
+# The same app that catches the lost connection itself and exits 1 without a word, as an app's own error handling
+# may: its SystemExit has the SDK's `closed` behind it, so the launcher runs it again all the same.
+EXITING_APP = APP.replace(
+    "asyncio.run(main())",
+    "import sys\n\nfrom lampos import LampError\n\ntry:\n    asyncio.run(main())\nexcept LampError:\n    sys.exit(1)",
+)
+
 
 def make_app(root: Path, text: str = APP) -> None:
     src = root / "studying" / "current" / "src"
@@ -59,8 +67,9 @@ def make_app(root: Path, text: str = APP) -> None:
     (src / "websockets").symlink_to(Path(websockets.__file__).parent)
 
 
-def test_the_launcher_runs_a_plain_app_again_after_pai_controls_restart_and_lets_a_removal_end_it(tmp_path):
-    make_app(tmp_path / "apps")
+@pytest.mark.parametrize("text", [APP, EXITING_APP], ids=["raises", "exits-1-itself"])
+def test_the_launcher_runs_a_plain_app_again_after_pai_controls_restart_and_lets_a_removal_end_it(tmp_path, text):
+    make_app(tmp_path / "apps", text)
 
     async def line(process) -> str:
         return (await asyncio.wait_for(process.stdout.readline(), 20)).decode().strip()

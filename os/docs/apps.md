@@ -351,7 +351,10 @@ The launcher (`launcher/run.py`) carries every app through the restart, with no 
 pai-control restarted. The launcher prints one line and waits until the socket answers, pausing 1, 2, 5, 10, 30, then
 60 s. Then it runs the app's module again in the same process, with the app's own modules imported again. So the unit
 never fails, and systemd counts no restart toward its start limit. If the same socket still answers, the lamp closed
-the app on purpose (`this app was removed`, or the owner stopped it), and the app's exit stays the app's.
+the app on purpose (`this app was removed`, or the owner stopped it), and the app's exit stays the app's. An app that
+catches the lost connection itself and exits non-zero (`except LampError: sys.exit(1)`) counts the same as one that
+fails `closed`, since the SDK's error is behind its `SystemExit`. A clean exit (`sys.exit()` or `sys.exit(0)`) always
+ends the app.
 
 An app that left a thread running when it failed (a GPIO or audio reader, a timer) is not run again in place, because a
 second run would add a copy of that thread holding the dead connection. Its exit stays the app's, as before, and

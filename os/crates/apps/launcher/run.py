@@ -19,7 +19,9 @@
 # holding the dead connection, so it exits as before and systemd restarts the
 # unit clean. The re-run keeps no state of the app's own; what stays from the
 # first run is what it registered outside its modules (atexit and logging
-# handlers) and the SDK's own modules.
+# handlers) and the SDK's own modules. An app that catches the lost
+# connection itself and exits non-zero (`except LampError: sys.exit(1)`) is
+# treated alike: its SystemExit is behind the SDK's error, so it runs again too.
 #
 # PAI_APPS_ROOT and PAI_APPS_SOCKET are for tests. The unit never sets them.
 import importlib.util
@@ -118,7 +120,10 @@ while True:
     try:
         runpy.run_module(entry, run_name="__main__", alter_sys=True)
         break
-    except Exception as error:
+    except (Exception, SystemExit) as error:
+        # A clean exit (`sys.exit()`, `sys.exit(0)`) is the app's: it ends here.
+        if isinstance(error, SystemExit) and error.code in (None, 0):
+            raise
         if not connection_lost(error):
             raise
         if threading.active_count() > 1:
