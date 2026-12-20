@@ -13,11 +13,18 @@ fn promotion_is_manual_separate_and_branch_protected() {
             .unwrap()
             .0;
         assert!(header.contains("needs: [route, reuse, ask]\n"), "{job}");
-        assert!(header.contains(concat!(
-            "if: ${{ !cancelled() && !inputs.promote_sequence && needs.reuse.outputs.run_id == ''\n",
-            "      && (needs.ask.result == 'skipped' || (needs.ask.result == 'success' ",
-            "&& needs.ask.outputs.ready == 'yes')) }}\n",
-        )), "{job}");
+        // A draft defers the build, except into first/brain-v3, whose pull
+        // requests stay drafts by rule (#11446).
+        assert!(
+            header.contains(concat!(
+                "if: ${{ !cancelled() && (github.event_name != 'pull_request' ",
+                "|| !github.event.pull_request.draft || github.base_ref == 'first/brain-v3')\n",
+                "      && !inputs.promote_sequence && needs.reuse.outputs.run_id == ''\n",
+                "      && (needs.ask.result == 'skipped' || (needs.ask.result == 'success' ",
+                "&& needs.ask.outputs.ready == 'yes')) }}\n",
+            )),
+            "{job}"
+        );
         assert!(header.contains("name: lampOS — build and test on Linux ARM64 ("));
     }
     let publish = workflow

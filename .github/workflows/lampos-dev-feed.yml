@@ -19,6 +19,13 @@ permissions:
   actions: read
   contents: read
 
+# A pull request's check is cancelled by its next head. The hourly and hand
+# runs each have a group of their own, so none cancels another; publish's own
+# group below still runs them one at a time.
+concurrency:
+  group: lampos-dev-feed-run-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-24.04
