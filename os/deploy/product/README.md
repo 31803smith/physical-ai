@@ -3,7 +3,7 @@
 The units every PhysicalAI lamp runs, the same on every lamp
 ([install.md](../../docs/install.md), task #811). Unlike
 [`deploy/units/`](../units/README.md) they have no `@NAME@` to fill: each
-part's binary is `/opt/pai/<part>/current/lamp-<part>`, `current` being
+part's binary is `/opt/pai/<part>/current/pai-<part>` (lamp-update keeps its original folder and name), `current` being
 a link to the build's folder, so an update needs no edit of a unit.
 
 What is one lamp's own is outside them:
@@ -15,7 +15,7 @@ What is one lamp's own is outside them:
   from the system's zone, written again by setup with the person's zone
   (#820). Memory, Expression and skills follow `/etc/localtime` instead.
 - A switch a lamp must have off: a drop-in,
-  `/etc/systemd/system/lamp-<part>.service.d/<why>.conf`.
+  `/etc/systemd/system/pai-<part>.service.d/<why>.conf`.
 
 The voice's folder holds two more binaries the voice starts from its own
 folder: `pai-turn-end`, always, and `pai-same-voice` when the build
@@ -34,7 +34,7 @@ of cut words, which `PAI_JOIN_SAME_VOICE=on` lets read them (#8003).
 | `pai.conf` | `/etc/tmpfiles.d/pai.conf`: the bus root and the servo and camera locks |
 | `settings/` | What every lamp shares, from `install` (`install::SETTINGS`, and the voice's `PROVIDER` and `SECOND`): Expression's catalogue `expression.json` (from lamp-4ace's `expression-alive-name-speech`) and the controls' two files `controls.json` and `controls-pins.json`, in `/etc/pai/<part>/`; records' bound `records.json`, in `/etc/pai/records.json`; the voice's two services `voice-provider.json` and `second.json`, in `/etc/pai/voice/provider.json` and `second.json`, private and kept up to date while they are install's own. The Store's files have their own row below, and `var/lib/lampOS/skills/store-key.pub` is the Store's key a build carries (`install::STORE_KEY_SOURCE`) |
 | `models.json` | Not a unit: the models no build carries (#811), each a path, a release URL, a size and a SHA-256. `install` fetches each one missing and checks it before placing it ([install.md](../../docs/install.md), "What was not shown") |
-| `lamp-<part>.service` | Each part, `PartOf=` and `WantedBy=pai.target`, in keeper.md's order |
+| `pai-<part>.service` | Each part, `PartOf=` and `WantedBy=pai.target`, in keeper.md's order |
 | `pai-waking.service` | The waking face (#1681, [ring-choreography.md](../../docs/ring-choreography.md), "The waking face"): outside the target, `WantedBy=sysinit.target` and only once setup's marker exists, so the ring lights soon after power |
 | `pai-setup-recover.service` | Setup's hotspot again when a set-up lamp's saved network is gone (#3020, [setup.md](../../docs/setup.md), "When the saved network is gone"): outside the target, `WantedBy=multi-user.target`, only once the marker exists; it keeps trying the saved network (#5758) |
 | `lamp-update-apply.service` | Outside the target (#1680, [updates.md](../../docs/updates.md), "Settings and tmpfiles"): writes a build's settings and tmpfiles at a round's switch, from install's fixed path, never `update/current`; started only by a round with `LAMP_UPDATE_APPLY=on`, never enabled |
