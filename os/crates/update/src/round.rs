@@ -3193,21 +3193,15 @@ impl Run<'_, '_> {
                     .map_err(|error| format!("{} cannot be added: {error}", back.unit))?;
             }
         }
-        // An added unit's enabling links, and any exit note a unit lacks,
-        // before the reload reads them.
+        // An added unit's enabling links, any exit note a unit lacks, and
+        // every `current` link, before the reload reads them. systemd may
+        // start an added unit enabled in a running target as soon as the
+        // reload makes it known, before the round's own start (tests-9674
+        // on 22641: the new camera helper ran the old `pai-eyes`, 0.3 s
+        // before the eyes' link moved, and was restarted). So no unit it
+        // learns of can run an old build's program.
         self.enable_added(changes)
             .and_then(|()| self.write_exit_notes())
-            .and_then(|()| {
-                self.write_units(
-                    changes
-                        .iter()
-                        .filter(|change| {
-                            added::image::text(&change.unit).is_none()
-                                && (change.link.is_none() || change.after != change.before)
-                        })
-                        .map(|change| (change.unit.as_str(), change.after.as_str())),
-                )
-            })
             .and_then(|()| {
                 self.set_links(changes.iter().filter_map(|change| {
                     let link = change.link.as_ref()?;
@@ -3220,6 +3214,17 @@ impl Run<'_, '_> {
                     let (path, build) = change.added.as_ref()?.link.as_ref()?;
                     Some((path.as_str(), build.as_str()))
                 }))
+            })
+            .and_then(|()| {
+                self.write_units(
+                    changes
+                        .iter()
+                        .filter(|change| {
+                            added::image::text(&change.unit).is_none()
+                                && (change.link.is_none() || change.after != change.before)
+                        })
+                        .map(|change| (change.unit.as_str(), change.after.as_str())),
+                )
             })
             .and_then(|()| self.switch_models())
     }

@@ -731,6 +731,45 @@ fn a_changed_part_failed_unchanged_or_on_a_lamp_not_running_is_not_started() {
     );
 }
 
+/// tests-9674 on 22641 (#11729): an added unit enabled in a running target
+/// can be started by systemd as soon as a reload makes it known, before the
+/// round's own start. Its `current` link, and that of a part the same switch
+/// moves, already name the build when systemd first reads the unit: on
+/// lamp-dbda the new camera helper started 0.3 s before the eyes' link
+/// moved, ran the old `pai-eyes` without `camera-helper`, and was restarted.
+#[test]
+fn every_link_names_the_build_before_the_reload_that_makes_an_added_unit_known() {
+    // Mood is new to the lamp; the eyes' link moves to "eyes 2".
+    let mut lamp = product_lamp();
+    publish_with_eyes(&mut lamp, manifest::ADDS_UPDATER, "eyes 2", "mood 1");
+    let root = lamp.root.clone();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let at_reload = Rc::clone(&seen);
+    lamp.systemd.at_call = Some(Box::new(move |call| {
+        if call == "reload" {
+            let named = |path: &str| {
+                fs::read_link(root.join(path))
+                    .ok()
+                    .map(|to| to.display().to_string())
+            };
+            at_reload.borrow_mut().push((
+                named("opt/pai/eyes/current"),
+                named("opt/pai/mood/current"),
+                root.join(format!("etc/systemd/system/{MOOD}")).exists(),
+            ));
+        }
+        false
+    }));
+    assert_eq!(lamp.round(), Outcome::Switched(2), "{:?}", lamp.said);
+    lamp.systemd.at_call = None;
+    let seen = seen.borrow();
+    let first = seen.first().expect("no reload");
+    // The reload that first reads the added unit.
+    assert!(first.2, "{seen:?}");
+    assert_eq!(first.0, Some(sha("eyes 2")), "the moved link: {seen:?}");
+    assert_eq!(first.1, Some(sha("mood 1")), "the added link: {seen:?}");
+}
+
 const CONTROL: &str = "pai-control.service";
 
 /// pai-control's unit as the product enables it, `switch` in its own
