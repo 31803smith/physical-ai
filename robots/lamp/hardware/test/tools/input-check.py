@@ -261,9 +261,13 @@ def first_touch(inputs, seconds, every=0.01):
     return False
 
 
+# The installed names: the renamed build's, or today's stable build's.
+P, ETC = ("pai", "/etc/pai") if (os.path.isfile("/etc/systemd/system/pai.target") and not os.path.islink("/etc/systemd/system/pai.target")) else ("lamp", "/etc/lampOS")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Every input in one window (see the header).")
-    ap.add_argument("--pins", default="/etc/lampOS/controls/controls-pins.json")
+    ap.add_argument("--pins", default=f"{ETC}/controls/controls-pins.json")
     ap.add_argument("--wait-seconds", type=float, default=300.0,
                     help="how long the lamp waits for the first touch that opens the touch window")
     ap.add_argument("--touch-seconds", type=float, default=30.0)
@@ -299,7 +303,7 @@ def main():
         p = profile["privacy"]
         switches.append(("PRIVACY_SWITCH", p.get("chip", "/dev/gpiochip1"), p["line"], p.get("pull", "up"), None))
 
-    stopped = [u for u in ("lamp-voice", "lamp-ears", "lamp-controls")
+    stopped = [u for u in (f"{P}-voice", f"{P}-ears", f"{P}-controls")
                if subprocess.run([SYSTEMCTL, "is-active", "--quiet", u]).returncode == 0]
     for u in stopped:
         subprocess.run([SYSTEMCTL, "stop", u], check=False)
@@ -433,7 +437,7 @@ def main():
     keep = f"{args.pins}.before-input-check-{stamp}"
     subprocess.run(["cp", "-p", args.pins, keep], check=True)
     os.replace(tmp, args.pins)
-    subprocess.run([SYSTEMCTL, "restart", "lamp-controls"], check=False)
+    subprocess.run([SYSTEMCTL, "restart", f"{P}-controls"], check=False)
     print(f"head pads in {args.pins}; the profile's kept as {keep} (report: {path})")
     voice.say("factory_inputs_done", wait=True)
     return 0

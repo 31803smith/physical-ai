@@ -54,8 +54,9 @@
 # Exit: 0 = pass, 1 = fail, 2 = could not run (no lamp-bus, bad option),
 #       3 = not_checked or interrupted (never a pass).
 #
-# Settings: LAMP_BUS_BIN (lamp-bus on PATH, else /usr/local/bin/lamp-bus);
-# --root or LAMP_BUS_ROOT for the bus root (/run/lampos-bus).
+# Settings: PAI_BUS_BIN or LAMP_BUS_BIN (else pai-bus on PATH, the renamed build's,
+# else lamp-bus, else /usr/local/bin/lamp-bus); --root, else the bus tool's own root
+# ($PAI_BUS_ROOT or /run/pai-bus for pai-bus, $LAMP_BUS_ROOT or /run/lampos-bus for lamp-bus).
 # Python 3.11 standard library only.
 import argparse
 import datetime
@@ -288,7 +289,7 @@ def main():
                     help="seconds allowed for the parts to close and to come back (5)")
     ap.add_argument("--answer-timeout", type=float, default=120.0,
                     help="seconds to wait for the person to move the switch (120)")
-    ap.add_argument("--root", help="the bus root (else $LAMP_BUS_ROOT, else /run/lampos-bus)")
+    ap.add_argument("--root", help="the bus root (else the bus tool's own)")
     ap.add_argument("--evidence", help="append one JSON object with the states and times")
     ap.add_argument("--dry-run", action="store_true", help="print the steps, ask nothing")
     args = ap.parse_args()
@@ -306,7 +307,8 @@ def main():
                           "at": utc_now()}), flush=True)
         return code
 
-    binary = os.environ.get("LAMP_BUS_BIN") or shutil.which("lamp-bus") or "/usr/local/bin/lamp-bus"
+    binary = (os.environ.get("PAI_BUS_BIN") or os.environ.get("LAMP_BUS_BIN") or shutil.which("pai-bus")
+              or shutil.which("lamp-bus") or "/usr/local/bin/lamp-bus")
     if args.dry_run:
         for topic in TOPICS:
             say(f"[dry-run] lamp-bus tap {topic} --seconds N   (listen only)")

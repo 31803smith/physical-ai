@@ -45,7 +45,19 @@ MODE=${1:-}; ID=${2:-}
 DIR=/var/lib/lamp-test; HOME_DIR=/home/orangepi
 REC=$DIR/factory.env; LOG=$DIR/factory-run.log; STATUS=$DIR/factory-run.status
 GAZE=${GAZE:-755,555}; NUDGE_TARGET=${NUDGE_TARGET:-2010}
-PINS=/etc/lampOS/controls/controls-pins.json; ENV_FILE=/etc/lampOS/body/lamp.env
+# The installed names: the renamed build's when pai.target is a unit file, the
+# updater's own test (a legacy release refuses to install beside one, while a
+# returned lamp can keep /opt/pai); else today's stable build's. The updater
+# keeps its names on both.
+if [[ -f /etc/systemd/system/pai.target && ! -L /etc/systemd/system/pai.target ]]; then
+  P=pai; OPT=/opt/pai; ETC=/etc/pai; SETUP_DONE=/var/lib/pai-setup/done
+  SELFTEST_DIR=/var/lib/pai/selftest; TARGET=pai.target; BODY_USER=pai; LOCKS=/run/pai-locks/motor
+else
+  P=lamp; OPT=/opt/lampOS; ETC=/etc/lampOS; SETUP_DONE=/var/lib/lampos-setup/done
+  SELFTEST_DIR=/var/lib/lampOS/selftest; TARGET=lampos.target; BODY_USER=lampos; LOCKS=/run/lampos-locks/motor
+fi
+SETUP_DONE_PATH=${TARGET%.target}-setup-done.path
+PINS=$ETC/controls/controls-pins.json; ENV_FILE=$ETC/body/lamp.env
 [[ $MODE == unset || $MODE == selftest || $MODE == note ]] && [[ $ID =~ ^[0-9a-f]{4}$ ]] || { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 mkdir -p "$DIR"
 exec >>"$LOG" 2>&1
@@ -77,6 +89,9 @@ rec "LAMP_ID=$ID" "HOSTNAME=$(hostname)" \
     "BUILD_COMMIT=$(jq -r .installed.commit /var/lib/lampos-update/state.json)" \
     "STEPS_SHA=$(sha256sum "$HOME_DIR/steps.sh" | cut -c1-64)"
 say "start $MODE on $(hostname), lamp $ID"
+# steps.sh names the same installed places, so the kit's copy has to be the one for this build.
+if [[ $P == pai ]]; then grep -q /opt/pai/ "$HOME_DIR/steps.sh" || fail "steps.sh is for today's stable build and this lamp has the renamed build: copy the kit with main's steps.sh"
+else grep -q /opt/lampOS/ "$HOME_DIR/steps.sh" || fail "steps.sh is for the renamed build and this lamp has today's stable build: copy the kit with the stable build's steps.sh"; fi
 [[ $(hostname) == "lamp-$ID" ]] || fail "this lamp is $(hostname), not lamp-$ID"
 # An earlier run's PASS never stands for this one: a run stopped before its end
 # leaves RUNNING: systemctl stop sends it as a fail, a power cut sends nothing.
@@ -100,12 +115,12 @@ trap report EXIT
 
 if [[ $MODE == selftest ]]; then
   status "RUNNING 4c4 self-test"
-  [[ -e /var/lib/lampos-setup/done ]] || fail "not set up from the app: step 4 runs on a set-up lamp"
+  [[ -e $SETUP_DONE ]] || fail "not set up from the app: step 4 runs on a set-up lamp"
   began=$(date +%s)
   # steps.sh's reset question is answered no: this decides the ring and
   # resets the lamp itself, the way steps.sh would.
   steps --decline-reset -- ./steps.sh --unit-id "$ID" --write --from 4
-  latest=$(ls -t /var/lib/lampOS/selftest/*.json 2>/dev/null | grep -v latest | head -1)
+  latest=$(ls -t "$SELFTEST_DIR"/*.json 2>/dev/null | grep -v latest | head -1)
   [[ -n $latest && $(stat -c %Y "$latest") -ge $began ]] || fail "step 4 did not run the self-test (see the log)"
   parts() { jq -r --arg v "$1" '[.. | objects | select(.verdict? == $v and (.part // "") != "" and .part != "selftest") | .part] | join(",")' "$latest"; }
   failed=$(parts fail); unchecked=$(parts not_checked)
@@ -138,16 +153,16 @@ if [[ $MODE == selftest ]]; then
   # had just emptied, lamp-29e7 on 26 Oct), the path unit first, then
   # lamp-setup's reset-now in a unit of its own, which reboots into setup.
   status "RUNNING reset"
-  listed=$(systemctl show -p ConsistsOf --value lampos.target) || fail "the lamp's parts could not be read to stop them before the reset"
+  listed=$(systemctl show -p ConsistsOf --value "$TARGET") || fail "the lamp's parts could not be read to stop them before the reset"
   read -ra lamp_parts <<<"$listed"
-  systemctl stop lampos-setup-done.path && systemctl stop lampos.target ${lamp_parts[@]+"${lamp_parts[@]}"} \
+  systemctl stop "$SETUP_DONE_PATH" && systemctl stop "$TARGET" ${lamp_parts[@]+"${lamp_parts[@]}"} \
     || fail "the lamp could not be stopped before the reset"
   rec "RESET=started $(date '+%F %T %z')"
   report                                     # while the lamp is still online
   status "PASS selftest, resetting"
   speak factory_resetting
   systemd-run --no-block --collect --unit=lamp-setup-wipe --property=Type=oneshot \
-    /opt/lampOS/setup/current/lamp-setup reset-now --plan /etc/lampOS/setup/reset-plan.json --enable \
+    "$OPT/setup/current/$P-setup" reset-now --plan "$ETC/setup/reset-plan.json" --enable \
     || fail "could not start the reset: hold the button 5 s"
   exit 0
 fi
@@ -160,11 +175,11 @@ status "RUNNING checks"
 voice_on=no; input_pid=""
 # Called again after the speaker step: restarting lamp-cmedia-speaker brings
 # the voice back within seconds (lamp-9224, 9 Nov).
-quiet_voice() { systemctl is-active -q lamp-voice && { voice_on=yes; systemctl stop lamp-voice; }; }
+quiet_voice() { systemctl is-active -q $P-voice && { voice_on=yes; systemctl stop $P-voice; }; }
 quiet_voice
 cleanup() {
   [[ -n $input_pid ]] && { kill -INT "$input_pid" 2>/dev/null; wait "$input_pid" 2>/dev/null; }
-  [[ $voice_on == yes ]] && systemctl start lamp-voice
+  [[ $voice_on == yes ]] && systemctl start $P-voice
   report                                     # this trap replaces report's own
 }
 trap cleanup EXIT
@@ -172,9 +187,9 @@ speak factory_run_start
 # SET_UP_OK=yes: a lamp set up from the app before its factory steps
 # (lamp-ee17): steps.sh stops what holds the touch lines itself; lamp-body,
 # failing without lamp.env, is stopped so the servo port is free.
-if [[ -e /var/lib/lampos-setup/done ]]; then
+if [[ -e $SETUP_DONE ]]; then
   [[ ${SET_UP_OK:-} == yes ]] || fail "already set up: the unset run is for a lamp before the app setup (SET_UP_OK=yes runs it anyway)"
-  systemctl stop lamp-body; systemctl reset-failed lamp-body 2>/dev/null
+  systemctl stop $P-body; systemctl reset-failed $P-body 2>/dev/null
   rec "SET_UP_BEFORE_STEPS=yes"
 fi
 grep -q ^country_code /etc/hostapd/hostapd.conf && fail "old image (country_code in hostapd.conf)"
@@ -205,7 +220,11 @@ SPEAKER_LEVEL=${SPEAKER_LEVEL:-100%}
 # The lamp volume (the softvol over -30..0 dB, 0-100) at the top too, kept by
 # alsactl store; LAMP_VOLUME=70 for a lamp with the old, louder speaker.
 LAMP_VOLUME=${LAMP_VOLUME:-100}
-SPK_UNIT=lamp-cmedia-speaker.service
+# The speaker's unit: the renamed build installs pai-cmedia-speaker, but a lamp
+# made from an earlier factory image keeps lamp-cmedia-speaker under either
+# build (the PM's ruling of 20 Dec), so take whichever this lamp has.
+SPK_UNIT=$P-cmedia-speaker.service
+systemctl cat "$SPK_UNIT" >/dev/null 2>&1 || SPK_UNIT=lamp-cmedia-speaker.service
 SPK_DROPIN=/etc/systemd/system/$SPK_UNIT.d/zz-factory-speaker.conf
 systemctl cat "$SPK_UNIT" >/dev/null 2>&1 || fail "no $SPK_UNIT: the speaker level cannot be kept"
 mkdir -p "${SPK_DROPIN%/*}"
@@ -238,7 +257,7 @@ speak factory_checks_done
 # the touch window. CALIBRATE=yes calibrates a calibrated lamp again. A new
 # calibration moves lamp.env aside so the stand is measured afresh.
 status "RUNNING servo check"
-systemctl stop lamp-body 2>/dev/null; systemctl reset-failed lamp-body 2>/dev/null
+systemctl stop $P-body 2>/dev/null; systemctl reset-failed $P-body 2>/dev/null
 out=$(python3 "$HOME_DIR/servo-calibrate.py" check 2>&1); rc=$?; echo "$out"
 mapfile -t sv < <(sed -n 's/^RECORD //p' <<<"$out"); rec "${sv[@]}"
 [[ $rc == 0 || $rc == 3 ]] || fail "servo check: $(tail -1 <<<"$out")"
@@ -279,11 +298,11 @@ if ! grep -q ^BODY_POSES= "$ENV_FILE" 2>/dev/null; then
   # The speaker step's daemon-reload has systemd try lamp-body again, which
   # then waits to restart ("activating", lamp-dbd1 4 Nov) and holds step 1
   # off the servo port: stopped again here.
-  systemctl stop lamp-body 2>/dev/null; systemctl reset-failed lamp-body 2>/dev/null
+  systemctl stop $P-body 2>/dev/null; systemctl reset-failed $P-body 2>/dev/null
   status "RUNNING head rest"
   speak factory_head_rest
-  rest_read() { setpriv --reuid lampos --regid lampos --init-groups -- /opt/lampOS/body/current/lamp-body-measure \
-    --device /dev/ttyACM0 --unit-id "$ID" --lock-directory /run/lampos-locks/motor 2>&1 | grep -v ^BODY_POSES; }
+  rest_read() { setpriv --reuid "$BODY_USER" --regid "$BODY_USER" --init-groups -- "$OPT/body/current/$P-body-measure" \
+    --device /dev/ttyACM0 --unit-id "$ID" --lock-directory "$LOCKS" 2>&1 | grep -v ^BODY_POSES; }
   out=$(rest_read); echo "$out"
   if grep -q 'a head off its stop' <<<"$out"; then
     say "the head is off its stop: nudging it toward $NUDGE_TARGET"
@@ -291,7 +310,7 @@ if ! grep -q ^BODY_POSES= "$ENV_FILE" 2>/dev/null; then
     out=$(rest_read); echo "$out"
     grep -q 'a head off its stop' <<<"$out" && { speak factory_head_off; fail "the head rests off its stop after the nudge: press it down by hand"; }
   fi
-  grep -q '^lamp-body-measure: ' <<<"$out" && fail "the rest read refused: $(grep '^lamp-body-measure:' <<<"$out" | head -1)"
+  grep -q "^$P-body-measure: " <<<"$out" && fail "the rest read refused: $(grep "^$P-body-measure:" <<<"$out" | head -1)"
   rec "HEAD_REST=$(grep -o 'pitch [0-9]*;' <<<"$out" | head -1 | tr -d ';')"
 
   status "RUNNING 4c1 arm stand"
@@ -338,7 +357,7 @@ else
   status "RUNNING 4h servo stress ($SERVO_STRESS_MIN min)"
   speak factory_servo_stress
   [[ -f $HOME_DIR/servo-stress.py ]] || fail "no $HOME_DIR/servo-stress.py: copy the kit again (4h)"
-  systemctl stop lamp-body 2>/dev/null; systemctl reset-failed lamp-body 2>/dev/null
+  systemctl stop $P-body 2>/dev/null; systemctl reset-failed $P-body 2>/dev/null
   out=$(python3 "$HOME_DIR/servo-stress.py" "$SERVO_STRESS_MIN" 2>&1); rc=$?; echo "$out"
   mapfile -t ss < <(sed -n 's/^RECORD //p' <<<"$out"); rec "${ss[@]}"
   [[ $rc == 0 ]] || { speak factory_servo_stress_fail; fail "servo stress: $(sed -n 's/^RECORD SERVO_STRESS=//p' <<<"$out")"; }
@@ -349,9 +368,9 @@ fi
 # lamp-body on the new lamp.env (gaze included): a run resumed after a failed
 # step, or a lamp that booted without lamp.env, left it stopped (ff83, 8dbe,
 # 0b32, a0ae on 4 Nov).
-systemctl reset-failed lamp-body 2>/dev/null; systemctl restart lamp-body
-for _ in $(seq 20); do systemctl is-active -q lamp-body && break; sleep 0.5; done
-systemctl is-active -q lamp-body || fail "lamp-body did not start on the new lamp.env"
+systemctl reset-failed $P-body 2>/dev/null; systemctl restart $P-body
+for _ in $(seq 20); do systemctl is-active -q $P-body && break; sleep 0.5; done
+systemctl is-active -q $P-body || fail "$P-body did not start on the new lamp.env"
 
 rec "RESULT_UNSET=PASS" "RESULT_UNSET_AT=$(date '+%F %T %z')"
 status "PASS unset"

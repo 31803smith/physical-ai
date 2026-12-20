@@ -1,16 +1,24 @@
 #!/bin/bash
 # Read-only lamp check (as root).
+# The installed names: the renamed build's when pai.target is a unit file, the
+# updater's own test (a legacy release refuses to install beside one, while a
+# returned lamp can keep /opt/pai); else today's stable build's. The updater
+# keeps its names on both. The speaker's unit is
+# whichever this lamp has: an earlier factory image keeps lamp-cmedia-speaker.
+if [ -f /etc/systemd/system/pai.target ] && [ ! -L /etc/systemd/system/pai.target ]; then P=pai; ETC=/etc/pai; SETUP_DONE=/var/lib/pai-setup/done
+else P=lamp; ETC=/etc/lampOS; SETUP_DONE=/var/lib/lampos-setup/done; fi
+SPK=$P-cmedia-speaker; systemctl cat $SPK >/dev/null 2>&1 || SPK=lamp-cmedia-speaker
 echo "build: $(jq -r .installed.sequence /var/lib/lampos-update/state.json)  updater: $(readlink /opt/lampOS/update/current | cut -c1-12)  up: $(cut -d. -f1 /proc/uptime)s"
 echo "usb: $(lsusb | grep -iv hub | cut -c24- | cut -d' ' -f1 | tr '\n' ' ')"
 for id in 01da:5875 0d8c:0014 1a86:55d3 4c4a:4155; do lsusb | grep -q $id || echo "MISSING $id"; done
-SD=/etc/systemd/system/lamp-cmedia-speaker.service.d
-echo "speaker: $(amixer -c device_cmedia sget Speaker 2>&1 | grep -o '\[[0-9]*%\]' | head -1) service $(systemctl show lamp-cmedia-speaker -p Result --value); drop-ins: $(ls $SD 2>/dev/null | tr '\n' ' ')"
-echo "body: $(systemctl is-active lamp-body) lamp.env: $(test -f /etc/lampOS/body/lamp.env && echo yes || echo NO) body drop-ins: $(ls /etc/systemd/system/lamp-body.service.d 2>/dev/null | tr '\n' ' ')"
+SD=/etc/systemd/system/$SPK.service.d
+echo "speaker: $(amixer -c device_cmedia sget Speaker 2>&1 | grep -o '\[[0-9]*%\]' | head -1) service $(systemctl show $SPK -p Result --value); drop-ins: $(ls $SD 2>/dev/null | tr '\n' ' ')"
+echo "body: $(systemctl is-active $P-body) lamp.env: $(test -f $ETC/body/lamp.env && echo yes || echo NO) body drop-ins: $(ls /etc/systemd/system/$P-body.service.d 2>/dev/null | tr '\n' ' ')"
 echo "factory: $(cat /var/lib/lamp-test/factory-run.status 2>/dev/null || echo 'no record')"
 grep -E "^(HEAD_PAD_LINES|CAMERA_4B|SPEAKER_LEVEL|SERVO_ACCEL_CAP|RESULT_UNSET|BUILD)=" /var/lib/lamp-test/factory.env 2>/dev/null | cut -c1-120
-echo "set-up: $(test -e /var/lib/lampos-setup/done && echo YES || echo no) wifi saved: $(grep -c ssid= /etc/wpa_supplicant/wpa_supplicant-wlan0.conf 2>/dev/null || echo 0)"
+echo "set-up: $(test -e $SETUP_DONE && echo YES || echo no) wifi saved: $(grep -c ssid= /etc/wpa_supplicant/wpa_supplicant-wlan0.conf 2>/dev/null || echo 0)"
 echo "temp: $(( $(cat /sys/class/thermal/thermal_zone0/temp)/1000 ))C"
-if [ -e /dev/ttyACM0 ]; then systemctl stop lamp-body 2>/dev/null; python3 - <<'P'
+if [ -e /dev/ttyACM0 ]; then systemctl stop $P-body 2>/dev/null; python3 - <<'P'
 import os, select, termios, time
 fd=os.open("/dev/ttyACM0",os.O_RDWR|os.O_NOCTTY); t=termios.tcgetattr(fd); t[0]=0;t[1]=0;t[2]=termios.CS8|termios.CREAD|termios.CLOCAL;t[3]=0;t[4]=t[5]=termios.B1000000; termios.tcsetattr(fd,termios.TCSANOW,t)
 def x(i,a,n):
@@ -24,4 +32,4 @@ for i in range(1,6):
     o=x(i,31,2); o=None if o is None else (-(o&0x7ff) if o&0x800 else o)
     print(f"servo {i}: pos {x(i,56,2)} offset {o} limits {x(i,9,2)}-{x(i,11,2)}")
 P
-systemctl start lamp-body 2>/dev/null; else echo "NO /dev/ttyACM0"; fi
+systemctl start $P-body 2>/dev/null; else echo "NO /dev/ttyACM0"; fi

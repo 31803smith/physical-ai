@@ -38,7 +38,9 @@ LIMITED = (1, 4, 5)
 # 2250, pitch 1700 counts).
 MIN_MOVE = {1: 1800, 4: 1800, 5: 1200}
 REST_SPREAD = 30
-PINS = os.environ.get("PINS", "/etc/lampOS/controls/controls-pins.json")
+# The installed names: the renamed build's, or today's stable build's.
+P, ETC = ("pai", "/etc/pai") if (os.path.isfile("/etc/systemd/system/pai.target") and not os.path.islink("/etc/systemd/system/pai.target")) else ("lamp", "/etc/lampOS")
+PINS = os.environ.get("PINS", f"{ETC}/controls/controls-pins.json")
 # The presses counted while calibrating, as input-check.py --touch-from reads them.
 TOUCH_FILE = os.environ.get("CAL_TOUCH_FILE", "/var/lib/lamp-test/cal-touch.json")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -180,8 +182,8 @@ def judge(rows):
 def run(secs):
     # The voice holds the speaker, and a busy speaker makes every prompt
     # silent (lamp-9224, 9 Nov); factory-run.sh starts it again at its end.
-    subprocess.run(["systemctl", "stop", "lamp-voice"], check=False)
-    held = [u for u in ("lamp-ears", "lamp-controls")
+    subprocess.run(["systemctl", "stop", f"{P}-voice"], check=False)
+    held = [u for u in (f"{P}-ears", f"{P}-controls")
             if subprocess.run(["systemctl", "is-active", "--quiet", u]).returncode == 0]
     for u in held:
         subprocess.run(["systemctl", "stop", u], check=False)

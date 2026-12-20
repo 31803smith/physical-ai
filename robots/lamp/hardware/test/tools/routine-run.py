@@ -57,7 +57,10 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEPS = ["inspection", "pads", "selftest", "ring", "privacy", "buzz", "exchange"]
 NEEDS_VOICE = {"pads", "selftest", "ring", "privacy", "buzz", "exchange"}
-SELFTEST_DIRS = os.environ.get("SELFTEST_DIRS", "/var/lib/lampOS/selftest:/var/lib/lamp-selftest").split(":")
+SELFTEST_DIRS = os.environ.get(
+    "SELFTEST_DIRS", "/var/lib/pai/selftest:/var/lib/lampOS/selftest:/var/lib/lamp-selftest").split(":")
+# The voice's unit: the renamed build's, or today's stable build's.
+VOICE = "pai-voice" if (os.path.isfile("/etc/systemd/system/pai.target") and not os.path.islink("/etc/systemd/system/pai.target")) else "lamp-voice"
 
 # Environment overrides, for a host test with stand-ins (routine-run-test.py).
 APLAY = os.environ.get("APLAY", "aplay")
@@ -111,14 +114,14 @@ class Run:
 
     # ── voice and prompts ────────────────────────────────────────────────────
     def voice_active(self):
-        r = subprocess.run([SYSTEMCTL, "is-active", "--quiet", "lamp-voice"])
+        r = subprocess.run([SYSTEMCTL, "is-active", "--quiet", VOICE])
         return r.returncode == 0
 
     def voice(self, on):
         if self.args.dry_run:
-            self.say(f"  (would {'start' if on else 'stop'} lamp-voice)")
+            self.say(f"  (would {'start' if on else 'stop'} {VOICE})")
             return
-        subprocess.run([SYSTEMCTL, "start" if on else "stop", "lamp-voice"], check=False)
+        subprocess.run([SYSTEMCTL, "start" if on else "stop", VOICE], check=False)
         if on:
             time.sleep(self.args.voice_settle)
 

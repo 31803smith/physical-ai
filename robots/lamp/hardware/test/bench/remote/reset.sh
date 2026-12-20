@@ -7,6 +7,9 @@
 ID=$1; MODE=$2; E=/var/lib/lamp-test/factory.env
 P(){ echo orangepi | sudo -S -p "" "$@"; }
 no(){ echo "RESET|refused|$*"; exit 1; }
+# The installed names: the renamed build's when pai.target is a unit file (the updater's own test), else today's.
+if [ -f /etc/systemd/system/pai.target ] && [ ! -L /etc/systemd/system/pai.target ]; then T=pai; SETUP=/opt/pai/setup/current/pai-setup; ETC=/etc/pai
+else T=lampos; SETUP=/opt/lampOS/setup/current/lamp-setup; ETC=/etc/lampOS; fi
 h=$(hostname); [ "$h" = "lamp-$ID" ] || no "wrong host $h, not lamp-$ID"
 case $MODE in
   pass) P grep -q '^RESULT_UNSET=PASS' $E || no "factory record not PASS";;
@@ -14,12 +17,12 @@ case $MODE in
   any) ;;
   *) no "unknown mode '$MODE'";;
 esac
-parts=$(systemctl show -p ConsistsOf --value lampos.target) || no "lampOS parts could not be read to stop them"
-P systemctl stop lampos-setup-done.path || no "lampos-setup-done.path did not stop: not reset"
+parts=$(systemctl show -p ConsistsOf --value $T.target) || no "lampOS parts could not be read to stop them"
+P systemctl stop $T-setup-done.path || no "$T-setup-done.path did not stop: not reset"
 # shellcheck disable=SC2086  # the parts are a space-separated unit list
-P systemctl stop lampos.target $parts || no "lampOS did not stop: not reset"
+P systemctl stop $T.target $parts || no "lampOS did not stop: not reset"
 P systemctl reset-failed lamp-setup-wipe 2>/dev/null
 P systemd-run --no-block --collect --unit=lamp-setup-wipe --property=Type=oneshot \
-  /opt/lampOS/setup/current/lamp-setup reset-now --plan /etc/lampOS/setup/reset-plan.json --enable >/dev/null 2>&1 \
+  $SETUP reset-now --plan $ETC/setup/reset-plan.json --enable >/dev/null 2>&1 \
   || no "the reset unit did not start: hold the button 5 s"
 echo "RESET|started|$h"

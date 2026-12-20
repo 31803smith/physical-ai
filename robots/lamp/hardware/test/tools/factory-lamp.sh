@@ -194,7 +194,7 @@ selftest)
     bench "$t" || { say "$t: not reachable on the bench network"; exit; }
     n=$(name); id=${n#lamp-}
     [[ $id =~ ^[0-9a-f]{4}$ ]] || { say "$t: not a lamp ($n)"; exit; }
-    lamp "test -e /var/lib/lampos-setup/done" >/dev/null || { say "$n: not set up from the app"; exit; }
+    lamp "test -e /var/lib/pai-setup/done || test -e /var/lib/lampos-setup/done" >/dev/null || { say "$n: not set up from the app"; exit; }
     kit || { say "$n: the kit could not be copied"; exit; }
     lamp "$(unit "systemd-run --unit=factory-run --collect --setenv=RESET=${RESET:-no} /home/orangepi/factory-run.sh selftest $id && echo STARTED")" | grep -q STARTED \
       && say "$n ($HOST): self-test started (reset: ${RESET:-no})" || say "$n ($HOST): not started"
@@ -206,7 +206,7 @@ collect)
     elif [[ $t =~ ^[0-9a-f]{4}$ ]] && hotspot "$t"; then :
     else say "$t: not reachable (bench network or hotspot)"; continue; fi
     n=$(name)
-    lamp "cat /var/lib/lamp-test/factory.env 2>/dev/null; echo \"STATUS=\$(cat /var/lib/lamp-test/factory-run.status 2>/dev/null)\"; echo \"SET_UP=\$(test -e /var/lib/lampos-setup/done && echo yes || echo no)\"" \
+    lamp "cat /var/lib/lamp-test/factory.env 2>/dev/null; echo \"STATUS=\$(cat /var/lib/lamp-test/factory-run.status 2>/dev/null)\"; echo \"SET_UP=\$({ test -e /var/lib/pai-setup/done || test -e /var/lib/lampos-setup/done; } && echo yes || echo no)\"" \
       | grep -E '^[A-Z_0-9]+=' > "$STATE/records/$n.env"
     say "$n: $(grep -c . "$STATE/records/$n.env") lines in records/$n.env"
     rows+=("$n")

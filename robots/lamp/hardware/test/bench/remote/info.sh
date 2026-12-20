@@ -26,5 +26,5 @@ if P test -s $E; then
   esac
 fi
 busy=$(systemctl list-units --state=active,activating --no-legend 'factory-run*' 'servo-stress*' 'lamp-burn-in*' 'stress-*' 'ss-*' 'lamp-setup-wipe*' 'ts-setup*' 2>/dev/null | wc -l)
-setup=0; test -e /var/lib/lampos-setup/done && setup=1
+setup=0; { test -e /var/lib/pai-setup/done || test -e /var/lib/lampos-setup/done; } && setup=1
 echo "LAMP|$h|$up|$r|$ate|$blk|$ship|$bi|$busy|$setup|$st"

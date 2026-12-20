@@ -234,8 +234,13 @@ def runs_step_4(command):
     return option("--from", 1) <= 4 <= option("--to", 4)
 
 
+def voice_unit():
+    """The voice's unit on this build: renamed, or today's stable."""
+    return "pai-voice" if (os.path.isfile("/etc/systemd/system/pai.target") and not os.path.islink("/etc/systemd/system/pai.target")) else "lamp-voice"
+
+
 def voice_active():
-    return subprocess.run([SYSTEMCTL, "is-active", "--quiet", "lamp-voice"]).returncode == 0
+    return subprocess.run([SYSTEMCTL, "is-active", "--quiet", voice_unit()]).returncode == 0
 
 
 def brief_step_4(args, voice):
@@ -244,12 +249,12 @@ def brief_step_4(args, voice):
     again and settled, as routine-run.py does for its prompts."""
     key = "factory_selftest_brief_strip" if args.strip else "factory_selftest_brief"
     if args.dry_run:
-        voice.note(f"would stop lamp-voice, say {key}, start lamp-voice and wait {args.voice_settle:g} s")
+        voice.note(f"would stop {voice_unit()}, say {key}, start {voice_unit()} and wait {args.voice_settle:g} s")
         return
-    subprocess.run([SYSTEMCTL, "stop", "lamp-voice"], check=False)
+    subprocess.run([SYSTEMCTL, "stop", voice_unit()], check=False)
     voice.say(key)
     voice.drain(30)
-    subprocess.run([SYSTEMCTL, "start", "lamp-voice"], check=False)
+    subprocess.run([SYSTEMCTL, "start", voice_unit()], check=False)
     time.sleep(args.voice_settle * TIME_SCALE)
 
 
