@@ -484,13 +484,28 @@ jobs:
       - name: build the test binaries into a nextest archive
         working-directory: os
         run: cargo nextest archive --locked --release --workspace --archive-file "$RUNNER_TEMP/lampos-tests.tar.zst"
+      # A whole upload takes 12-40 s (1.07 GB). Twice on the Mac 3 runner its
+      # last block stalled with no progress until the 10 minutes ran out
+      # (trains 29 and 39), and the job's rerun cost about 35 minutes: give up
+      # after 3 and upload once more, which `overwrite` allows.
       - uses: actions/upload-artifact@v4
-        timeout-minutes: 10
+        id: upload-tests
+        timeout-minutes: 3
+        continue-on-error: true
         with:
           name: lampos-arm64-tests
           path: ${{ runner.temp }}/lampos-tests.tar.zst
           retention-days: 1
           # Already zstd.
+          compression-level: 0
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: steps.upload-tests.outcome == 'failure'
+        timeout-minutes: 5
+        with:
+          name: lampos-arm64-tests
+          path: ${{ runner.temp }}/lampos-tests.tar.zst
+          retention-days: 1
           compression-level: 0
           overwrite: true
       # The cache this job restored, `none` when cold, as arm64-release records its

@@ -288,9 +288,27 @@ class Contracts(unittest.TestCase):
         self.assertIn("cargo nextest archive --locked --release --workspace", ARM)
         self.assertIn("cargo clippy --locked --workspace --all-targets -- -D warnings", CLIPPY)
         self.assertIn("if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'first/train-')", ARM)
+        # No failure is hidden: the only step that may go on after failing is an
+        # artifact upload whose next step uploads it once more when it failed,
+        # and that retry itself fails the job (trains 29 and 39's stalled uploads on Mac 3).
         for job, following in (("arm64", "arm64-release"), ("arm64-test", "cache")):
             block = ARM.split("  " + job + ":\n")[1].split("  " + following + ":\n")[0]
-            self.assertNotIn("continue-on-error:", block)
+            steps = re.split(r"\n(?=      - )", block)
+            for at, step in enumerate(steps):
+                if "continue-on-error:" not in step:
+                    continue
+                self.assertIn("uses: actions/upload-artifact@", step, step)
+                self.assertIn("continue-on-error: true", step, step)
+                upload = re.search(r"\n        id: (upload-[a-z-]+)\n", step)
+                self.assertIsNotNone(upload, step)
+                retry = steps[at + 1]
+                self.assertIn("uses: actions/upload-artifact@", retry, retry)
+                self.assertIn("if: steps." + upload.group(1) + ".outcome == 'failure'", retry, retry)
+                self.assertNotIn("continue-on-error:", retry, retry)
+                with_ = lambda text: text.split("        with:\n")[1]
+                for key in ("name:", "path:"):
+                    line = lambda text: next(l for l in with_(text).splitlines() if l.strip().startswith(key))
+                    self.assertEqual(line(step), line(retry))
         self.assertIn("--no-tests=pass", ARM)
         build = ARM.split("  arm64:\n")[1].split("\n  arm64-release:")[0]
         self.assertLess(build.index("lampos-pr-crates-test.py"), build.index("- name: Rust"))
