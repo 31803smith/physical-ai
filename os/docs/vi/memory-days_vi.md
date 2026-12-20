@@ -3563,11 +3563,13 @@ thông báo `memory/forgot`. Các chương trình đang dùng socket không cầ
 | `memory/forget` | như trên | pai-cloud.service chạy bằng pai | Chỉ `forget_person` kèm mã người đã biết |
 | `memory/forget` | như trên | pai-control.service chạy bằng pai | Chỉ `forget_app_facts` kèm nguồn của ứng dụng đã cài |
 
-Phần thân dùng các trường của yêu cầu qua socket. Hai dịch vụ riêng tư cho
-phép bỏ `op`. Nếu có, `op` phải khớp với dịch vụ. Chỉ máy chủ nhận yêu cầu
-và chỉ bên gọi nhận câu trả lời. Biên nhận công khai `done` không chứa nội
-dung bộ nhớ. Dịch vụ quên công khai yêu cầu `op` rõ ràng. Chỉ gửi mã định
-danh. Câu trả lời không chứa mã lấy trang lịch sử tiếp theo. Cloud và Control
+Phần thân dùng các trường của yêu cầu qua socket. Cả ba dịch vụ đều riêng
+tư, kể cả dịch vụ quên (quy định ngày 14/12 của PM: yêu cầu xoá là riêng tư): chỉ máy chủ nhận yêu cầu và chỉ bên gọi
+nhận câu trả lời, nên bên gọi nêu người dùng của bộ nhớ làm máy chủ
+(`service::Client::new_private_from`) biết câu trả lời là của bộ nhớ. Với
+nhớ và gợi lại, có thể bỏ `op`; nếu có, `op` phải khớp với dịch vụ. Biên
+nhận công khai `done` không chứa nội dung bộ nhớ. Dịch vụ quên yêu cầu `op`
+rõ ràng. Chỉ gửi mã định danh. Câu trả lời không chứa mã lấy trang lịch sử tiếp theo. Cloud và Control
 phải qua cùng bước kiểm tra hai trường như socket chuyên dùng để quên.
 
 Dùng một `call_id` mới không chứa thông tin cá nhân cho mỗi cuộc gọi và giữ

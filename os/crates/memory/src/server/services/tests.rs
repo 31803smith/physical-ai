@@ -32,12 +32,9 @@ fn socket(path: &Path, body: Value) -> Value {
 }
 
 fn client(bus: &Bus, op: Operation) -> Client {
+    // Every service private, forget too (a deletion request is private).
     let (name, ty, _) = op.descriptor();
-    if op == Operation::Forget {
-        Client::new(bus, name, ty, "voice").unwrap()
-    } else {
-        Client::new_private(bus, name, ty, "voice").unwrap()
-    }
+    Client::new_private(bus, name, ty, "voice").unwrap()
 }
 
 #[test]
@@ -115,11 +112,7 @@ fn writes_replay_once_and_both_transports_invalidate_recall() {
                 uid: 0,
                 unit: Some(VOICE.unit.into()),
             };
-            if op == Operation::Forget {
-                service::Server::bind_for_test(&bus, name, ty, "memory", allowed, caller)
-            } else {
-                service::Server::bind_private_for_test(&bus, name, ty, "memory", allowed, caller)
-            }
+            service::Server::bind_private_for_test(&bus, name, ty, "memory", allowed, caller)
         })
         .unwrap();
     let mut receipts = bus.subscribe("memory/remember/done", "watch").unwrap();

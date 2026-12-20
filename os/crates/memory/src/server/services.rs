@@ -78,7 +78,7 @@ impl Operation {
         }
         if self == Self::Forget {
             // The socket answer can also carry history continuation tokens.
-            // Keep those and any future private fields off this public reply.
+            // Keep those and any future private fields off the reply.
             value
                 .as_object_mut()
                 .ok_or("bad response")?
@@ -93,11 +93,11 @@ impl Server {
         let bus = Bus::new(root)?;
         self.bind_with(|op| {
             let (name, ty, writers) = op.descriptor();
-            if op == Operation::Forget {
-                service::Server::bind(&bus, name, ty, "memory", writers)
-            } else {
-                service::Server::bind_private(&bus, name, ty, "memory", writers)
-            }
+            // Every service private, forget too (the PM's 14 Dec ruling: a
+            // deletion request is private): only memory receives a forget ask, never an observer,
+            // and a caller that names memory's own user as its server knows
+            // the reply is memory's.
+            service::Server::bind_private(&bus, name, ty, "memory", writers)
         })
     }
 

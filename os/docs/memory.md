@@ -50,12 +50,15 @@ notifications. Callers that still use sockets need no changes.
 | `memory/forget` | same | pai-cloud.service as pai | Only `forget_person` with a known person ID |
 | `memory/forget` | same | pai-control.service as pai | Only `forget_app_facts` with an installed app source |
 
-Use the socket request fields inside the service body. For the two private
-services, `op` may be omitted and must match the service if present. Only
-the server receives these requests and replies go directly to the caller.
-Public `done` receipts contain no memory text. The ordinary forget service
-requires an explicit `op`. Send identifiers only. Its reply omits history
-continuation tokens. Cloud and Control use the same strict two-field checks
+Use the socket request fields inside the service body. All three services
+are private, forget too (the PM's 14 Dec ruling, a deletion request is
+private): only the server receives these requests
+and replies go directly to the caller, so a caller that names memory's user
+as its server (`service::Client::new_private_from`) knows the reply is
+memory's. For remember and recall, `op` may be omitted and must match the
+service if present. Public `done` receipts contain no memory text. The
+forget service requires an explicit `op`. Send identifiers only. Its reply
+omits history continuation tokens. Cloud and Control use the same strict two-field checks
 as the narrow socket, each for its own operation.
 
 Use a fresh opaque `call_id` per call and reuse it on retries. Within the bus
