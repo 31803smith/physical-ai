@@ -19,7 +19,7 @@ fn lamp(name: &str, texting: bool) -> (Real, PathBuf) {
     std::fs::create_dir_all(&bus_root).unwrap();
     let lamp = Real {
         places: Places {
-            actions: root.join("call.sock"),
+            actions: pai_cloud::lamp::actions_client,
             proc: root.join("proc"),
             sys: root.join("sys"),
             etc: root.join("etc"),

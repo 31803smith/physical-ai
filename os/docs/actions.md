@@ -42,7 +42,8 @@ cloud (pai) can send the JSON object they would write to `call.sock`.
 The reply body is the same object, including `ok: false` on refusal. Both
 paths take turns on one executive, with one mixer and the same output caps.
 Reuse the same `call_id` when retrying a bus call. Only the receipt on
-`actions/call/done` is public. Existing callers still use the socket.
+`actions/call/done` is public. `pai-cloud`'s volume calls use it; the
+other callers still use the socket.
 
 The units keep its folder, `/run/pai-actions`, across a restart: a
 crash's, an update's or `systemctl restart`
@@ -312,7 +313,7 @@ when the ring looked every 50 ms and the executive every 15 ms (#1806;
 ## The app's calls (#1396), and pai-control's
 
 The Autonomous app's volume slider is answered through the executive too, so
-it stays the speaker's only writer: `pai-cloud` asks on the same socket for
+it stays the speaker's only writer: `pai-cloud` asks it on `actions/call` for
 `volume_level`, and `volume_to` with `{"volume": 0..100}`, a share of the
 allowed range. They answer in numbers, `{"ok": true, "level": {"volume",
 "raw", "max_volume"}}`, as V1's `volume.*` has them, and a set is read back
