@@ -253,6 +253,17 @@ async def setup(lamp):
 await Lamp.keep_connected(setup)
 ```
 
+**An installed app** that keeps running passes `app=True`:
+`await Lamp.keep_connected(setup, app=True)` connects with `connect_app()`.
+Every update restarts pai-control, and the app's socket goes away for a few
+seconds and comes back in the same folder; the app connects again and runs
+`setup` again inside the app, keeping its state. (An app on a bare
+`connect_app()` fails `closed`; a lamp whose launcher carries apps through
+the restart, os/docs/apps.md "The app socket", runs it again from the start.) It returns when the lamp closes the app's
+connection saying why (the owner removed or stopped it), so the app ends.
+It needs a lamp whose build ships this `lampos`: an older one has no `app=`,
+so set the app's `min_build` to such a build.
+
 `FakeLamp.restart()` closes every connection as a lamp's restart does, to
 test it.
 
@@ -704,7 +715,7 @@ fake refuses `joints` naming `roll`, `shoulder` or `elbow` with
 | call | parameters | returns |
 |---|---|---|
 | `await Lamp.pair(code, host, *, pin, port=7731, name=None, keyring=None)` | `code`: the owner's 8-digit pairing code. `host`: the lamp's address. `pin`: the certificate's SHA-256 the app shows, 64 hex. `port`: 7731. `name`: this computer's name in the app, 1–64 characters, default the host name. `keyring`: where the key and pairings are kept, default `Keyring()` (`LAMPOS_HOME`, else `~/.config/lampos`) | a `Pairing` (`lamp`, `client`, `grants`, …) |
-| `await Lamp.keep_connected(setup, lamp=None, *, host=None, keyring=None, pauses=(1, 2, 5, 10))` | `setup(lamp)`: called (and awaited) on each new connection. `pauses`: seconds before connecting again, longer while the lamp can't be reached | never returns; raises `NotPaired`, `WrongLamp`, a hello's or subscription's refusal, or what `setup` raised. "When the lamp restarts" |
+| `await Lamp.keep_connected(setup, lamp=None, *, host=None, keyring=None, pauses=(1, 2, 5, 10), app=False, path=None)` | `setup(lamp)`: called (and awaited) on each new connection. `pauses`: seconds before connecting again, longer while the lamp can't be reached. `app=True`: an installed app, through `connect_app(path=path)` | never returns, except an app's when the lamp closes it saying why (removed or stopped); raises `NotPaired`, `WrongLamp`, a hello's or subscription's refusal, or what `setup` raised. "When the lamp restarts" |
 | `await Lamp.connect(lamp=None, *, host=None, keyring=None)` | `lamp`: a paired lamp's id, or the only one paired. `host`: an address to use instead of the kept one | a `Lamp`, after hello. Also `async with await Lamp.connect() as lamp:` |
 | `await Lamp.connect_app(*, path=None)` | `path`: the app's socket, default `PAI_APP_SOCKET` (DRAFT, #7415) | a `Lamp` as the installed app, with the manifest's grants; `no_app_socket` with no path and no variable. See "An app installed from the Store". |
 | `await lamp.listen_for(phrases, handler=None)` | an app's phrases, replaced whole (`[]` clears): at most 16, each 8 letters at least, the `hear` grant (DRAFT, #7415: app socket only). `handler(event)`: each `phrase.heard` | `{"phrases": N}`; `bad_request` for a short or too many; `no_grant` (`hear`). The phrase only, never what was said |

@@ -1885,6 +1885,20 @@ class FakeLamp:
         self.app_settings.update(changed)
         await self._tell_apps("app.settings", changed=sorted(changed), settings=dict(self.app_settings))
 
+    async def restart_app_socket(self, down: float = 0.0) -> None:
+        """pai-control restarts, as at every update: each app's connection drops with no close frame (the process
+        ends), the socket is gone for `down` seconds, then bound again at the same path in the same folder (the
+        folder an app's unit binds in is kept; app_socket.rs `bind` replaces only the socket). An app connects
+        again (`Lamp.keep_connected(setup, app=True)`)."""
+        for ws in [ws for ws in list(self._connections) if id(ws) in self._app_ws]:
+            ws.transport.abort()
+        self._app_server.close()
+        await self._app_server.wait_closed()
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(self.app_path)
+        await asyncio.sleep(down)
+        self._app_server = await unix_serve(self._serve_app, self.app_path)
+
     async def stop_app(self, why: str = "the owner stopped the app") -> None:
         """The owner stops, removes or updates the app: no goodbye event, the connection closes with `why`."""
         for ws in [ws for ws in list(self._connections) if id(ws) in self._app_ws]:

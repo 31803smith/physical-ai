@@ -316,9 +316,10 @@ fn installed_digests(name: &str) -> Option<(&'static str, &'static str)> {
         // #11176 also updates the connection hint for default-on access.
         // Prefer PAI sockets and tokens, respecting an explicitly empty token.
         // #11606: comments only; the gone app-tools switch is no longer named.
+        // #11854: keep_connected(app=True) reconnects an installed app through pai-control's restart.
         "sdk-python/lampos/client.py" => Some((
             "f446ebd9ad0dbe0bf970d17ee3c677d444e576eddf3ce378bc8ea9c515e447f7",
-            "cde7e851158f6bfe337dd658ee8fa3abcf27035e3fd93af28f013d2045e6ed74",
+            "8f15b2d0597abdd5e80b259ce5aa9ed5b5daf4597934a6451a6d442a892c7692",
         )),
         // Prefer PAI_LOG.
         "sdk-python/lampos/debug.py" => Some((
@@ -345,9 +346,10 @@ fn installed_digests(name: &str) -> Option<(&'static str, &'static str)> {
         // #11079: FakeLamp's `app.took` answers `taken` as the lamp does (only for a turn
         // `trigger()` named, once).
         // #11606: comments only; pai-control and pai_msgs named, the gone app-tools switch not.
+        // #11854: FakeLamp.restart_app_socket() restarts the fake's app socket for reconnect tests.
         "sdk-python/lampos/testing.py" => Some((
             "d31cc3e84643974a284de97934d808750bb3f50ac0fd1709f894cddc23b4d04f",
-            "d5bdc9138616053fd1a1bc07b2ed7e270c78c6b52dee14f46295555ba1048a3a",
+            "ecfc84c360cdf30615d49caa8f07925a57a0cd8ac8b1a3d09fc8855b139dbe10",
         )),
         // Prefer PAI account, store and token settings.
         "sdk-python/lampos/store.py" => Some((

@@ -913,6 +913,8 @@ class Lamp:
         host: str | None = None,
         keyring: Keyring | None = None,
         pauses: tuple[float, ...] = RECONNECT_PAUSES,
+        app: bool = False,
+        path: str | None = None,
     ) -> None:
         """Run a long-running program across the lamp's restarts (every update
         restarts it, and the connection closes). Connects, runs
@@ -925,15 +927,26 @@ class Lamp:
         connecting again can't mend: no pairing (`NotPaired`), another lamp
         at the address (`WrongLamp`), a refusal of the hello (`unpaired`,
         revoked), and anything `setup` raises or a subscription's refusal
-        (`no_grant`) that nobody awaited."""
+        (`no_grant`) that nobody awaited.
+
+        An installed app passes `app=True`: it connects with
+        `connect_app(path=path)`, so it lives through pai-control's restart at
+        every update (the socket goes, `no_app_socket` until it is bound again
+        in the same folder) instead of exiting and being restarted. It returns
+        when the lamp closes the app's connection saying why (the owner
+        removed or stopped the app), so the app ends."""
         failures = 0
         while True:
             unreachable: BaseException | None = None
             try:
-                connection = await cls.connect(lamp, host=host, keyring=keyring)
+                if app:
+                    connection = await cls.connect_app(path=path)
+                else:
+                    connection = await cls.connect(lamp, host=host, keyring=keyring)
             except LampError as error:
-                # `closed`: the lamp went while saying hello, as a restart does.
-                if error.code != "closed":
+                # `closed`: the lamp went while saying hello, as a restart does;
+                # `no_app_socket`: pai-control is not back yet.
+                if error.code not in ("closed", "no_app_socket"):
                     raise
                 unreachable = error
             except (OSError, asyncio.TimeoutError, WebSocketException, EOFError) as error:
@@ -958,6 +971,10 @@ class Lamp:
             finally:
                 # Quiet when the lamp has gone already: its leases went with it.
                 await connection.close()
+            # pai-control closes an app's connection with a reason only on purpose
+            # (server.rs CLOSED_REMOVED, a normal close); its restart says nothing.
+            if app and getattr(connection._ws, "close_code", None) == 1000 and getattr(connection._ws, "close_reason", None):
+                return
             await asyncio.sleep(pauses[0])
 
     async def __aenter__(self) -> "Lamp":

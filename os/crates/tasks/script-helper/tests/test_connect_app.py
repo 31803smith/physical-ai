@@ -518,3 +518,73 @@ def test_took_of_a_turn_no_trigger_named_says_taken_false_as_the_lamp_does():
                 assert fake.app_took_turns == ["t-1"]
 
     run(go())
+
+
+APP_THAT_KEEPS_CONNECTED = """
+import asyncio
+
+from lampos import Lamp
+
+
+async def setup(lamp):
+    await lamp.listen_for(["start studying"], print)
+    print("connected", flush=True)
+
+
+asyncio.run(Lamp.keep_connected(setup, app=True, pauses=(0.05, 0.1)))
+print("ended", flush=True)
+"""
+
+
+def test_a_running_app_lives_through_pai_controls_restart_and_ends_when_removed(monkeypatch):
+    """An installed app under `keep_connected(setup, app=True)`, run as its own process the way the launcher runs it
+    (PAI_APP_SOCKET in its environment): pai-control's restart at an update drops its connection and takes the socket
+    away for a while; the app doesn't exit, connects again once the socket is bound again in the same folder, and
+    runs its setup again (its phrases are back). The owner removing it ends it, exit 0."""
+    import os
+    import sys
+
+    async def line(process) -> str:
+        return (await asyncio.wait_for(process.stdout.readline(), 10)).decode().strip()
+
+    async def go():
+        async with FakeLamp(app=True, app_name="lessons", app_grants=("hear",)) as fake:
+            process = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", APP_THAT_KEEPS_CONNECTED,
+                env={**os.environ, APP_SOCKET_ENV: fake.app_path},
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            try:
+                assert await line(process) == "connected"
+                assert list(fake.app_phrases.values()) == [["start studying"]]
+
+                # Longer than its pauses, so it finds no socket (`no_app_socket`) and tries again.
+                await fake.restart_app_socket(down=0.5)
+                assert process.returncode is None
+                assert await line(process) == "connected"
+                assert list(fake.app_phrases.values()) == [["start studying"]]
+
+                await fake.stop_app("this app was removed")
+                assert await line(process) == "ended"
+                assert await asyncio.wait_for(process.wait(), 10) == 0
+            finally:
+                if process.returncode is None:
+                    process.kill()
+                    await process.wait()
+
+    run(go())
+
+
+def test_without_keep_connected_an_app_fails_at_pai_controls_restart():
+    """What `keep_connected` mends: an app on a bare `connect_app()` has its waiting call fail `closed` when
+    pai-control restarts (and the launcher's unit restarts it, Restart=on-failure)."""
+
+    async def go():
+        async with FakeLamp(app=True) as fake:
+            async with await Lamp.connect_app(path=fake.app_path) as lamp:
+                await fake.restart_app_socket()
+                with pytest.raises(LampError) as failed:
+                    await lamp.settings()
+                assert failed.value.code == "closed"
+
+    run(go())

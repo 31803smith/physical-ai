@@ -342,6 +342,27 @@ The Python launcher for both app templates sets `PAI_APP_SOCKET` and `LAMP_APP_S
 is bound read-only at `/run/pai-apps` and `/run/lampos-apps` so older helpers
 with a fixed path still reach the same socket. The cgroup check is unchanged.
 
+When pai-control restarts (every update does), the app's connection drops with no close frame. `app_socket::bind`
+then removes and binds only `apps.sock`. The folder is made once at boot by `tmpfiles.d` and nothing remakes it, so
+the folder bound into a running app's unit shows the new socket.
+
+The launcher (`launcher/run.py`) carries every app through the restart, with no change to the app. When the app fails
+`closed` or `no_app_socket`, the launcher checks the socket. If it is gone, refuses connections, or is a new one,
+pai-control restarted. The launcher prints one line and waits until the socket answers, pausing 1, 2, 5, 10, 30, then
+60 s. Then it runs the app's module again in the same process, with the app's own modules imported again. So the unit
+never fails, and systemd counts no restart toward its start limit. If the same socket still answers, the lamp closed
+the app on purpose (`this app was removed`, or the owner stopped it), and the app's exit stays the app's.
+
+An app that left a thread running when it failed (a GPIO or audio reader, a timer) is not run again in place, because a
+second run would add a copy of that thread holding the dead connection. Its exit stays the app's, as before, and
+systemd restarts the unit clean. The re-run keeps no state of the app's own: `__main__` is fresh and its modules are
+imported again. What stays from the first run is what it registered outside its own modules, its `atexit` and
+`logging` handlers (a second run registers them again), and the SDK's modules.
+
+An app that wants to keep its state through the restart uses `Lamp.keep_connected(setup, app=True)` (the lampos
+README, "When the lamp restarts"). It connects again and runs its setup again inside the app, and it ends on a close
+that says why.
+
 (Built in pieces 3b-1, 3b-2a and 3b-2b; the SDK's fake lamp speaks the first two. The socket's side is [control.md](control.md), "An installed app's socket".) One socket,
 `PAI_APP_SOCKET`, default `/run/pai-apps/apps.sock`, mode 0666 in the folder
 `/run/pai-apps` that the product's `tmpfiles.d` line makes (`d /run/pai-apps 0755 pai pai -`: the shared `pai` user's, which is also pai-cloud's and pai-skills' user, so the folder keeps an app out, not another lampOS part, except that the three `pai` units with no `ProtectSystem=strict` (pai-body, pai-eyes, pai-tasks, where the agents' shells run) have it hidden, `InaccessiblePaths=-/run/pai-apps`, and an install test holds every other `pai` unit to that or to `strict`; pai-control's unit names it `ReadWritePaths=-/run/pai-apps` under `ProtectSystem=strict`, and it never makes the folder: its bind fails quietly without it): the guard is the peer's cgroup (`/pai.slice/pai-apps.slice/pai-app@<name>.service`, or `pai-app-net@<name>.service` for an app whose manifest says `net: true`, and the unit must be the manifest's: a plain unit for a `net` app, or the `net` unit for any other, is refused), and the process must still have the uid the kernel named on connect (a pid that came back as another process is no peer),
