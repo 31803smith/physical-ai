@@ -3,6 +3,7 @@
 
 import importlib.util
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import unittest
@@ -104,6 +105,47 @@ class Decide(unittest.TestCase):
         def broken():
             raise OSError("timed out")
         self.assertEqual(self.studio(env(), broken), (False, "jobs API: timed out"))
+
+
+class Mac3(unittest.TestCase):
+    """Mac 3's build jobs (label and group lampos-mac3) are swept with their own
+    limits, and never counted as the Studio's."""
+
+    def jobs(self, *listed):
+        now = R.time.time()
+        def at(age):
+            return datetime.fromtimestamp(now - age, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        def api(path, method="GET"):
+            if "/runs?status=" in path:
+                status = path.split("status=")[1].split("&")[0]
+                return {"workflow_runs": [{"id": j[0]} for j in listed if j[1] == status]}
+            run = int(path.split("/runs/")[1].split("/")[0])
+            return {"jobs": [{"name": "lampOS — build and test on Linux ARM64 (build)", "status": j[1],
+                              "labels": j[2], "runner_group_name": j[3],
+                              "created_at": at(j[4]), "started_at": at(j[4])} for j in listed if j[0] == run]}
+        saved = R.api
+        R.api = api
+        try:
+            return R.mac3_jobs(REPO), R.studio_jobs(REPO, None)
+        finally:
+            R.api = saved
+
+    def test_a_mac3_job_is_its_own_and_swept_with_its_limits(self):
+        mac3 = ["self-hosted", "lampos-mac3"]
+        jobs, studio = self.jobs((1, "queued", mac3, None, R.MAC3_STUCK_QUEUED + 60),
+                                 (2, "queued", mac3, None, 18 * 60),
+                                 (3, "in_progress", mac3, "lampos-mac3", R.MAC3_STUCK_RUNNING + 60),
+                                 (4, "in_progress", mac3, "Default", 3600))
+        self.assertEqual(studio, [])
+        self.assertEqual(sorted(j[0] for j in jobs), [1, 2, 3])
+        swept = R.stuck(jobs, R.MAC3_STUCK_QUEUED, R.MAC3_STUCK_RUNNING)
+        self.assertEqual(sorted(j[0] for j in swept), [1, 3])
+        # A Mac 3 build that is slow but in time (18 min) is never cut.
+        self.assertEqual(R.stuck([(5, "in_progress", 18 * 60)], R.MAC3_STUCK_QUEUED, R.MAC3_STUCK_RUNNING), [])
+
+    def test_the_watchdog_runs_while_mac3_is_on(self):
+        text = (Path(__file__).resolve().parents[1] / "workflows/lampos-studio-watchdog.yml").read_text()
+        self.assertIn("|| vars.LAMPOS_MAC3 == 'on'", text)
 
 
 class Route(unittest.TestCase):

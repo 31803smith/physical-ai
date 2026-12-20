@@ -1,9 +1,10 @@
 name: lampOS Studio watchdog
 
-# Rescues lampOS ARM64 runs the Mac Studio runner left stuck: a Studio job
+# Rescues lampOS ARM64 runs the Mac Studio runner or Mac 3's left stuck: a Studio job
 # queued over 15 minutes or running over 20 (lamp-voice's take about 9) is
 # cancelled and its whole run started again, so its route job sends it to
-# GitHub-hosted (.github/scripts/lampos-route.py sweep). Each route job
+# GitHub-hosted (.github/scripts/lampos-route.py sweep). A Mac 3 job queued over
+# 25 minutes or running over 35 is too, and its re-run is hosted as well. Each route job
 # sweeps too; this catches a stuck job when no new run comes along.
 #
 # It cancels and re-runs with the run's own GITHUB_TOKEN (actions: write
@@ -28,7 +29,7 @@ jobs:
   sweep:
     if: >-
       github.repository_id == '1259624583' && github.repository_owner_id == '98006261'
-      && contains(fromJSON('["shadow","canary","on"]'), vars.LAMPOS_STUDIO)
+      && (contains(fromJSON('["shadow","canary","on"]'), vars.LAMPOS_STUDIO) || vars.LAMPOS_MAC3 == 'on')
     name: lampOS — rescue stuck Studio runs
     runs-on: ubuntu-latest
     timeout-minutes: 5

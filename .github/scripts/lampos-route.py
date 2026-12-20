@@ -57,6 +57,13 @@ STUDIO_JOB = 9 * 60  # s
 HOSTED_JOB = 25 * 60  # s
 STUCK_QUEUED = 15 * 60  # s: one job ahead, and some
 STUCK_RUNNING = 20 * 60  # s
+# Mac 3, the build machine (the owner, 18 Dec): a train's build job asks for it
+# by label when vars.LAMPOS_MAC3 is on, with no route job. Its build takes 8 to
+# 18 min (trains 40 to 43), so one job ahead and some is 25 min queued. A
+# runner gone offline left train 43's queued 47 min (run 50598303480).
+MAC3 = {"group": "lampos-mac3", "label": "lampos-mac3"}
+MAC3_STUCK_QUEUED = 25 * 60  # s
+MAC3_STUCK_RUNNING = 35 * 60  # s
 API_TIMEOUT = 10  # s per request
 
 
@@ -90,6 +97,16 @@ def studio_jobs(repo, own_run):
     """Every queued or running job of this workflow that asked for the Studio,
     and every other run still choosing, as (run id, status, seconds since
     queued or started)."""
+    return asked(repo, own_run, LABEL, STUDIO["group"])
+
+
+def mac3_jobs(repo):
+    """Every queued or running job of this workflow that asked for Mac 3, as
+    (run id, status, seconds since queued or started)."""
+    return [j for j in asked(repo, None, MAC3["label"], MAC3["group"]) if j[1] != "routing"]
+
+
+def asked(repo, own_run, label, group):
     now = time.time()
     jobs = []
     for status in ("queued", "in_progress"):
@@ -105,9 +122,9 @@ def studio_jobs(repo, own_run):
                     jobs.append((run["id"], "routing", 0))
                     continue
                 # A queued job has no runner group yet: its labels say where it waits.
-                if LABEL not in job.get("labels", []) or job["status"] not in ("queued", "in_progress"):
+                if label not in job.get("labels", []) or job["status"] not in ("queued", "in_progress"):
                     continue
-                if job["status"] == "in_progress" and job.get("runner_group_name") != "lampos-studio":
+                if job["status"] == "in_progress" and job.get("runner_group_name") != group:
                     continue
                 since = job["started_at"] if job["status"] == "in_progress" else job["created_at"]
                 age = now - datetime.fromisoformat(since.replace("Z", "+00:00")).timestamp()
@@ -115,9 +132,9 @@ def studio_jobs(repo, own_run):
     return jobs
 
 
-def stuck(jobs):
+def stuck(jobs, queued=STUCK_QUEUED, running=STUCK_RUNNING):
     return [j for j in jobs
-            if (j[1] == "queued" and j[2] > STUCK_QUEUED) or (j[1] == "in_progress" and j[2] > STUCK_RUNNING)]
+            if (j[1] == "queued" and j[2] > queued) or (j[1] == "in_progress" and j[2] > running)]
 
 
 def eligible(env, switch):
@@ -184,8 +201,12 @@ def completed(repo, run_id, within):
 def sweep(env):
     repo = env["GITHUB_REPOSITORY"]
     rescued = 0
-    for run_id in sorted({j[0] for j in stuck(studio_jobs(repo, None))}):
-        print(f"run {run_id}: Studio job stuck, cancelling and running it again")
+    # A re-run is hosted: the route job sends attempt 2 to GitHub-hosted, and
+    # the build job asks for Mac 3 on attempt 1 only.
+    runs = {j[0] for j in stuck(studio_jobs(repo, None))}
+    runs |= {j[0] for j in stuck(mac3_jobs(repo), MAC3_STUCK_QUEUED, MAC3_STUCK_RUNNING)}
+    for run_id in sorted(runs):
+        print(f"run {run_id}: Studio or Mac 3 job stuck, cancelling and running it again")
         try:
             # A runner too slow or gone may never acknowledge a cancel (seen on
             # 40363864391): then force it, which needs no runner.
