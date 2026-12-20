@@ -16,9 +16,12 @@ permissions:
 
 jobs:
   compare:
+    # Not for a pull request into Brain v3's branch alone: no lamp installs from it, and #11791 compares the whole.
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.path == '.github/workflows/workspace-paths.yml'
+      github.event.workflow_run.path == '.github/workflows/workspace-paths.yml' &&
+      (!contains(github.event.workflow_run.pull_requests.*.base.ref, 'first/brain-v3') ||
+       contains(github.event.workflow_run.pull_requests.*.base.ref, github.event.repository.default_branch))
     name: Compare units and settings with signed stable
     runs-on: ubuntu-latest
     timeout-minutes: 5
