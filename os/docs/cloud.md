@@ -1059,8 +1059,12 @@ Harness has many agents, so pai-cloud keeps no list of them). It is answered as 
 `fd_channel`, only from the owner's app. pai-cloud checks only that a name is
 given: an empty or missing one is refused with `engine_unknown`, and
 pai-tasks is not asked. Any other name, trimmed, goes to pai-tasks' route for the app
-(`/run/pai-tasks/app.sock`, the same socket and 2 s wait as Harness's
-sign-in) as one line, `{"op":"app_engine_default","engine":"hermes"}`.
+as `{"op":"app_engine_default","engine":"hermes"}`, within 2 s: on the bus's
+private `tasks/app_engine_default` (and the state below on
+`tasks/app_engine_default_state`) when pai-cloud has a bus, answers taken
+only from `pai-tasks.service` (#10152); else as one line on
+`/run/pai-tasks/app.sock`, the socket Harness's sign-in still uses. On the
+bus a refusal comes back as the call's error with the same code.
 pai-tasks decides whether that engine is on the lamp, and keeps the
 choice; its answer is the reply:
 `{"default": "hermes", "chosen_in_app": true, "gateway": "switching",

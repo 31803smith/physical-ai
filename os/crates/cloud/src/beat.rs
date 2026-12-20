@@ -172,11 +172,15 @@ pub async fn pings(
                 .as_ref()
                 .and_then(|engines| serde_json::to_value(engines).ok())
             {
+                // On the bus with one (#10152), else pai-tasks' app socket.
+                let tasks = match engines.as_ref() {
+                    Some(bus) => crate::engine_default::Tasks::on_bus(bus),
+                    None => {
+                        crate::engine_default::Tasks::Socket(crate::harness_sign_in::SOCKET.into())
+                    }
+                };
                 let asked = tokio::task::spawn_blocking(move || {
-                    crate::engine_default::gateway(
-                        std::path::Path::new(crate::harness_sign_in::SOCKET),
-                        &agents,
-                    )
+                    crate::engine_default::gateway(&tasks, &agents)
                 });
                 if let Ok(gateway) = asked.await {
                     payload = payload.with_gateway(gateway);

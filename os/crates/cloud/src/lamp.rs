@@ -1190,6 +1190,13 @@ impl Lamp for Real {
         self.update_page && self.update_checks.engines()
     }
 
+    fn tasks_app(&self) -> crate::engine_default::Tasks {
+        match &self.bus {
+            Some(bus) => crate::engine_default::Tasks::on_bus(bus),
+            None => crate::engine_default::Tasks::Socket(crate::harness_sign_in::SOCKET.into()),
+        }
+    }
+
     fn install_engine(&mut self, engine: &str, now: Instant) -> Result<(), String> {
         self.update_checks
             .ask_install(self.bus.as_ref(), engine, now)

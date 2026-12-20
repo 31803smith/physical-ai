@@ -371,10 +371,11 @@ pub trait Lamp {
         Err(not_here("engines.install"))
     }
 
-    /// pai-tasks' app socket, where the lamp's default agent is chosen
-    /// and read (`engines.default`, #6492, `crate::engine_default`).
-    fn tasks_app_socket(&self) -> std::path::PathBuf {
-        crate::harness_sign_in::SOCKET.into()
+    /// Where the lamp's default agent is chosen and read in pai-tasks
+    /// (`engines.default`, #6492, `crate::engine_default`): its app socket
+    /// here, its bus services where the lamp has a bus (#10152).
+    fn tasks_app(&self) -> crate::engine_default::Tasks {
+        crate::engine_default::Tasks::Socket(crate::harness_sign_in::SOCKET.into())
     }
 
     /// Asks setup's change helper to restart the lamp (`system.reboot`, #2193): its
@@ -1073,7 +1074,7 @@ pub fn answer(lamp: &mut impl Lamp, kind: &str, data: &Value) -> Result<Option<V
             // The default agent beside the agents (#6492), when pai-tasks
             // says one; never a failure of the status.
             if let Some(status) = status.as_mut() {
-                crate::engine_default::add_to(status, &lamp.tasks_app_socket());
+                crate::engine_default::add_to(status, &lamp.tasks_app());
                 // The owner's Auto update (#8769), for the app's switch:
                 // on unless setup's change helper kept the off mark.
                 crate::update::add_auto(status, std::path::Path::new("/"));
@@ -1131,7 +1132,7 @@ pub fn answer(lamp: &mut impl Lamp, kind: &str, data: &Value) -> Result<Option<V
                 .flatten()
                 .map(|status| status["engines"].clone())
                 .unwrap_or_default();
-            crate::engine_default::choose(&lamp.tasks_app_socket(), data, &engines).map(Some)
+            crate::engine_default::choose(&lamp.tasks_app(), data, &engines).map(Some)
         }
         // A restart from the app (#2193): asked of setup's change helper,
         // never done here; it answers first and refuses under an update.
@@ -1464,10 +1465,12 @@ pub mod tests {
             self.update_checks
                 .ask_install(self.update_bus.as_ref(), engine, now)
         }
-        fn tasks_app_socket(&self) -> std::path::PathBuf {
-            self.tasks_app
-                .clone()
-                .unwrap_or_else(|| "/nowhere/app.sock".into())
+        fn tasks_app(&self) -> crate::engine_default::Tasks {
+            crate::engine_default::Tasks::Socket(
+                self.tasks_app
+                    .clone()
+                    .unwrap_or_else(|| "/nowhere/app.sock".into()),
+            )
         }
         fn restarts(&self) -> bool {
             self.restart
