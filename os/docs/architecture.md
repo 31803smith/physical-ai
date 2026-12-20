@@ -2,7 +2,7 @@
 
 > The updater `lamp-update` keeps its original program name, paths and settings.
 
-**The system as it runs, as of 1 Dec 2026** (stable 17015; pai-voice 17097).
+**The system as it runs, as of 20 Dec 2026** (`main` at `5da98f0fda`; the candidate for Monday 21 Dec's decision is build 22656). Each section below gives the date its own figures were taken.
 
 This is the map: what the parts are, how they talk, and where each one's own document is. It's kept up to date (see [Keeping this document current](#keeping-this-document-current)). The October design record, from before the second voice route, skills, tasks, setup, updates and the core loop, is [architecture-2026-10.md](architecture-2026-10.md). The core loop has its own document, [core-loop.md](core-loop.md), with the terms, the target and the rules each step is judged by.
 
@@ -122,7 +122,7 @@ flowchart LR
 
 ## The programs
 
-**One folder is one component, builds one program, runs as one service, and has one document and one owner.** Programs run as separate processes and meet only over the bus, a direct call (a local socket) or a small file. Code is shared as libraries: the libraries listed below this table, and often a program's own crate for its client and types (pai-voice builds with pai-actions', pai-schedule's and pai-body's crates, for example). On 1 Dec `deploy/product/` declares 64 systemd unit files: 48 services, 7 sockets, 3 timers, 2 paths, 1 target and 3 slices. The table groups them by what they do.
+**One folder is one component, builds one program, runs as one service, and has one document and one owner.** Programs run as separate processes and meet only over the bus, a direct call (a local socket) or a small file. Code is shared as libraries: the libraries listed below this table, and often a program's own crate for its client and types (pai-voice builds with pai-actions', pai-schedule's and pai-body's crates, for example). On 20 Dec `deploy/product/` declares 68 systemd unit files: 51 services, 6 sockets, 3 timers, 2 paths, 1 target and 5 slices (two of them, `lampos.slice` and `lampos-parts.slice`, are the updater's original slices, kept as real files; [deploy/product/README.md](../deploy/product/README.md)). The table groups them by what they do.
 
 ```mermaid
 flowchart TB
@@ -130,9 +130,9 @@ flowchart TB
         senses["SENSES<br/>pai-name · pai-ears · pai-eyes<br/>pai-controls · pai-seen · pai-air<br/>pai-npu · pai-voice's capture half"]
         bus{{"THE BUS<br/>/run/pai-bus"}}
         deciding["WORLD AND DECIDING<br/>pai-policy · pai-mood<br/>pai-world"]
-        acting["ACTING<br/>pai-voice · pai-actions · pai-body<br/>pai-expression · pai-waking · pai-play<br/>pai-schedule · pai-skills · apps (pai-app@, one per app)<br/>pai-addons · pai-tasks · pai-services"]
+        acting["ACTING<br/>pai-voice · pai-phonon · pai-actions · pai-body<br/>pai-expression · pai-waking · pai-play<br/>pai-schedule · pai-skills · apps (pai-app@, one per app)<br/>pai-addons · pai-tasks · pai-services"]
         memory["MEMORY AND IDENTITY<br/>pai-memory<br/>known faces, in pai-eyes<br/>voice prints, in pai-voice"]
-        life["THE LAMP'S OWN LIFE<br/>pai-setup · pai-cloud · lamp-update<br/>pai-health · pai-selftest · pai-records<br/>pai-control · pai-peek<br/>systemd keeps them all: pai.target"]
+        life["THE LAMP'S OWN LIFE<br/>pai-setup · pai-cloud · lamp-update<br/>pai-health · pai-selftest · pai-records<br/>pai-control · pai-bridge · pai-peek<br/>systemd keeps them all: pai.target"]
     end
     relay(["The company relay<br/>speech-to-text · chat · speech · Jev"])
     broker(["The company broker<br/>and the phone app"])
@@ -163,31 +163,32 @@ flowchart TB
 | pai-controls | the button and the head's touch pads: taps, holds, strokes; and the privacy slide's position, on `controls/state` | [controls.md](controls.md), [privacy-switch.md](privacy-switch.md) |
 | pai-seen | activity at the desk and sitting time; posture, off in the product since 30 Nov | [seen.md](seen.md) |
 | pai-air (+ its bus clock) | the air sensor | [air.md](air.md) |
-| pai-npu | the only owner of the board's NPU (`/dev/vipcore`); runs the pose model today, and the eyes' face models are meant to move onto it | [npu.md](npu.md) |
+| pai-npu | the only owner of the board's NPU (`/dev/vipcore`), with its models fetched from the Skills Store's model folder; its private services on the bus (`npu/infer`, `npu/look`, `npu/activity`, `npu/asd`, `npu/body`, `npu/expression`, `npu/app`) are asked by the eyes, and `npu/app` by pai-control for an app's pictures | [npu.md](npu.md) |
 
 **World and deciding**
 
 | Program | What it does | Doc |
 |---|---|---|
-| pai-world | one snapshot of the moment, `world/state`, from 17 topics, about once a second and on change. Counts and closed states only. Run by the product unit | world.md (#9161) |
-| pai-policy | in the product: the lamp's hello (Welcome back), decided by hard rules (`--hello-by-rule`) and the people's rules about speaking first (`--rules`), as the answer to the one skill that asks (`skills/ask`). Jev, its judge, is asked only in shadow and never acted on. The core loop's trial adds the runs that triggers start, except add-ons (their judge decides) and the lamp's own sleep, and the person's goals (`PAI_SKILLS_ASK=policy`, `--gate-by-rule`; #9160, not merged) | [policy.md](policy.md) |
+| pai-world | one snapshot of the moment, `world/state`, from 17 topics, once a second and on change, each value good for 3 s. Counts and closed states only. Run by the product unit | [world.md](world.md) |
+| pai-policy | in the product: the lamp's hello (Welcome back), decided by hard rules (`--hello-by-rule`) and the people's rules about speaking first (`--rules`), as the answer to the one skill that asks (`skills/ask`). Jev, its judge, is asked only in shadow and never acted on. In the product, pai-skills runs with `PAI_SKILLS_ASK=skip`: a skill acts without asking the Policy, except Welcome back's hello. The core loop's trial that routed the other runs through it (#9160) was closed unmerged | [policy.md](policy.md) |
 | pai-mood | a small, deterministic inner state, published for others to read; it commands nothing | [mood.md](mood.md) |
 
 **Acting**
 
 | Program | What it does | Doc |
 |---|---|---|
-| pai-voice | the conversation: whose turn it is and whom to answer (the call rules), speech-to-text, chat, speech, the say service, and due reminders | [second-voice.md](second-voice.md), [switches.md](switches.md) |
+| pai-voice | the conversation: whose turn it is and whom to answer (the call rules), speech-to-text, chat, speech, the say service (its socket and the `voice/say` action on the bus), and due reminders | [second-voice.md](second-voice.md), [switches.md](switches.md) |
+| pai-phonon | the voice that runs on the lamp, for a person who chose it in the app: Phonon 31m on the CPU, one sentence at a time for pai-voice, with no key and no cloud. Started only once it is chosen | [phonon.md](phonon.md) |
 | pai-actions | the executive: carries out what the lamp is asked to do to itself (volume, light, timers, apps), checks it happened, and reports the true result | [actions.md](actions.md) |
 | pai-body (+ body-port) | the servos: standing, turning, gestures and their limits; the lean check before a pose | [body.md](body.md), [lean.md](lean.md) |
 | pai-expression | posture, glances, nods and the light's face, on one clock with the voice | [expression.md](expression.md) |
 | pai-waking | the waking face on the ring, until the voice takes it | [ring-choreography.md](ring-choreography.md) |
-| pai-play | exits immediately for installation compatibility | — |
+| pai-play | an inert unit kept for existing installations; it exits at once | — |
 | pai-schedule | reminders and timers: kept, made due, delivered | [schedule.md](schedule.md) |
 | pai-skills (+ manage helper) | runs installed skills: their triggers, their asks to the Policy, their steps | [skills.md](skills.md), [skill-format.md](skill-format.md) |
 | pai-apps (folders, start, manage, one unit per app) | apps: programs a developer writes with the SDK, published to the Skills Store and installed from the phone app; each runs as its own unprivileged unit (`pai-app@<name>`) with its grants | [apps.md](apps.md) |
 | pai-addons | the add-ons' judge | [addons.md](addons.md) |
-| pai-tasks | long tasks handed to an agent: OpenClaw, Hermes or Claude Code, through their gateways | [tasks.md](tasks.md) |
+| pai-tasks | long tasks handed to an agent: OpenClaw, Hermes, Codex or Claude Code, through their gateways | [tasks.md](tasks.md) |
 | pai-services | the services a person links in the app (Gmail, Calendar, Drive, Slack, GitHub and others). In the product whoever speaks is taken as the owner (`PAI_PRIVATE_ROOM=on` in pai-voice and pai-skills, the lamp as a private room); the owner-only checks stay in the code, off | [services.md](services.md) |
 
 **Memory and identity**
@@ -204,15 +205,16 @@ flowchart TB
 |---|---|---|
 | pai-setup (+ wifi, keys, change, reset, recover) | first-time setup (hotspot, page, the home's Wi-Fi) and every change after it, including the restarts the app asks for. The voice's first walk then asks the person's name and face; the face is required by the product owner's rule, which the code doesn't enforce yet ([Setup and first run](#setup-and-first-run)) | [setup.md](setup.md), [onboarding.md](onboarding.md), [own-keys.md](own-keys.md) |
 | pai-cloud | the lamp on the company broker: the app sees it and can ask it things; account state | [cloud.md](cloud.md) |
-| lamp-update (+ apply, back, region) | over-the-air updates: signed builds from a channel, a switch that can go back, the region's servers | [updates.md](updates.md), [install.md](install.md) |
+| lamp-update (+ apply, back, and region with its path unit) | over-the-air updates: signed builds from a channel, a switch that can go back, the region's servers | [updates.md](updates.md), [install.md](install.md) |
 | pai-health | one answer to "how is the lamp", from every part's report and the board's | [health.md](health.md) |
 | keeper (systemd, and the keeper crate's code) | how the parts are started, watched, paused and stopped as one. A product lamp runs no keeper program: systemd does it with `pai.target` and the pai slices, and the restart units `pai-keeper-restart.*` are left out of the install (#2193). The app's restart and shutdown go to setup's change helper, which answers with the keeper crate's code | [keeper.md](keeper.md) |
 | pai-records (+ timer) | keeps the lamp's own records within a bound | [records.md](records.md) |
 | pai-selftest (+ timer) | a passive check five minutes after start and every six hours | [selftest.md](selftest.md) |
 | pai-control | the developer door: paired computers, grants and leases | [control.md](control.md), [develop.md](develop.md) |
+| pai-bridge | the developer bridge for the PhysicalAI SDK, on after setup unless the owner turns the developer setting off in the app or CLI | [control.md](control.md) |
 | pai-peek | the owner's development monitor | [peek.md](peek.md) |
 
-The code has 58 folders under `crates/`. Besides these programs it holds libraries: `msgs` (every bus message, defined once), `bus`, `ipc`, `audio`, `ring`, `camera`, `gemini` (the first route's link), `turn-end` (Smart Turn), `turn-owner`, `agent-gateway`, `local-time`, `environment`, `checked-replace`. There are also test tools: `voice-eval`, `sim` (the virtual lamp), `sound-fixtures`, `observer`, `memory-bench`, `station`.
+The code has 64 folders under `crates/`. Besides these programs it holds libraries: `msgs` (every bus message, defined once), `bus`, `ipc`, `audio`, `ring`, `camera`, `gemini` (the first route's link), `turn-end` (Smart Turn) with `turn-end-wire`, `turn-owner`, `agent-gateway`, `local-time`, `environment`, `checked-replace`, `pai-env` (settings read under their new and old names), `robot-file` (robot.toml and ROBOT.md), `lean` (the balance arithmetic), `near-call`, `same-voice`, `voice-processes`, `weather-skill`. There are also tools that no lamp runs as a service: `voice-eval`, `vision-eval`, `sim` (the virtual lamp), `sound-fixtures`, `observer`, `memory-bench`, `memory-tiers`, `station`, `settings`, `surround`, and `test-support`.
 
 ## How the parts talk
 
@@ -225,10 +227,10 @@ The code has 58 folders under `crates/`. Besides these programs it holds librari
    - Each subscriber has a bounded queue, and a full queue counts drops rather than blocking the publisher. A failing reader never freezes a writer.
    - A message may carry a lifetime (`expires_ms`, from the publisher's declared `lifespan_ms`) and, when the publisher declares it, the boot its time was taken on (`clock`). A reader can tell a stale or foreign value only where these are given; a kept value without a lifespan stays the latest until its publisher replaces it.
    - See [bus.md](bus.md), [msgs.md](msgs.md).
-2. **A direct call,** for "do this and tell me". A local socket under `/run/pai-*`, one per service: actions, memory, schedule, the body's gaze and mood, say, skills' and apps' manage helpers, setup's changes, and others. About 30 of them were live on lamp-dbda on 30 Nov.
+2. **A direct call,** for "do this and tell me". A local socket under `/run/pai-*`, one per service: actions, memory, schedule, the body's gaze and mood, say, skills' and apps' manage helpers, setup's changes, and others. They are leaving for the bus's private services, one caller at a time (#10152): on 20 Dec the path guard (`tools/private-path-check`, `paths.tsv`) counts 22 product service sockets, and of the 49 private paths between programs 18 have moved and 31 are still to move. Ten stay by ruling: the root helpers' sockets and marks, memory's forget socket, the eyes' permit socket and the camera picture's file.
 3. **A small file,** for what must outlive a restart: settings, the goals file, the schedule, the face store. Each file has one owner.
 
-**On lamp-dbda on 1 Dec at 07:30 the bus held 113 topics, 54 with a live publisher.** [Topics on the bus](#topics-on-the-bus) lists them, with who publishes and who reads each.
+**On 20 Dec the message crate (`crates/msgs`) declares 160 distinct topic names (its `TOPIC` constants and its `TOPICS` lists).** The live picture, which topics had a publisher and readers at a moment on a lamp, is [Topics on the bus](#topics-on-the-bus).
 
 **Rule: a part never reaches into another part's process or files.** Raw sound and pictures move only on explicit paths (`mic2/audio`, pai-eyes' gated readers). Everything else another part sees is a summary. The full list of what leaves the lamp, and when, is in [core-loop.md, Communication](core-loop.md).
 
@@ -280,12 +282,14 @@ flowchart LR
     T --> P["pai-policy<br/>attention, in shadow"]
     T --> M["pai-mood"]
     T --> D["pai-control<br/>a paired computer's watch"]
+    T --> S["pai-skills<br/>a skill's trigger"]
+    T --> W["pai-world<br/>the moment's snapshot"]
 ```
 
 1. **Declared once,** as `NameHeard` in `crates/msgs`: type `pai_msgs/NameHeard` v1, an event, with a score from 0 to 1 and `ago_ms`, how long before sending the name began. Its check refuses a score outside 0 to 1, and a reader asks for that type when it subscribes.
-2. **The sound:** pai-voice publishes mic2's echo-cancelled sound on `mic2/audio`, 16 kHz mono in 20 ms blocks, about 50 a second (`PAI_BUS_AUDIO`, on in the product). pai-name is its reader in the product; with `PAI_EYES_SPEECH_OWN=on` (off unless set) pai-eyes reads it too, for whether someone is talking (eyes.md).
+2. **The sound:** pai-voice publishes mic2's echo-cancelled sound on `mic2/audio`, 16 kHz mono in 20 ms blocks, about 50 a second (`PAI_BUS_AUDIO`, on in the product). pai-name reads it, and so does pai-eyes, for whether someone is talking (`PAI_EYES_SPEECH_OWN=on` in the product unit; [eyes.md](eyes.md)).
 3. **The hearing:** pai-name scores the sound with the name model. While the name is being said it publishes `name/rising`, the first sign, which lets the voice wait up to 2 s for the rest after a bare "Hey Lamp" (`--call-wait-ms 2000`). When the name is over it publishes `name/heard` with the highest score.
-4. **The readers,** each with its own copy on its own socket: pai-voice's call rules (as `second` and `second_wordless`), pai-body, pai-expression, pai-policy, pai-mood, pai-control and the voice's first walk (`onboarding`). On the lamp measured on 1 Dec, the A/B's pai-world read it too.
+4. **The readers,** each with its own copy on its own socket: pai-voice's call rules (as `second` and `second_wordless`), pai-body, pai-expression, pai-policy, pai-mood, pai-control, pai-skills, pai-world and the voice's first walk (`onboarding`), by the code on 20 Dec.
 5. **Nothing is kept,** which is right for "the name was just said": a late reader must not take an old call for a new one. What a late reader must know, such as whether the voice is listening, is a kept topic (`voice/state`).
 
 ## The voice
@@ -572,37 +576,33 @@ flowchart TB
     target --> WALK
     subgraph WALK["The voice's first walk"]
         direction LR
-        w1["Where you sit"] --> w2["Who you are:<br/>the name, then the face"] --> w3["Touch:<br/>pet my head"] --> w4["How you call me:<br/>Hey Lamp"]
+        w0["The privacy slide,<br/>where the lamp has one"] --> w1["Where you sit"] --> w2["Who you are:<br/>the name, then the face"] --> w4["How you call me:<br/>Hey Lamp"] --> w3["Touch:<br/>pet my head"] --> w6["Preferences:<br/>quiet hours, hellos"]
     end
 ```
 
 - **pai-setup runs only while the marker is missing** (`/var/lib/pai-setup/done`): it raises the hotspot, serves the setup page, joins the home's Wi-Fi and writes the marker. After that its helpers make the changes: the app asks through pai-cloud for a new Wi-Fi network (wifi), the person's own keys (keys) and other changes (change); recover raises the hotspot again when the saved network is gone; and holding the reset button for 5 s takes the lamp back to setup and wipes the person's data (reset).
 - **The marker starts the lamp:** `pai-setup-done.path` starts `pai.target`, and each part waits for the marker.
-- **The voice's first walk** (the `onboarding` skill) takes the person through where they sit, who they are, a touch on the head, and how to call the lamp.
-- **Face enrolment is required in setup** (the product owner's rule of 28 Nov, #8971): setup doesn't end without the person's face, and the lamp never asks "may I?". **The code on `main` doesn't enforce it yet:** the walk asks "May I remember your face, so I know you next time?" after the name, and the step can be skipped and is offered again later. The required-face walk is PR #9013, a draft behind `PAI_ONBOARDING_WALK_V2`, which is off. Meanwhile, while the lamp doesn't know who is there, it keeps nothing about a person in memory (`PAI_MEMORY_PERSONAL_NEEDS_FACE`).
+- **The voice's first walk** (the `onboarding` skill, [onboarding.md](onboarding.md)'s step table) leads with the privacy slide where the lamp has one, then where they sit, who they are, how to call the lamp, a touch on the head, and their preferences (quiet hours, hellos). A lamp with no slide asks about room sounds instead. Giving way (tilting the head) is parked out of the walk by the owner's call (#3702, `onboarding::giving_way::PARKED`).
+- **Face enrolment is required in setup** (the product owner's rule of 28 Nov, #8971): setup doesn't end without the person's face, and the lamp never asks "may I?". **The code on `main` doesn't enforce it yet:** the walk asks "May I remember your face, so I know you next time?" after the name, and the step can be skipped and is offered again later. The required-face walk (#9013) was closed unmerged, and `PAI_ONBOARDING_WALK_V2` is not set by any product unit. Meanwhile, while the lamp doesn't know who is there, it keeps nothing about a person in memory (`PAI_MEMORY_PERSONAL_NEEDS_FACE`).
 
 ## How a change reaches the lamps
 
 ```mermaid
 flowchart LR
-    PR["A builder's<br/>pull request"] --> R["Two reads:<br/>READ-OK from two<br/>different readers"]
-    PR --> ROW["A ROW on a real lamp,<br/>or no row needed"]
-    R --> T["The train bot<br/>rebase-merges a train<br/>onto main"]
-    ROW --> T
-    T --> B["ARM64 build and tests,<br/>signed: build N,<br/>lampos-lamp-voice-N"]
-    B --> CHK["Each builder takes N<br/>on its own lamp: PASS N"]
-    B --> GATE["The gate on the<br/>release-gate lamp:<br/>N against stable"]
-    CHK --> PRO["Promote<br/>07:00 to 21:00 GMT+7"]
-    GATE --> PRO
+    PR["A builder's<br/>pull request"] --> R["A READ-OK at its head<br/>from someone not its author,<br/>and no HOLD"]
+    R --> T["Pipeline cuts a train;<br/>the first builder merges it<br/>whole onto main once green"]
+    T --> B["ARM64 build and tests,<br/>signed: build N,<br/>published by itself"]
+    B --> GATE["Fifth's gate<br/>tests the newest build"]
+    GATE --> PRO["The PM promotes<br/>within 15 min of Fifth's<br/>GATE PASS, 07:00 to 21:00"]
     PRO --> ST["The stable feed:<br/>the same signed bytes"]
     ST --> L["Lamps update<br/>themselves"]
 ```
 
-1. A builder's branch, then a PR with two READ-OKs from independent readers and the builder's own ROW on a lamp (or "no row needed").
-2. The train bot merges named PRs onto `main` in trains.
-3. Each `main` push builds, tests and signs an ARM64 release.
-4. Fifth's gate on lamp-52e6 compares the candidate with stable on the core rows.
-5. The first builder promotes a gated build to the stable feed, 07:00–21:00. A changed updater needs two rounds: stable's updater taking the candidate, and the candidate's updater taking a later build.
+1. A builder's branch, then a PR with one `READ-OK <sha>` at its head from someone other than its author, on any team, and no `HOLD` ([joining.md](joining.md)). Reads run beside tests and never hold one up.
+2. Pipeline cuts trains from every team's PRs that are ready, and the first builder merges each train whole onto `main` once it is green, with the train bot.
+3. Every merged build is built, tested, signed and published as an ARM64 release by itself.
+4. Fifth's gate tests the newest build against stable.
+5. The PM promotes within 15 minutes of Fifth's own GATE PASS line, 07:00–21:00. A changed updater needs two rounds: stable's updater taking the candidate, and the candidate's updater taking a later build.
 6. Lamps update over the air ([updates.md](updates.md)).
 
 No step is waived ([joining.md](joining.md)).
@@ -634,7 +634,7 @@ sequenceDiagram
 
 - **A round** ([updates.md](updates.md)): lamp-update reads the stable feed every 15 minutes, or at once when the app asks (`update/check`). The feed is on the company's CDN, with GitHub's `lampos-stable` release as its fallback. lamp-update checks the manifest's key and Ed25519 signature, fetches only what changed, checks every file's SHA-256 and installs each part beside the old one. It switches at a quiet moment (45 s with nothing heard or said), watches each part for a minute, and puts the old build back by itself if a part isn't well. A switch moves each part's `current` link; it isn't an A/B partition.
 - **The updater's two rounds:** lamp-update switches itself only after the round's parts already run the new build, and the new updater then confirms itself with a dry round. lamp-update-back puts the old updater back if the new one fails first or 10 minutes pass. So a build that changes the updater is proven in two rounds: stable's updater taking the candidate, then the candidate's updater taking a later build. The gate runs both.
-- **Models are published as releases.** A model isn't built into a program. `deploy/product/models.json` names each model file's release URL, size and SHA-256 (the `models-YYYY-MM-DD` releases of this repository), a build's signed manifest lists them, and a round fetches what is missing, checks it and puts it beside its part. The name model, for example, is `name.onnx` from the `models-2026-10-16` release (#8907).
+- **Models are published as releases.** A model isn't built into a program. `deploy/product/models.json` names each model file's release URL, size and SHA-256 (the `models-YYYY-MM-DD` releases of this repository), a build's signed manifest lists them, and a round fetches what is missing, checks it and puts it beside its part. The name model, for example, is `name.onnx` from the `models-2026-12-01` release; on 20 Dec `models.json` lists 22 models.
 
 ## Health, crash reports and the self-test
 
@@ -726,128 +726,161 @@ flowchart LR
 **This document describes what runs, so it changes with the code:**
 - **A PR that adds, removes or renames a program, a product unit, a topic family or a direct call updates this document in the same PR.** A reader of that PR checks it.
 - **The diagrams are part of the document:** a PR that changes what a diagram shows (a part, a topic, a path or a step) updates the diagram in the same PR, and a planned box stays dashed until it lands.
-- **The first builder re-reads it against the lamp** (the unit list, `pai-bus topics`) at least once a week and after each promote that adds a part. The date at the top says when.
-- [Topics on the bus](#topics-on-the-bus) is generated from `pai-bus topics` and `pai-bus info` on a lamp, never written by hand.
+- **The first builder re-reads it against the lamp** (the unit list, the bus's topics) at least once a week and after each promote that adds a part. The date at the top says when.
+- [Topics on the bus](#topics-on-the-bus) is generated from `pai-bus topics` and `pai-bus info` on a lamp, or from a script that mirrors them field for field (the product doesn't install `pai-bus`), never written by hand.
 
 ## Topics on the bus
 
-From lamp-dbda (17042 plus the core loop's A/B overrides) on 1 Dec 2026 at 07:30, by `pai-bus topics` and `pai-bus info`.
-- "Published by" and "Read by" are the live publishers and subscribers at that moment, by their bus names.
-- "—" means none was live. A topic can be declared by a reader before any writer, as with `goals/set`.
-- `world/state` and `goals/*` came from A/B overrides in this sample. The product unit now enables `world/state`.
+From lamp-dbda on the feed build 22656 (`b4d2d6b3b4`) on 20 Dec 2026 at 11:03 GMT+7, **read from the bus root by a script that mirrors `pai-bus topics` and `pai-bus info`** field for field (#11763). The product doesn't install the `pai-bus` binary. The script reads names, declarations and headers only, never a message's body.
+- **278 topic folders:**
+  - **143 topics,** listed below; 73 of them had a live publisher.
+  - **135 private-call plumbing folders:** the `request`, `reply` and `done` of 41 private services, and the `goal`, `cancel`, `feedback`, `result` and `status` of 2 actions (`tasks/run`, `voice/say`). The services are `actions/call`, `camera/reauthorize`, `eyes/known`, `eyes/permit`, `eyes/photo`, `eyes/who`, `memory/forget`, `memory/recall`, `memory/remember`, `npu/activity`, `npu/app`, `npu/asd`, `npu/body`, `npu/expression`, `npu/faces`, `npu/infer`, `npu/look`, `schedule/call` and 23 of pai-tasks' (`tasks/status`, `tasks/targets`, …).
+- **"Published by"** is a publisher whose lease was renewed within the bus's 3 s; older entries, left by restarts, are not counted. **"Read by"** is a subscriber socket that was listening, by its bus name. "—" means none.
+- A topic can be declared by a reader before any writer, so a topic with no publisher isn't necessarily unused.
+- On a lamp moved from the old names, `/run/pai-bus` is a link to the bus's original folder, which the move keeps.
 
 | Topic | Published by | Read by | Kind |
 |---|---|---|---|
 | `account/state` | cloud | — | kept value |
-| `air/state` | air | control, skills | kept value |
+| `air/state` | air | control, mood | kept value |
 | `apps/call` | — | control | events |
-| `apps/called` | — | — | events |
+| `apps/called` | — | voice | events |
 | `apps/context` | — | — | events |
 | `apps/help` | — | — | kept value |
-| `apps/remember` | — | — | events |
-| `apps/remembered` | — | control | events |
-| `apps/took` | — | — | events |
-| `apps/tools` | — | control | kept value |
+| `apps/installed` | — | — | kept value |
+| `apps/remember` | — | voice | — |
+| `apps/remembered` | — | — | events |
+| `apps/took` | — | voice | events |
+| `apps/tools` | control | control | kept value |
 | `apps/trigger` | — | control | events |
-| `apps/triggers` | control | — | kept value |
-| `attention/addressed` | — | — | events |
+| `apps/triggers` | — | — | kept value |
+| `attention/addressed` | — | policy | — |
 | `board/heat` | health | — | kept value |
 | `board/state` | health | control | kept value |
-| `body/gesture` | — | control, inside_view | events |
+| `body/gaze_command` | — | body | kept value |
+| `body/gesture` | — | control | events |
 | `body/hand` | body | control, onboarding, skills | kept value |
 | `body/joint_states` | body | control, expression, onboarding | kept value |
 | `body/limits` | — | control | kept value |
-| `body/unplug_state` | — | — | events |
+| `body/mood_command` | — | body | — |
+| `body/stand_asked` | — | — | kept value |
+| `body/unplug_state` | — | — | kept value |
+| `brain/calls` | skills, tasks | — | events |
+| `brain/config` | tasks | — | kept value |
+| `brain/cut` | tasks | — | events |
+| `brain/events` | tasks | voice | events |
+| `brain/reply` | tasks | — | events |
+| `brain/run` | tasks | — | events |
+| `brain/turn` | tasks | — | events |
+| `camera/image` | eyes | — | kept value |
 | `character/energy` | cloud | — | kept value |
-| `controls/gesture` | controls | control | events |
-| `controls/pet` | — | control | events |
-| `controls/state` | controls | skills, voice_hand, voice_privacy | kept value |
-| `controls/touch` | controls | control | events |
+| `cloud/model_calls` | cloud | — | events |
+| `consent/state` | voice | eyes_consent, seen_consent, skills_consent | kept value |
+| `controls/gesture` | controls | control, expression, mood, voice_hand | events |
+| `controls/pet` | — | control, skills | events |
+| `controls/state` | controls | mood, skills, voice_hand, voice_privacy | kept value |
+| `controls/touch` | controls | control, expression, setup, voice, voice_hand, voice_onboarding | events |
 | `controls/touch_state` | controls | expression, voice_hand | kept value |
-| `diagnostics` | — | — | events |
+| `diagnostics` | actions, air, body, controls, ears, expression, eyes, health, lamp_seen, lamp_world, memory, mood, name, policy, schedule, tasks, voice, voice_keys | control, health, voice_body_ask | events |
 | `ears/classes` | ears | control, skills, world | kept value |
 | `ears/level` | ears | onboarding | kept value |
-| `ears/sudden` | ears | expression | events |
+| `ears/sudden` | ears | expression, mood | events |
 | `expression/body` | expression | body | kept value |
 | `expression/light` | expression | — | kept value |
 | `expression/rest_request` | — | expression | events |
 | `expression/rest_state` | expression | — | kept value |
 | `expression/sleep_claim` | — | — | kept value |
 | `expression/state` | expression | lamp_seen, skills | kept value |
-| `eyes/camera_closed` | eyes | — | events |
-| `goals/set` | — | — | events |
-| `goals/state` | — | — | kept value |
-| `humans/doing` | — | skills | kept value |
-| `humans/doing_more` | — | — | kept value |
+| `eyes/camera_closed` | eyes | — | kept value |
+| `eyes/light` | eyes | — | kept value |
+| `eyes/near` | — | — | kept value |
+| `humans/bodies/tracked` | — | eyes_presence | kept value |
+| `humans/doing` | — | — | kept value |
+| `humans/doing_more` | — | skills | — |
+| `humans/doing_now` | — | — | kept value |
 | `humans/doing_seen` | — | — | events |
-| `humans/faces/tracked` | eyes | control, expression, lamp_seen, policy, skills | kept value |
-| `humans/familiar` | eyes | world | kept value |
+| `humans/faces/tracked` | eyes | control, expression, lamp_seen, mood, policy, skills, world | kept value |
+| `humans/familiar` | eyes | mood, world | kept value |
+| `humans/gestures` | — | — | events |
 | `humans/hands/tracked` | — | control | events |
-| `humans/hands/wanted` | — | — | kept value |
-| `humans/posture` | — | — | kept value |
-| `humans/seems` | — | — | kept value |
-| `robot/health` | health | skills | kept value |
-| `robot/online` | health | — | kept value |
-| `robot/pause` | — | control | events |
-| `robot/selftest` | — | health | kept value |
-| `robot/shutdown_request` | — | hz | events |
+| `humans/hands/wanted` | — | eyes_hands | kept value |
+| `humans/posture` | — | skills | — |
+| `humans/seems` | — | mood | kept value |
+| `lamp/did` | — | — | events |
+| `lamp/health` | health | skills | kept value |
+| `lamp/online` | health | — | kept value |
+| `lamp/pause` | — | control | — |
+| `lamp/selftest` | — | health | kept value |
+| `lamp/shutdown_request` | — | setup | events |
 | `light/command` | — | expression, ring | kept value |
 | `light/drawn` | ring | control | kept value |
-| `light/mark` | — | hz, voice_ring_mark | events |
+| `light/mark` | — | voice_ring_mark | events |
 | `light/mark_drawn` | — | control, lamp_seen | events |
 | `light/outranked` | — | — | events |
 | `light/reached` | — | — | events |
-| `light/request` | — | — | events |
+| `light/request` | — | ring | events |
 | `light/state` | ring | control | kept value |
-| `light/test` | — | ring | events |
-| `memory/forgot` | — | lamp_seen, voice | events |
+| `light/test` | — | ring | — |
+| `memory/forgot` | — | lamp_seen, voice | — |
 | `memory/rules` | — | policy | kept value |
-| `messages/out` | — | cloud | events |
-| `mic2/audio` | voice | name (and eyes, with `PAI_EYES_SPEECH_OWN=on`) | events |
-| `mood/state` | — | control | events |
-| `name/heard` | name | body, control, expression, inside_view, onboarding | events |
-| `name/near` | name | second | events |
-| `name/rising` | name | inside_view, voice | events |
+| `messages/out` | — | cloud | — |
+| `mic2/audio` | voice | eyes_speech, name | events |
+| `mood/nudge` | — | mood | — |
+| `mood/state` | mood | control | kept value |
+| `name/heard` | name | body, control, expression, mood, onboarding, policy, second, second_wordless, voice_body_ask, world | events |
+| `name/near` | name | — | events |
+| `name/rising` | name | voice | events |
 | `onboarding/pending` | voice | skills | kept value |
 | `output/caps` | actions | — | kept value |
-| `policy/decisions` | policy | inside_view, skills, voice | events |
-| `privacy/observation` | — | — | events |
-| `privacy/state` | — | — | events |
-| `privacy/switch` | — | — | events |
-| `reports/request` | — | cloud_reports | events |
+| `peek/monitor` | — | — | kept value |
+| `policy/decisions` | policy | skills | events |
+| `reports/request` | — | cloud_reports | — |
 | `reports/state` | cloud | — | kept value |
+| `robot/did` | — | — | events |
+| `robot/health` | health | skills | kept value |
+| `robot/online` | health | — | kept value |
+| `robot/pause` | — | control | — |
+| `robot/selftest` | — | health | kept value |
+| `robot/shutdown_request` | — | setup | events |
 | `room/activity` | eyes | lamp_seen, skills | kept value |
 | `room/presence` | eyes | lamp_seen, world | kept value |
 | `room/state` | voice | expression, policy, world | kept value |
-| `room/stood_up` | — | control | events |
-| `schedule/due` | schedule | expression, skills, world | kept value |
-| `selftest/speaker` | — | — | events |
-| `selftest/speaker/request` | — | voice | events |
-| `skills/ask` | — | inside_view, policy, voice | events |
-| `skills/events` | skills | inside_view | events |
+| `room/stood_up` | — | control, lamp_seen, skills | events |
+| `schedule/due` | schedule | expression, mood, skills, world | kept value |
+| `seen/opt_in` | lamp_seen | eyes_visits | kept value |
+| `selftest/speaker` | — | — | kept value |
+| `selftest/speaker/request` | — | voice | — |
+| `skills/ask` | — | policy | events |
+| `skills/events` | skills | — | events |
+| `skills/holds` | — | — | kept value |
 | `skills/tasks` | — | — | events |
+| `skills/tools` | — | — | kept value |
 | `speaker/audio` | — | — | events |
 | `speaker/state` | actions | — | kept value |
 | `speaker/volume` | — | control | kept value |
-| `tasks/status` | tasks | — | kept value |
-| `update/check` | — | update | events |
-| `update/engine_install` | — | — | events |
+| `tasks/approvals` | tasks | — | events |
+| `tasks/engines` | tasks | — | kept value |
+| `tasks/status` | tasks | control, skills, voice, world | kept value |
+| `tasks/step` | — | control | — |
+| `update/check` | — | update | — |
+| `update/engine_install` | — | update | — |
 | `update/status` | — | — | kept value |
-| `voice/activity` | voice | expression (and eyes, with `PAI_EYES_SPEECH_OWN=on`) | kept value |
-| `voice/arrival` | — | — | events |
+| `voice/activity` | voice | expression, eyes_speech_activity | kept value |
+| `voice/arrival` | — | policy, world | — |
+| `voice/camera_permit` | voice | eyes_permit | kept value |
 | `voice/decision` | — | — | events |
-| `voice/heard` | voice | control, expression, inside_view, policy, skills | events |
+| `voice/exchange` | — | — | events |
+| `voice/heard` | voice | control, expression, mood, policy, skills, skills_reads, update, update_hermes, world | events |
 | `voice/line` | voice | control, world | events |
 | `voice/link` | voice | — | kept value |
 | `voice/mute` | voice | control, expression, update, update_hermes, world | kept value |
-| `voice/permission` | — | — | events |
 | `voice/playout` | voice | world | events |
 | `voice/privacy` | voice | control, ears_privacy, lamp_seen, world | kept value |
 | `voice/progress` | voice | expression | kept value |
-| `voice/said` | voice | expression, inside_view, policy, update, update_hermes | events |
-| `voice/sound` | voice | expression, inside_view | events |
-| `voice/state` | voice | control, expression, inside_view, onboarding, policy | kept value |
-| `voice/timing` | voice | inside_view | kept value |
-| `voice/turn` | — | eyes_presence, inside_view, world | events |
-| `voice/turn_record` | — | control | events |
-| `world/state` | lamp_world | inside_view | kept value |
+| `voice/said` | voice | expression, policy, update, update_hermes, world | events |
+| `voice/sound` | voice | expression | events |
+| `voice/state` | voice | control, expression, mood, onboarding, policy, skills, update, update_hermes, world | kept value |
+| `voice/timing` | voice | — | kept value |
+| `voice/turn` | — | eyes_presence, world | events |
+| `voice/turn_record` | — | control | — |
+| `world/state` | lamp_world | — | kept value |
