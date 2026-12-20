@@ -2,17 +2,7 @@
   <a href="https://www.autonomous.ai/lamp-hackathon"><img src="robots/lamp/images/hackathon-banner.webp" alt="#1 Lamp Hackathon: win a real Lamp" width="900"></a>
 </p>
 
-### 🔥 The #1 Lamp Hackathon · Dec 26 → Jan 10
-
-Your desk lamp, but it **sees, hears, talks and moves**. Teach it a new trick. Theme: **Lamp at Work** 💡
-Online · free · worldwide · the most-loved build **wins a real Lamp** 🏆 · 👉 **[Grab your spot](https://www.autonomous.ai/lamp-hackathon)**
-
-> [!TIP]
-> **No lamp? No problem 🧪** [Install the CLI](#1-set-up), then start a virtual one: `pai sim --background`, and `pai mirror` to watch it. The tutorials need no key. For the full virtual lamp that hears and talks, follow [this link](https://www.autonomous.ai/api-keys/lamp-hackathon) to issue an API key, put it in a `.env` and [run your virtual lamp](os/crates/sim/README.md#without-a-build-or-docker) (Apple silicon Mac or x86-64 Linux):
->
-> ```sh
-> PAI_RELAY_KEY=paste-your-key-here
-> ```
+> **Hack a robot & win a real robot ($1,000 value).** We're launching an online hackathon for Lamp, our little robot: Dec 26 → Jan 10. No Lamp needed. You'll build in the Lamp Simulator. **Sign up: [autonomous.ai/lamp-hackathon](https://www.autonomous.ai/lamp-hackathon)**
 
 ---
 
