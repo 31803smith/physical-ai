@@ -1,12 +1,13 @@
-# Cheat sheet: drive a lamp from Python or JavaScript
+# Cheat sheet: the lamp's internal control helper, from Python or JavaScript
 
-One page, side by side. Install and a first program: [develop.md](develop.md).
-Every call, grant and refusal: the SDK READMEs ([Python](../crates/tasks/script-helper/README.md),
-[JavaScript](../../sdk/js/README.md)). Angles are degrees, right and up positive.
+For a new program, start with the [PhysicalAI SDK](../../sdk/README.md) (`pip install physical-ai-sdk`, then `pai`).
+This page is for scripts on the lamp's internal helper, over paired control ([develop.md](develop.md)), side by side.
+Every call, grant and refusal: the helpers' READMEs ([Python](../crates/tasks/script-helper/README.md),
+[JavaScript](../tools/sim-control/README.md), not published: it's imported as `#control` inside `os/tools/sim-control`). Angles are degrees, right and up positive.
 The lamp is the person's: a refusal (`no_grant`, `rate`, `busy`, `private`,
 `quiet_hours`...) is normal, so catch it.
 
-| to | Python (`from lampos import Lamp`, in `async def`) | JavaScript (`import { Lamp } from 'lampos'`, ES module) |
+| to | Python (`from lampos import Lamp`, in `async def`) | JavaScript (`import { Lamp } from '#control'`, ES module) |
 |---|---|---|
 | connect | `async with await Lamp.connect() as lamp:` | `const lamp = await Lamp.connect();` ... `await lamp.close();` |
 | stay until it closes | `await lamp.wait_closed()` | `await lamp.closed();` |
@@ -40,7 +41,7 @@ except LampError as refused:      # refused.code, e.g. "no_grant", "rate" (refus
 ```
 
 ```js
-import { LampError } from 'lampos';
+import { LampError } from '#control';
 try { await lamp.say('Hello'); }
 catch (refused) { if (refused instanceof LampError) console.log('not now:', refused.message); else throw refused; }
 ```
