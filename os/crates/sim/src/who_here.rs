@@ -365,7 +365,7 @@ mod tests {
     /// A bus root of the test's own, short enough for a socket's whole path on a Mac.
     fn bus_root() -> PathBuf {
         static MADE: AtomicUsize = AtomicUsize::new(0);
-        let root = std::env::temp_dir().join(format!(
+        let root = crate::test_root().join(format!(
             "lsw{}_{}",
             std::process::id(),
             MADE.fetch_add(1, Ordering::Relaxed)

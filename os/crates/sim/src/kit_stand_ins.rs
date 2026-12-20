@@ -350,7 +350,7 @@ mod tests {
         let run = folder("who");
         fs::create_dir_all(run.join("pai-eyes")).unwrap();
         // Short: a socket's whole path on a Mac.
-        let bus_root = std::env::temp_dir().join(format!("lsk{}", std::process::id()));
+        let bus_root = crate::test_root().join(format!("lsk{}", std::process::id()));
         let _ = fs::remove_dir_all(&bus_root);
         who(&run, &bus_root).unwrap();
         let socket = run.join("pai-eyes/who.sock");
@@ -366,7 +366,7 @@ mod tests {
         assert_eq!(on_bus(json!({"who": true})), json!({"who": null}));
         let _ = fs::remove_dir_all(&bus_root);
         // `pai-sim kit-who BUS`, the virtual lamp's: the bus alone.
-        let alone = std::env::temp_dir().join(format!("lsw{}", std::process::id()));
+        let alone = crate::test_root().join(format!("lsw{}", std::process::id()));
         let _ = fs::remove_dir_all(&alone);
         who_on_bus(&alone).unwrap();
         let asked = pai_ipc::eyes_who::ask(
