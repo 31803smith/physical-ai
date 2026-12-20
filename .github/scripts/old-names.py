@@ -32,6 +32,8 @@ KEPT_PREFIXES = (
     "os/docs/renamed-build.md",
     "os/docs/vi/renamed-build_vi.md",
     ".github/scripts/old-names",
+    # The renamed-setting reads check, which names each old spelling it looks for.
+    ".github/scripts/setting-reads",
 )
 KEPT_PARTS = {"tests", "test", "fixtures", "testdata", "test-data", "__snapshots__"}
 TEST_FILE = re.compile(r"(test_.*|(.*[_.-])?tests?\.[A-Za-z0-9]+|.*\.jsonl)")

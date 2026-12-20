@@ -10,6 +10,8 @@ Use the new names in new work. `pai` names the software, `robot` names the machi
 
 In this repository, the `lampOS old names` check (`.github/scripts/old-names.py`) fails a pull request when a file gains one of the old names `LAMP_`, `lamp_msgs/`, `/opt/lampOS`, `/etc/lampOS`, `/run/lampos-`, `/var/lib/lampos-` or `/var/lib/lampOS` beyond those its change removes. Old names may stay only where they are the point: the updater's migration code, the bus's old-to-new table, `pai-env`'s fallback, tests and fixtures, recorded lamp captures and dated history lines in the docs. On `main` it reports how many are left in each area.
 
+The same workflow's second check (`.github/scripts/setting-reads.py`) fails a pull request that adds a direct read of a renamed setting: a `PAI_` name whose `LAMP_` or `LAMPOS_` spelling is still in the tree. Rust reads it through `pai_env::var` or `pai_env::var_os`. Python and shell name the old spelling as the fallback, as in `os.environ.get("PAI_X", os.environ.get("LAMP_X"))` or `${PAI_X:-${LAMP_X:-}}`. A variable a script sets for itself is not a setting. Neither is a name one part of the same release hands to its own child. On `main` it reports every such read left in the tree.
+
 **For one release, every previously published name for a setting, topic, message type, script helper socket setting or agent tool keeps working.** Use this release to update your integrations. If your scripts start services or read files directly, update those commands and paths when you upgrade.
 
 | Example | Previous name | New name |

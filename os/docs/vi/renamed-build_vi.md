@@ -12,6 +12,8 @@ Khi viết phần mềm mới, hãy dùng tên mới. `pai` chỉ phần mềm, 
 
 Trong kho mã này, bước kiểm tra `lampOS old names` (`.github/scripts/old-names.py`) báo lỗi một pull request khi một tệp có thêm tên cũ `LAMP_`, `lamp_msgs/`, `/opt/lampOS`, `/etc/lampOS`, `/run/lampos-`, `/var/lib/lampos-` hoặc `/var/lib/lampOS` nhiều hơn số tên cũ mà thay đổi đó gỡ đi. Tên cũ chỉ được giữ ở nơi cần đến chúng: mã chuyển đổi của trình cập nhật, bảng đổi tên cũ sang mới của bus, cơ chế dự phòng của `pai-env`, mã kiểm thử và dữ liệu mẫu, bản ghi lại từ đèn và các dòng lịch sử có ghi ngày trong tài liệu. Trên `main`, bước này báo số tên cũ còn lại ở từng khu vực.
 
+Bước kiểm tra thứ hai của cùng quy trình (`.github/scripts/setting-reads.py`) báo lỗi một pull request khi nó thêm một chỗ đọc trực tiếp một thiết lập đã đổi tên: một tên `PAI_` mà cách viết `LAMP_` hoặc `LAMPOS_` của nó vẫn còn trong kho mã. Rust đọc qua `pai_env::var` hoặc `pai_env::var_os`. Python và shell ghi rõ tên cũ làm dự phòng, như `os.environ.get("PAI_X", os.environ.get("LAMP_X"))` hoặc `${PAI_X:-${LAMP_X:-}}`. Một biến mà script tự đặt cho chính nó không phải là thiết lập. Một tên mà một phần của cùng bản phát hành chuyển cho tiến trình con của chính nó cũng vậy. Trên `main`, bước này báo mọi chỗ đọc như vậy còn lại trong kho mã.
+
 **Trong một phiên bản, bạn vẫn dùng được mọi tên đã công bố trước đây cho các thiết lập, chủ đề, kiểu thông điệp, biến chỉ đường dẫn socket của thư viện hỗ trợ tập lệnh và công cụ của tác nhân AI.** Hãy cập nhật các tích hợp của bạn trong thời gian này. Nếu tập lệnh khởi động dịch vụ hoặc đọc tệp trực tiếp, hãy cập nhật các lệnh và đường dẫn đó khi nâng cấp.
 
 | Ví dụ | Tên cũ | Tên mới |
