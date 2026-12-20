@@ -1,6 +1,7 @@
 #!/bin/zsh
 # asks-for-me.sh [SINCE_LOCAL_HH:MM] (30 Oct 11:0x, first builder): every comment on the Queue (#3997, then lib.sh's
-# COORD_QUEUE_ISSUES: #4710, #5385, #6059, #6809, #6811, #7814, #9075) and the lead's channel (#1711) since SINCE that names the first builder and isn't
+# COORD_QUEUE_ISSUES: #4710, #5385, #6059, #6809, #6811, #7814, #9075, #10592, #11258) and the lead's channels (#1711, and
+# #9961 since 15 Dec) since SINCE that names the first builder and isn't
 # mine, IN FULL, none dropped. Fourteen asked three times (08:42, 09:40, 10:5x) for two closes that my tail-cut scans
 # never showed.
 # 3 Nov 09:2x: with no SINCE it starts 5 min before its own last run ($PAI_COORD_STATE/asks-last), so ticks can't leave gaps:
@@ -20,7 +21,7 @@ else
 fi
 now=$(date +%s)
 print "asks since $since"
-for i in 3997 $COORD_QUEUE_ISSUES 1711; do
+for i in 3997 $COORD_QUEUE_ISSUES 1711 9961; do
   gh api "repos/$REPO/issues/$i/comments?since=$since&per_page=100" --paginate \
     --jq '.[]|select(.body|test("first builder|^First[ ,]";"i"))|select(.body|test("^First builder")|not)|"== #'$i' \(.created_at[11:16])Z \(.html_url)\n\(.body)\n"' || exit 1
 done
