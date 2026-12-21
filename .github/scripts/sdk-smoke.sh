@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# The SDK release's clean-install smoke (the Mirror PM's order and the laptop lead's HOLD on #12103, 21 Dec).
+# sdk-smoke.sh WHAT VERSION [rooms]: installs WHAT (a wheel's path, or physical-ai-sdk==VERSION from PyPI)
+# into a new virtual environment from binary wheels only, with an empty home and no environments folder
+# named, as an outside developer has; then pip check, pai --help, pai env --help, and pai's version is
+# VERSION. With rooms: pai env ls shows 15, dj-club opens, and a fork of it renders and passes its check.
+set -euo pipefail
+what=$1 version=$2 rooms=${3:-}
+work=$(mktemp -d)
+python3 -m venv "$work/venv"
+"$work/venv/bin/python" -m pip install -q --upgrade pip
+"$work/venv/bin/python" -m pip install -q --only-binary=:all: "$what"
+export PATH="$work/venv/bin:$PATH" HOME="$work/home"
+unset PAI_ENVIRONMENTS
+mkdir -p "$HOME" "$work/dev"
+cd "$work/dev"
+python -m pip check
+pai --help >/dev/null
+pai env --help >/dev/null
+got=$(python -c 'import pai; print(pai.__version__)')
+[ "$got" = "$version" ] || { echo "::error::pai is $got, not $version"; exit 1; }
+echo "installed $got on $(python -V)"
+[ "$rooms" = rooms ] || exit 0
+
+n=$(pai env ls --json | python -c 'import json, sys; print(len(json.load(sys.stdin)))')
+pai env ls
+[ "$n" = 15 ] || { echo "::error::pai env ls shows $n environments, not 15"; exit 1; }
+
+timeout 300 pai env open dj-club --no-open
+[ -f dj-club/.pai-env.json ] && [ -f dj-club/main.py ] || { echo "::error::dj-club did not open a working folder"; exit 1; }
+
+pai env new my-club --from dj-club --directory "$work/dev"
+timeout 900 pai env check "$work/dev/my-club" --require-render
+echo "smoke passed: 15 environments, dj-club opened, the fork rendered"

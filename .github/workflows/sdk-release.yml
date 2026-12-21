@@ -1,0 +1,310 @@
+name: PhysicalAI SDK release
+
+# The SDK's release, by hand, in two runs (the product owner, 21 Dec: our tab releases the SDK).
+#   1. stage `prepare` on the main commit the release starts from: Mirror's pages and opening
+#      pictures are built and checked, and the build's digest is printed. Its artifact holds the
+#      changed files, which go into the release pull request with the five version files.
+#   2. stage `release` on the release commit, once that pull request has landed: the wheel, the
+#      sdist and the JS package are built there, with Git metadata, and checked; a clean install
+#      of them runs on Python 3.10 to 3.14 and Node 22. With `publish`, and only on main, the
+#      wheel and sdist go to PyPI and the JS package to npm, both by trusted publishing (GitHub's
+#      own identity, no token stored anywhere), and a draft pre-release on GitHub takes all
+#      three, as rc8's did. The `pypi` and `npm` environments, main only with a reviewer, must
+#      exist first, and PyPI's and npm's projects must name this file and their environment.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: 'prepare (Mirror and the digest, at commit) or release (the wheel and sdist, at this run''s commit)'
+        type: choice
+        options: [prepare, release]
+        default: prepare
+      commit:
+        description: 'prepare only: the main commit to build from (empty: this run''s)'
+        type: string
+        default: ''
+      publish:
+        description: 'release only: upload the wheel and sdist to PyPI (main only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: inputs.stage == 'prepare'
+    name: Mirror's pages and opening pictures, and the digest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: the SDK's own dependencies
+        run: python -m pip install -q -e 'sdk/python[test]'
+      # Customize's steps for the laptop release (#12096): Mirror first, then the opening pictures,
+      # then the check, all with no environments folder named, as a first install has none.
+      - name: build Mirror
+        working-directory: sdk/apps/mirror
+        run: |
+          unset PAI_ENVIRONMENTS
+          npm ci
+          npm run build
+      - name: the opening pictures (Chrome, on the runner)
+        run: |
+          unset PAI_ENVIRONMENTS
+          PYTHONPATH=sdk/python/src python sdk/apps/mirror/scripts/opening_cards.py
+      - name: check the build
+        run: |
+          unset PAI_ENVIRONMENTS
+          python sdk/apps/mirror/check_build.py
+      - name: the build's digest
+        run: |
+          cd sdk/python/tests
+          PYTHONPATH=../src python -c 'import test_version; print("digest", test_version.digest())' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: the changed files, for the release pull request
+        run: |
+          # Added or changed files go in the archive; a file the build removed (Mirror empties its
+          # dist) is listed, for the release pull request to delete too.
+          git status --porcelain=v1 -uall > "$RUNNER_TEMP/changed.txt"
+          { echo "base $(git rev-parse HEAD)"; echo '```'; cat "$RUNNER_TEMP/changed.txt"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -v '^ D \|^D  ' "$RUNNER_TEMP/changed.txt" | cut -c4- > "$RUNNER_TEMP/files.txt" || true
+          grep '^ D \|^D  ' "$RUNNER_TEMP/changed.txt" | cut -c4- > "$RUNNER_TEMP/deleted.txt" || true
+          tar czf "$RUNNER_TEMP/sdk-prepare.tgz" -T "$RUNNER_TEMP/files.txt" -C "$RUNNER_TEMP" --transform 's#^deleted.txt$#DELETED#' deleted.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-prepare-${{ inputs.commit || github.sha }}
+          path: ${{ runner.temp }}/sdk-prepare.tgz
+          retention-days: 7
+
+  build:
+    if: inputs.stage == 'release'
+    name: the wheel, sdist and JS package, at the release commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      npm: ${{ steps.version.outputs.npm }}
+      npm_tag: ${{ steps.version.outputs.npm_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: a release commit's version, digest and changelog line, and the JS package in step
+        id: version
+        run: |
+          python -m pip install -q -e 'sdk/python[test]'
+          # test_version holds the release commit to its rules: no .dev, RELEASED names this
+          # version and these files' digest, and the changelog names it.
+          (cd sdk/python && python -m pytest -q tests/test_version.py)
+          v=$(python -c 'import tomllib; print(tomllib.load(open("sdk/python/pyproject.toml", "rb"))["project"]["version"])')
+          case "$v" in *dev*) echo "::error::$v is a development version, not a release"; exit 1;; esac
+          # PEP 440's 0.1.113rc9 is npm's 0.1.113-rc.9; a candidate goes out under npm's rc tag.
+          n=$(printf '%s' "$v" | sed -E 's/rc([0-9]+)$/-rc.\1/')
+          j=$(node -p 'require("./sdk/js/package.json").version')
+          [ "$j" = "$n" ] || { echo "::error::sdk/js/package.json is $j, not $n"; exit 1; }
+          case "$n" in *-rc.*) tag=rc;; *) tag=latest;; esac
+          { echo "version=$v"; echo "npm=$n"; echo "npm_tag=$tag"; } >> "$GITHUB_OUTPUT"
+          echo "version $v (npm $n, tag $tag) at $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: build the wheel and sdist
+        working-directory: sdk/python
+        run: |
+          python -m pip install -q build twine
+          python -m build --outdir "$RUNNER_TEMP/dist"
+          python -m twine check --strict "$RUNNER_TEMP"/dist/*
+      - name: pack the JS package
+        working-directory: sdk/js
+        # It has no dependencies, so no lockfile; prepack writes the Python library it carries and
+        # refuses a package.json whose version is not the library's.
+        run: npm pack --pack-destination "$RUNNER_TEMP/npm"
+      - name: sums
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          cp "$RUNNER_TEMP"/dist/* "$RUNNER_TEMP"/npm/*.tgz "$RUNNER_TEMP/release/"
+          (cd "$RUNNER_TEMP/release" && sha256sum * > SHA256SUMS && cat SHA256SUMS) | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-dist-${{ steps.version.outputs.version }}
+          path: ${{ runner.temp }}/release/
+          retention-days: 30
+
+  smoke:
+    needs: build
+    # Every Python the SDK supports, from binary wheels only: a dependency with no wheel for one
+    # (mujoco 3.3.7 has none for 3.14, the laptop lead's HOLD on #12094) fails here, before any upload.
+    name: a clean install of the built wheel, Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts/sdk-smoke.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-dist-${{ needs.build.outputs.version }}
+          path: dist/
+      # The rooms (15 environments, dj-club, a fork that renders) once, on the version CI uses most.
+      - env:
+          VERSION: ${{ needs.build.outputs.version }}
+          ROOMS: ${{ matrix.python == '3.12' && 'rooms' || '' }}
+        run: bash .github/scripts/sdk-smoke.sh "$(ls "$PWD"/dist/*.whl)" "$VERSION" $ROOMS
+
+  smoke-js:
+    needs: build
+    name: the packed JS package's tests, against the built wheel's pai sim
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-dist-${{ needs.build.outputs.version }}
+          path: dist/
+      - name: npm test, then the packed package installs and imports
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install -q --only-binary=:all: dist/*.whl
+          export PAI_PYTHON="$RUNNER_TEMP/venv/bin/python"
+          (cd sdk/js && npm test)
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "$GITHUB_WORKSPACE"/dist/*.tgz
+          node --input-type=module -e 'import("@autonomous-ai/physical-ai").then((m) => console.log(Object.keys(m).length, "exports"))'
+
+  publish:
+    needs: [build, smoke, smoke-js]
+    # Only a run on main that asks for it, in this repository; the environment holds no secret.
+    if: >-
+      inputs.stage == 'release' && inputs.publish
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      && github.repository_id == '1259624583' && github.repository_owner_id == '98006261'
+    name: upload to PyPI (trusted publishing)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      # Pinned by full commit, as every job here that holds an id-token is (Reviewer 4's P2 on #12103).
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: sdk-dist-${{ needs.build.outputs.version }}
+          path: release/
+      - name: only the wheel and sdist go to PyPI
+        run: mkdir dist && mv release/*.whl release/*.tar.gz dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          packages-dir: dist/
+
+  npm:
+    # After PyPI's upload (Reviewer 4's P3 on #12103): a failed one stops this too.
+    needs: [build, smoke, smoke-js, publish]
+    if: >-
+      inputs.stage == 'release' && inputs.publish
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      && github.repository_id == '1259624583' && github.repository_owner_id == '98006261'
+    name: upload to npm (trusted publishing, with provenance)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: sdk-dist-${{ needs.build.outputs.version }}
+          path: release/
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      # npm's trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10. The tarball is the
+      # one the smoke installed: nothing is built or run here but npm itself.
+      - env:
+          TAG: ${{ needs.build.outputs.npm_tag }}
+        run: |
+          npm install -g npm@11.6.2
+          npm publish release/*.tgz --provenance --access public --tag "$TAG"
+
+  github-release:
+    # After PyPI's upload (Reviewer 4's P3 on #12103): a failed one stops this too.
+    needs: [build, smoke, smoke-js, publish]
+    if: >-
+      inputs.stage == 'release' && inputs.publish
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      && github.repository_id == '1259624583' && github.repository_owner_id == '98006261'
+    # rc8's pre-release held the wheel, sdist, JS package and SHA256SUMS; the start page installs the
+    # wheel from it. A draft, so the sim bundles can stage on it (lampos-sim-bundle.yml); a person
+    # publishes it.
+    name: a draft pre-release on GitHub with the three packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: sdk-dist-${{ needs.build.outputs.version }}
+          path: release/
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: physical-ai-sdk-${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --prerelease --title "$TAG" --notes "PhysicalAI SDK ${TAG#physical-ai-sdk-}: see sdk/CHANGELOG.md at $GITHUB_SHA."
+
+  smoke-pypi:
+    needs: [build, publish]
+    name: a clean install from PyPI (after the upload)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts/sdk-smoke.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: wait until PyPI serves it, then the smoke
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS "https://pypi.org/pypi/physical-ai-sdk/$VERSION/json" >/dev/null && break
+            sleep 20
+          done
+          bash .github/scripts/sdk-smoke.sh "physical-ai-sdk==$VERSION" "$VERSION" rooms
