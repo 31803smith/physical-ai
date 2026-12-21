@@ -7,9 +7,8 @@ A reading left over from startup shouldn't make it speak.
 
 ## Before you start
 
-Needs the PhysicalAI SDK 0.1.113rc6 or later: rc4's `pai sim` has no `touch`, `hear`, `people` or `air`.
-[Start the simulator](../../../README.md#set-up-your-robot). Run its printed
-`export ROBOT=…` line in both terminals. Use the simulator if a sensor is missing.
+Use a physical lamp with touch, microphone, presence and air sensors.
+Check available readings with `pai topic ls` before running the program.
 
 ## Listen, then react
 
@@ -49,17 +48,9 @@ with pai.connect():
 
 ## Check
 
-In B, run one line at a time. At `Leave and come back`, run both `people`
-commands in order. Wait for `Waiting for stuffy air` before the last line.
-
-```sh
-pai sim touch pet
-pai sim hear clap
-pai sim people 0
-pai sim people 1
-pai sim air fresh
-pai sim air stuffy
-```
+Stroke the head pads, clap, then step away and return when prompted.
+The last two lines depend on an actual change in the air reading.
+For repeatable tests, script room inputs in a [practice environment](../create-environment.md).
 
 Terminal A prints:
 

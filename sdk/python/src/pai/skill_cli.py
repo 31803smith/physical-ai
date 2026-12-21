@@ -1,15 +1,4 @@
-"""pai skill: skills on the robot, from a folder (the library's pai.skills).
-
-    pai skill check pep-talk      check a skill folder on the robot as a push would; nothing goes on it
-    pai skill push pep-talk       put it on the robot, where it runs on its own
-    pai skill ls                  the skills pushed from the kit on this robot
-    pai skill rm pep-talk         take one off the robot
-
-They need the kit on the robot. A pushed skill stays when the kit goes off. Plain
-lines by default; --json gives the bridge's answer as it is (pai skill ls: the list).
-
-pai's own helpers are imported in each function, never at the top: pai imports this module.
-"""
+"""Deploy, list and remove robot skills."""
 
 from __future__ import annotations
 
@@ -25,12 +14,12 @@ from .errors import LampError
 Run = Callable[[argparse.Namespace], int]
 
 
-def add(command: Callable[[str, Run, str], argparse.ArgumentParser], common: argparse.ArgumentParser) -> None:
+def add(command: Callable[[str, Run, str], argparse.ArgumentParser], common: argparse.ArgumentParser) -> Callable:
     """Add `pai skill` and its verbs to pai: ``command`` is pai's own maker of a command, and
     ``common`` gives each verb --robot and --json, as every command has them."""
     from .cli import _seconds
 
-    skill = command("skill", _which, "skills on the robot, from a folder: check, push, ls and rm")
+    skill = command("skill", _which, "Deploy, list and remove robot skills or check and publish a Skill Store package")
     verbs = skill.add_subparsers(dest="verb", required=True, metavar="verb")
 
     def verb(name: str, run: Run, text: str) -> argparse.ArgumentParser:
@@ -38,25 +27,21 @@ def add(command: Callable[[str, Run, str], argparse.ArgumentParser], common: arg
         sub.set_defaults(run=run)
         return sub
 
-    folder = "the skill's folder, named as the skill, with skill.toml and SKILL.md at its top"
-    within = "seconds the robot's answer may take, once the files have gone out (default 60)"
-    check = verb("check", _check, "check a skill folder on the robot as a push would; nothing goes on the robot")
-    check.add_argument("folder", help=folder)
-    check.add_argument("--timeout", type=_seconds, default=60.0, help=within)
-    push = verb("push", _push, "put a skill folder on the robot, where it runs on its own, and stays when the PhysicalAI SDK is turned off")
+    folder = "folder named after the skill, containing skill.toml and SKILL.md"
+    within = "seconds to wait for the robot after upload (default 60)"
+    push = verb("deploy", _push, "put a skill folder on the robot, where it runs on its own, and stays when the PhysicalAI SDK is turned off")
     push.add_argument("folder", help=folder)
     push.add_argument("--timeout", type=_seconds, default=60.0, help=within)
-    from .cli import _robot_argument
-
-    _robot_argument(verb("ls", _ls, "the skills pushed with the PhysicalAI SDK on this robot, and whether each is on"))
+    verb("ls", _ls, "List installed skills")
     rm = verb("rm", _rm, "take a skill pushed with the PhysicalAI SDK off the robot")
-    rm.add_argument("name", help="the skill's name, as pai skill ls shows it")
+    rm.add_argument("name", help="skill name from pai skill ls")
+    return verb
 
 
 def _which(args: argparse.Namespace) -> int:
     from .cli import _Usage
 
-    raise _Usage("pai skill check FOLDER, pai skill push FOLDER, pai skill ls, or pai skill rm NAME")
+    raise _Usage("Run pai skill --help to see the available commands.")
 
 
 def _read(folder: str) -> tuple[str, dict[str, str]]:
@@ -69,19 +54,6 @@ def _read(folder: str) -> tuple[str, dict[str, str]]:
     except (OSError, ValueError) as error:
         raise _Usage(str(error)) from None
     return name, files
-
-
-def _check(args: argparse.Namespace) -> int:
-    from . import cli
-
-    name, files = _read(args.folder)
-    with cli._connect(args) as lamp:
-        answer = skills._send(lamp, "skills/check", {"name": name, "files": files}, args.timeout, upload=True)
-    if not answer["ok"]:  # not ready to push: the robot's words on why
-        return cli._fail(cli.FAILED, skills._why(answer, "skills/check"), args.json)
-    said = answer.get("said")
-    cli._print_json(answer) if args.json else print(said if isinstance(said, str) and said else f"{name}: ready to push")
-    return cli.OK
 
 
 def _loading_hint(lamp: Any, files: dict[str, str], deadline: float) -> str:
@@ -108,7 +80,7 @@ def _loading_hint(lamp: Any, files: dict[str, str], deadline: float) -> str:
                 time.sleep(min(0.25, max(0, deadline - time.monotonic())))
     except LampError:
         pass  # A failed readiness check must not imply the write failed.
-    return f"Before calling {tool}, wait for it to appear in pai call skills/tools."
+    return f"Wait until pai service call skills/tools lists {tool} before calling it."
 
 
 def _push(args: argparse.Namespace) -> int:
@@ -128,7 +100,7 @@ def _push(args: argparse.Namespace) -> int:
     held = skill.get("held")
     state = "on" if skill.get("on") is True else f"off: {held}" if isinstance(held, str) and held else "off"
     named = " ".join(cli._cell(part) for part in (skill.get("name") or name, skill.get("version")) if part)
-    print(f"pushed {named} ({state})")
+    print(f"deployed {named} ({state})")
     shown = skill.get("shown")
     shown = [each for each in shown if isinstance(each, str) and each] if isinstance(shown, list) else []
     if shown:
@@ -147,7 +119,7 @@ def _ls(args: argparse.Namespace) -> int:
         cli._print_json(found)
         return cli.OK
     if not found:
-        print("no skills pushed from a laptop on this robot (its own skills aren't listed here): pai skill push puts one there")
+        print("No deployed skills. Run pai skill deploy FOLDER to install one. Built-in skills are omitted.")
         return cli.OK
     now = cli._now()  # pushed_at_unix_ms is by the robot's clock: close to this one
     columns = ("name", "version", "on", "function", "pushed")
@@ -171,7 +143,7 @@ def _ls(args: argparse.Namespace) -> int:
         loads = each.get("loads") if isinstance(each, dict) else None
         if isinstance(loads, str) and loads:
             print(f"{cli._cell(each.get('name'))}: not loaded: {loads}")
-    print("these are the skills pushed from a laptop: the robot's own aren't listed here")
+    print("Only deployed skills are listed. Built-in skills are omitted.")
     return cli.OK
 
 

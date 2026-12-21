@@ -1,7 +1,7 @@
 # Clap once and the lamp dances: a sway of its own, then its laugh.
 # Listen: ears/sudden. Move: body/mood, waiting on body/gesture. Your light stays as it is.
-# Run: python clap_dance.py, with ROBOT set. On pai sim, clap from a second terminal:
-#   pai pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
+# Run: python clap_dance.py, with ROBOT set. On pai robot start, clap from a second terminal:
+#   pai topic pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
 import sys
 from time import monotonic
 import pai

@@ -452,7 +452,7 @@ class Server:
         except Refused as error:
             said, failed = str(error), True
         except NotConnected as error:
-            said, failed = f"the robot wasn't reached: {error}. Check the address and network with pai doctor.", True
+            said, failed = f"the robot wasn't reached: {error}. Check the connection with pai robot doctor.", True
         except LampError as error:
             said, failed = str(error), True
         if len(said) > MOST_RESULT:

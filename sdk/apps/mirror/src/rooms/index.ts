@@ -1,5 +1,5 @@
 // Every room Mirror can show, in gallery order. A room's id is the simulator's place id (sdk/scenes/<id>.json),
-// so `pai sim scene <id>` and the gallery agree. Each room but the built-in morning office is its own lazy pack:
+// so `python -m pai.sim_worker scene <id>` and the gallery agree. Each room but the built-in morning office is its own lazy pack:
 // load() imports the room's module and its art only when someone goes there, so the first page stays light.
 //
 // A room is built for any robot: it supplies a work surface at y = 0 (metres, x right, z towards the viewer),

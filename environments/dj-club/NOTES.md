@@ -10,7 +10,18 @@ The deck plays six 30-second tracks. Send `music/play` before each cue starts at
 - The practice crowd reacts to the music you play.
 - Watch `crowd/energy` every three seconds. Build the set gradually and listen for song requests and requests to ease up. Silence and abrupt tempo changes cool the floor.
 
-## Nudge the cup
+## Reachy Mini · mark the opening beat
+
+Use the head, body yaw and antennas for accents. When a guest asks for softer lighting, acknowledge them and ease the performance. Reachy Mini has no ring to dim. Leave the booth microphone to Nadia.
+
+To try one gesture, add this inside the starter loop after the cue print. Run `pai env test` and look for the gesture in `runs/last.json`.
+
+```python
+        if cue == 1:
+            pai.gesture("nod")
+```
+
+## Lamp · nudge the cup
 
 MuJoCo simulates the lamp’s arm with a fixed base, limited reach and joint stops. The booth, decks, mixer and record crate are solid. You can knock the cup, headphones, brush and water bottle loose. Check `body/joint_states` to see how far the arm actually moved.
 

@@ -1,12 +1,12 @@
 # Services and actions
 
-Find what is available with `pai ls --services`. On the virtual lamp, try these in order.
+Find what is available with `pai service ls`. On the virtual lamp, try these in order.
 
 ```sh
-pai call voice/say '{"text":"Hello"}'
-pai call actions/tools '{}'
-pai call actions/call '{"name":"light_colour","args":{"colour":"cyan"}}'
-pai echo light/state --once
+pai service call voice/say '{"text":"Hello"}'
+pai service call actions/tools '{}'
+pai service call actions/call '{"name":"light_colour","args":{"colour":"cyan"}}'
+pai topic sub light/state --once
 ```
 
 The bridge advertises `actions/tools` and `actions/call` as services.

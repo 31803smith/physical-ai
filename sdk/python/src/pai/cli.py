@@ -1,28 +1,4 @@
-"""pai: control a robot from a terminal with the Python `pai` library.
-
-    pai hello lamp-1a2b                            your robot nods; with no name, only says what is here
-    pai find lamp-1a2b                             your robot, by the name on its label
-    pai doctor                                     check the way to your robot; say how to fix it
-    pai mirror                                     open Mirror in your browser
-    pai sim                                        run a virtual lamp on this computer
-    pai forward lamp-1a2b.local                    your robot on this computer, for Python that can't reach it; export ROBOT
-    pai ls [--topics | --services]                 every topic (with its type) and service
-    pai echo room/presence [--once]                each message as it comes (Ctrl-C ends it)
-    pai hz body/joint_states                       how often a topic says something
-    pai pub my/hello '{"n": 1}'                    put a message on the robot's bus
-    pai call voice/say '{"text": "Hi"}'            call a service, and print its answer
-    pai fast "A warm one-line hello"               think fast: the voice's chat model, as the robot
-    pai slow "Check tomorrow's weather"            think slow: the robot's agent, step by step
-    pai move '[[0,0,0,0,0],[3,0,15,0,0],[0,0,0,0,0],[3,0,-15,0,0],[0,0,0,0,0]]'
-                                                  a move in degrees from standing: a look right, then left
-    pai deploy nudge.py                            run a program on the robot (a file, or a folder)
-    pai apps | logs nudge -f | start | stop | rm nudge   the programs on the robot
-    pai app check my-app | pack my-app | submit my-app   an app for the Store (pai login first to submit)
-
-Which robot: --robot host[:port], or the ROBOT environment variable. Plain lines by default; --json
-for scripts, failures too. Exit codes: 0 ok, 1 the call failed, 2 usage, 3 can't connect, 130 stopped
-by Ctrl-C before it finished (a stream, echo, hz or logs -f, ends that way with 0).
-"""
+"""Control named robots, build programs and practice in environments with pai."""
 
 from __future__ import annotations
 
@@ -59,33 +35,22 @@ from .errors import LampError, LampWarning, NotConnected, ServiceError, Timeout
 
 OK, FAILED, USAGE, UNREACHABLE = 0, 1, 2, 3
 INTERRUPTED = 130  # Ctrl-C, as a shell says it: 128 + SIGINT
-# How long `pai echo --once` waits for its message unless --timeout says otherwise.
+# How long `pai topic sub --once` waits for its message unless --timeout says otherwise.
 _ONCE_WITHIN = 5.0
-# How long `pai pub` waits for its message to go out whole, and then listens for the bridge to say
+# How long `pai topic pub` waits for its message to go out whole, and then listens for the bridge to say
 # it refused it.
 _OUT_WITHIN = 5.0
 _REFUSAL_WITHIN = 0.5
 # A robot's own name, as its label says and avahi announces it (PhysicalAI docs/setup.md).
 _LAMP_NAME = re.compile(r"lamp-[0-9a-z]{4}")
 _NO_NAME = (
-    "Use the name on your robot's label or run pai robots. "
-    "Try: pai doctor --robot lamp-xxxx.local"
+    "Select a registered robot. "
+    "Run pai robot doctor NAME with a name from pai robot ls."
 )
-# `pai call` prints a text whole up to this long; a longer one (an image's base64) is said by its length.
+# `pai service call` prints a text whole up to this long; a longer one (an image's base64) is said by its length.
 _WHOLE_TEXT = 4000
 # A list that fits in a line this long prints on it; a longer one an item a line.
 _LINE = 100
-
-
-_FIRST_ACTIONS = {
-    "hello": "Saying hello",
-    "sim": "Starting your virtual lamp",
-    "mirror": "Opening Mirror",
-    "robots": "Looking for robots",
-    "use": "Selecting your robot",
-    "doctor": "Checking your robot",
-    "ls": "Listing topics and services",
-}
 
 
 class _Usage(Exception):
@@ -99,118 +64,145 @@ def main(argv: Sequence[str] | None = None) -> int:
         return OK
     # argparse says what's wrong and exits 2 itself; with --json anywhere, as JSON too.
     args = _parser(json_errors="--json" in given, moving="move" in given).parse_args(given)
+    return _dispatch(args)
+
+
+def _dispatch(args: argparse.Namespace) -> int:
+    from . import sim_background
     as_json = bool(getattr(args, "json", False))
+    verb = getattr(args, "verb", None)
 
     def failure(code: int, message: str) -> int:
-        action = _FIRST_ACTIONS.get(args.command)
-        if as_json or not action or (args.command == "sim" and args.what not in (None, "status", "stop")):
-            return _fail(code, message, as_json)
-        if message.startswith("which robot?"):
-            return terminal.problem(code, action, "No robot selected.", "pai sim --background")
-        if args.command == "sim":
-            command = "pai sim --help"
-        elif code == USAGE or args.command in ("use", "robots", "doctor"):
-            command = "pai robots"
-        else:
-            command = "pai doctor"
-            if args.target and re.fullmatch(r"[a-zA-Z0-9.:-]+", args.target):
-                command += " " + args.target
-        if code == UNREACHABLE and message.startswith(("could not connect", "no answer from")):
-            message = "Could not reach your robot.\nCheck that it is on and connected to the same network."
-        return terminal.problem(code, action, message.partition("; ")[0], command)
+        if args.command == "sim" and not as_json and args.what in (None, "status", "stop"):
+            return terminal.problem(code, "Starting your virtual lamp", message, "pai robot --help")
+        return _fail(code, message, as_json)
 
+    target = getattr(args, "target", None)
+    suffix = f" --robot {target}" if target else ""
     try:
-        _explicit_target(args)
+        if target and ((args.command == "topic" and verb == "info") or
+                       (args.command == "env" and args.action == "parts")):
+            raise _Usage("This command uses the local reference. Omit --robot.")
         return args.run(args)
+    except sim_background.SimFailed as error:
+        return failure(FAILED, str(error))
     except (_Usage, ValueError) as error:
         return failure(USAGE, str(error))
     except NotConnected as error:
         return failure(UNREACHABLE, str(error))
     except LampError as error:
-        return failure(FAILED, _in_lm_words(str(error)))
+        return failure(FAILED, _in_lm_words(str(error), suffix))
     except KeyboardInterrupt:
         if args.command == "env":
             action = args.action
-            tip = {"submit": "Run pai env submit again when ready.",
+            tip = {"submit": "Check your runs on the site before submitting again.",
                    "open": "Run pai env open again from the parent folder.",
                    "test": "Run pai env test to restart practice."}.get(action, f"Run pai env {action} again when ready.")
             return _fail(INTERRUPTED, f"Stopped pai env {action}. {tip}", as_json)
-        if args.command in ("login", "logout") and getattr(args, "site", False):
-            return _fail(INTERRUPTED, f"Stopped. Run pai {args.command} --site again when ready.", as_json)
+        if args.command in ("login", "logout"):
+            return _fail(INTERRUPTED, f"Stopped. Run pai {args.command} again when ready.", as_json)
         if _streams(args):  # Ctrl-C is how echo, hz and logs -f end
             return OK
         # Anything else stopped before it finished: never said as done (exit 130, as a shell's).
-        if args.command in ("deploy", "start", "stop", "rm"):
-            next_step = f"run pai apps before retrying; pai logs NAME shows errors and pai stop NAME stops it"
-        elif args.command == "slow":
-            next_step = f"check pai echo tasks/status --once before submitting another task"
-        elif args.command == "echo":
+        if args.command == "program" and verb != "ls":
+            next_step = f"run pai program ls{suffix} before retrying. Read errors with pai program logs NAME{suffix}. Stop it with pai program stop NAME{suffix}."
+        elif args.command == "think" and args.slow:
+            next_step = f"check pai topic sub tasks/status --once{suffix} before submitting another task"
+        elif args.command == "topic" and args.verb == "sub":
             wanted = "a message arrived" if args.count is None else f"all {args.count} messages arrived"
             return _fail(INTERRUPTED, f"interrupted before {wanted}; run the command again to wait", as_json)
         else:
             next_step = "check the robot's state before trying again"
         return _fail(INTERRUPTED, "interrupted before it finished: what was already sent may still be done on the robot; "
                      + next_step, as_json)
-    except BrokenPipeError:  # `pai echo ... | head`: the reader has gone
+    except BrokenPipeError:  # `pai topic sub ... | head`: the reader has gone
         sys.stdout = open(os.devnull, "w")  # noqa: SIM115 - nothing more is written to it
         return OK
-
-
-def _explicit_target(args: argparse.Namespace) -> None:
-    """The robot a command names plainly (pai doctor lamp-340d), as --robot: one robot, said once."""
-    plain = getattr(args, "plain_robot", None) or getattr(args, "to", None)
-    if args.command == "find" and args.names and args.target and args.names != [args.target]:
-        raise _Usage("give one robot option or a list of names, not both")
-    if args.command in ("robots", "use") and args.target:
-        raise _Usage("list robots or select a name without a target option")
-    if plain is None:
-        return
-    if args.target is not None and args.target != plain:
-        raise _Usage(f"two robots: {plain} and --robot {args.target}; name one")
-    args.target = plain
-
-
-def _robot_argument(sub: argparse.ArgumentParser) -> None:
-    """The robot as a command's plain argument, for a command that takes no other (doctor, mirror, ls,
-    apps, skill ls), as find and forward take it: pai doctor lamp-340d is pai doctor --robot lamp-340d."""
-    sub.add_argument("plain_robot", nargs="?", default=None, metavar="robot",
-                     help="your robot's name or address (default: --robot, ROBOT, saved selection, then a single local simulator)")
 
 
 def _streams(args: argparse.Namespace) -> bool:
     """Whether the command is a stream, which Ctrl-C ends as it should: echo, hz, logs -f. Not
     echo --once or --count, which wait for their messages: stopped before they came, it didn't
     finish (130; the RC1 developer's run: it exited 0)."""
-    if args.command == "echo":
+    if args.command == "topic" and args.verb == "sub":
         return not args.once and args.count is None
-    return args.command in ("hz", "mcp") or (args.command == "logs" and (args.follow or args.seconds is not None))
+    return args.command == "mcp" or (args.command == "topic" and args.verb == "hz") or (args.command == "program" and args.verb == "logs" and (args.follow or args.seconds is not None))
 
 
 # A command someone guesses that pai has none of, and the line that does it.
 _INSTEAD = {
-    "light": """pai pub light/command '{"on": true, "colour": "orange", "level": 2}' (pai info light/command: its fields)""",
-    "mood": """pai call body/mood '{"gesture": "nod"}' (pai info body/mood: its fields)""",
-    "gesture": """pai call body/mood '{"gesture": "nod"}' (pai info body/mood: its fields)""",
+    "robots": "pai robot ls", "use": "pai robot use NAME", "hello": "pai robot use NAME",
+    "find": "pai robot ls", "doctor": "pai robot doctor", "forward": "pai robot forward",
+    "sim": "pai robot start NAME", "mirror": "pai env open live --robot NAME",
+    "ls": "pai topic ls or pai service ls", "echo": "pai topic sub", "hz": "pai topic hz",
+    "pub": "pai topic pub", "call": "pai service call", "info": "pai topic info",
+    "fast": "pai think", "slow": "pai think --slow", "apps": "pai program ls",
+    "deploy": "pai program deploy", "logs": "pai program logs", "start": "pai program start",
+    "stop": "pai program stop", "rm": "pai program rm", "app": "pai skill check or pai skill publish",
+    "light": """pai topic pub light/command '{"on": true, "colour": "orange", "level": 2}' (pai topic info light/command: its fields)""",
+    "mood": """pai service call body/mood '{"gesture": "nod"}' (pai topic info body/mood: its fields)""",
+    "gesture": """pai service call body/mood '{"gesture": "nod"}' (pai topic info body/mood: its fields)""",
 }
 
 
 def _parser(json_errors: bool = False, moving: bool = False) -> argparse.ArgumentParser:
+    from .cli_help import DESCRIPTIONS, DETAILS
+
+    class Commands(argparse._SubParsersAction):
+        def add_parser(self, name, **kwargs):
+            path = (self._prog_prefix + " " + name).removeprefix("pai ")
+            if path in {"robot ls", "robot new", "robot add", "env parts", "topic info"}:
+                kwargs["parents"] = [output_only]
+            elif path.startswith("env ") or path == "env":
+                kwargs["parents"] = [common]
+            if path in DESCRIPTIONS:
+                kwargs["help"] = DESCRIPTIONS[path]
+                detail = kwargs.get("description") if path.startswith("env ") else None
+                kwargs["description"] = DETAILS.get(path) or detail or DESCRIPTIONS[path]
+            return super().add_parser(name, **kwargs)
+
     class Parser(argparse.ArgumentParser):
         """argparse's, saying a command line it can't run as pai says any failure: one line on
         stderr, and with --json anywhere, {"error", "exit"} on stdout."""
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, allow_abbrev=False, **kwargs)
+            self.register("action", "parsers", Commands)
 
         def error(self, message: str) -> NoReturn:
             for guessed, line in _INSTEAD.items():
                 if message.startswith(f"argument command: invalid choice: '{guessed}'"):
                     message = f"no command {guessed!r}; use {line}"
+            if message in {"the following arguments are required: verb",
+                           "the following arguments are required: action",
+                           "the following arguments are required: robot_action"}:
+                message = f"Choose a command. Run {self.prog} --help to see the options."
+            for field in ("robot_action", "action", "verb"):
+                if message.startswith(f"argument {field}:"):
+                    message = message.replace(f"argument {field}:", "argument command:", 1)
+            if message.startswith("argument command: invalid choice:"):
+                typo = re.search("invalid choice: '([^']+)'", message)
+                groups = [a for a in self._actions if isinstance(a, argparse._SubParsersAction)]
+                if typo and groups:
+                    word = typo[1]
+                    suggestions = difflib.get_close_matches(word, list(groups[0].choices), n=1, cutoff=0.7)
+                    if word == "list" and "ls" in groups[0].choices:
+                        suggestions = ["ls"]
+                    if suggestions:
+                        message += f". Try {self.prog} {suggestions[0]}."
+            if moving and "unrecognized arguments" in message:
+                message += "; quote all frames as one JSON list, such as '[[0,0,0,0,0],[0,0,5,0,0],[0,0,0,0,0]]' --step-ms 800"
+            if "unrecognized arguments:" in message:
+                if "--from" in message:
+                    message += ". To copy an environment, use pai env fork SOURCE NAME."
+                if "--site" in message:
+                    message += ". Sign in with pai login."
             if json_errors:
                 _print_json({"error": message, "exit": USAGE})
             if message == "the following arguments are required: command":  # a bare pai: what there is
                 self.print_help(sys.stderr)
-                self.exit(USAGE, f"\n{self.prog}: name a command from the list; {self.prog} hello is the first\n")
+                self.exit(USAGE, f"\n{self.prog}: Choose a command. Try {self.prog} robot ls.\n")
             self.print_usage(sys.stderr)
-            if moving and "unrecognized arguments" in message:  # frames typed unquoted
-                message += "; the frames are one quoted JSON list, such as '[[0,0,0,0,0],[0,0,15,0,0],[0,0,0,0,0]]'"
             self.exit(USAGE, f"{self.prog}: error: {message}\n")
 
     # The parser and its subparsers share the same explicit target.
@@ -219,30 +211,31 @@ def _parser(json_errors: bool = False, moving: bool = False) -> argparse.Argumen
     class Target(argparse.Action):
         def __call__(self, parser, namespace, values, option_string=None):
             if not values.strip():
-                parser.error("empty robot name")
+                parser.error("Provide a name after --robot. Run pai robot ls to see the names.")
             targets.add(values.strip())
             if len(targets) > 1:
-                parser.error("conflicting robot targets; name one")
+                parser.error("Choose one robot. Use the same name for each --robot option.")
             setattr(namespace, self.dest, values.strip())
 
     common = Parser(add_help=False)
     # On the subcommands too, so they go anywhere; SUPPRESS keeps a value given before them.
     common.add_argument("--robot", dest="target", action=Target, metavar="ROBOT", default=argparse.SUPPRESS,
-                        help="robot name or host[:port] (default: $ROBOT, saved selection, then a single local simulator)")
+                        help="robot name from pai robot ls")
+    output_only = Parser(add_help=False)
+    output_only.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                             help="print JSON for scripts, including errors")
     common.add_argument(
         "--json", action="store_true", default=argparse.SUPPRESS,
-        help="JSON Lines, for scripts: one document a line, a failure {\"error\", \"exit\"} too",
+        help="print JSON for scripts, including errors. Streams print one JSON value per line.",
     )
     parser = Parser(
         prog="pai",
-        description="Your robot from a terminal: topics, services, think, move, Mirror.",
-        epilog="Which robot: --robot NAME, ROBOT or pai use NAME; a command that takes nothing else (find, "
-        "forward, doctor, mirror, ls, apps, skill ls) takes it plainly too: pai doctor lamp-340d. Exit codes: 0 ok, "
-        "1 the call failed, 2 usage, 3 can't connect, 130 stopped by Ctrl-C.",
+        description=DESCRIPTIONS[""],
+        epilog="Use --robot NAME for one command. Run pai robot use NAME to select a robot for future commands.",
     )
     parser.add_argument("--robot", dest="target", action=Target, metavar="ROBOT", default=None,
-                        help="robot name or host[:port] (default: $ROBOT, saved selection, then a single local simulator)")
-    parser.add_argument("--json", action="store_true", default=False, help="JSON, for scripts")
+                        help="robot name from pai robot ls")
+    parser.add_argument("--json", action="store_true", default=False, help="print JSON for scripts")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__} ({DISTRIBUTION})")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
 
@@ -251,177 +244,122 @@ def _parser(json_errors: bool = False, moving: bool = False) -> argparse.Argumen
         sub.set_defaults(run=run)
         return sub
 
-    from . import env_cli
+    def group(name):
+        parent = commands.add_parser(name, parents=[common])
+        verbs = parent.add_subparsers(dest="verb", required=True)
+
+        def add(verb, run, text=""):
+            sub = verbs.add_parser(verb, parents=[common], help=text, description=text)
+            sub.set_defaults(run=run)
+            return sub
+
+        return add
+
+    from . import env_cli, robot_cli
     env_cli.register(commands)
-    command("robots", _robots, "list nearby robots with their kind and address")
-    use = command("use", _use, "remember a verified robot for future commands")
-    choice = use.add_mutually_exclusive_group(required=True)
-    choice.add_argument("robot", nargs="?", metavar="NAME")
-    choice.add_argument("--clear", action="store_true", help="forget the saved robot")
-    hello = command("hello", _hello, "connect to a named robot and nod if supported; try a sole simulator before listing nearby robots")
-    _robot_argument(hello)
-    find = command("find", _find, "your robot by its name: where it is, and whether its bridge answers")
-    find.add_argument("names", nargs="*", help="robot names or addresses (default: --robot, $ROBOT, saved selection, then a single local simulator)")
-    find.add_argument(
-        "--seconds", type=_seconds, default=3.0,
-        help="the time for each robot, its name's lookups and every address all told (default 3)",
-    )
-    doctor = command("doctor", _doctor, "check the way to your robot, and say how to fix what fails")
-    _robot_argument(doctor)
-    doctor.add_argument(
-        "--features", action="store_true",
-        help="also what this robot's bridge says it does, and what a page leans on that it doesn't",
-    )
-    forward = command(
-        "forward", _forward,
-        "your robot on this computer, 127.0.0.1, until Ctrl-C: for Python a Mac keeps from the network "
-        "(under tmux, SSH or an agent); export ROBOT as it says",
-    )
-    forward.add_argument("to", nargs="?", default=None, metavar="robot", help="your robot's name or address (default: --robot, ROBOT, saved selection, then a single local simulator)")
-    forward.add_argument("--port", type=_port, default=0, help="its port here (default: a free one)")
-    sim = command("sim", _sim, "run a virtual lamp on this computer until Ctrl-C")
-    sim.add_argument("what", nargs="?", choices=["status", "stop", "scene", "play", "people", "touch", "hear", "air", "programs"],
-                     help="check or stop the simulator, choose a scene, play a moment or change a sense; "
-                          "programs SOCKET: run a simulator's programs as this user (see --programs-by)")
-    sim.add_argument("value", nargs="?", help="scene or moment name, a value for the simulated sense, or a socket")
-    sim.add_argument("--example", action="store_true", help="run the bundled example for a moment")
-    sim.add_argument("--check", action="store_true", help="wait for the moment and require every goal")
-    sim.add_argument("--speed", type=float, help="play a moment at this multiple of real time (0.1 to 100)")
-    sim.add_argument("--port", type=_port, default=None,
-                     help=f"its port (default: {client.DEFAULT_PORT}, or a free one if that is taken; 0: a free one)")
-    sim.add_argument("--background", action="store_true",
-                     help="start it and return: it outlives this terminal, until pai sim stop (macOS, Linux, Windows)")
-    sim.add_argument("--fast", action="store_true", help="answer at once, for unit tests (default: a robot's time)")
-    sim.add_argument("--drop", action="store_true",
-                     help="drop every gesture and move, as a held lamp does: test your except pai.ServiceError")
-    sim.add_argument("--mirror", metavar="DIR", help="serve this Mirror build for pai mirror (default: the PhysicalAI SDK's own)")
-    sim.add_argument("--programs-by", metavar="SOCKET",
-                     help="run programs through the host at SOCKET (pai sim programs), as its user, not this one: "
-                          "the simulator's files, environment and memory out of their reach")
-    sim.add_argument("--from-user", metavar="USER",
-                     help="pai sim programs: the one user whose simulator may start programs here (default: this one)")
+    robot_cli.register(commands.add_parser("robot", parents=[common]), common)
+    program = group("program")
+    topic = group("topic")
+    service = group("service")
     mcp = command("mcp", _mcp, "your robot as MCP tools for an agent on this computer (stdio): looking only, unless allowed")
-    _robot_argument(mcp)
-    mcp.add_argument("--allow-actions", action="store_true", help="also the tools that move, speak, light, deploy, remove or write")
-    mcp.add_argument("--allow-private", action="store_true", help="also heard and said words, pictures, faces and reminders")
+    mcp.add_argument("--allow-actions", action="store_true", help="allow tools that control the robot or change its files")
+    mcp.add_argument("--allow-private", action="store_true", help="allow access to speech, images, faces and reminders")
     mcp.add_argument("--try", dest="try_words", nargs="*", metavar="TOOL [JSON]",
-                     help="no agent: call one tool yourself and read its answer (no tool: list them)")
-    mirror = command("mirror", _mirror, "open Mirror, the robot's own page, in your browser")
-    _robot_argument(mirror)
-    mirror.add_argument("--no-open", action="store_true", help="print its address only (with --json, too)")
-    ls = command("ls", _ls, "every topic, with its type, and every service")
-    _robot_argument(ls)
-    only = ls.add_mutually_exclusive_group()
-    only.add_argument("--topics", action="store_true", help="the topics alone")
-    only.add_argument("--services", action="store_true", help="the services alone")
-    echo = command("echo", _echo, "each message on a topic as it comes; Ctrl-C ends it")
-    echo.add_argument("topic")
+                     help="list tools or run one tool with optional JSON input")
+    topic("ls", _ls).set_defaults(topics=True, services=False)
+    service("ls", _ls).set_defaults(topics=False, services=True)
+    echo = topic("sub", _echo)
+    echo.add_argument("topic", help="topic name from pai topic ls")
     ends_after = echo.add_mutually_exclusive_group()
-    ends_after.add_argument("--once", action="store_true", help="print one message, then end")
-    ends_after.add_argument("--count", type=_count, default=None, metavar="N", help="print N messages, then end")
-    echo.add_argument("--seconds", type=_seconds, default=None, help="end after this long")
+    ends_after.add_argument("--once", action="store_true", help="print one message and exit")
+    ends_after.add_argument("--count", type=_count, default=None, metavar="N", help="print N messages and exit")
+    echo.add_argument("--seconds", type=_seconds, default=None, help="stop after this many seconds")
     echo.add_argument(
         "--timeout", type=_seconds, default=None,
-        help="wait this long for the topic to appear and for each message, then end as a failure "
-        f"(default: for ever, a topic not there yet too, until it comes; with --once, {_ONCE_WITHIN:g} s)",
+        help="seconds to wait for the topic and each message "
+        f"(default unlimited, or {_ONCE_WITHIN:g} seconds with --once)",
     )
-    hz = command("hz", _hz, "how many messages a second a topic says; Ctrl-C ends it")
-    hz.add_argument("topic")
-    hz.add_argument("--window", type=int, default=100, help="how many messages the rate is taken over")
-    hz.add_argument("--seconds", type=_seconds, default=None, help="end after this long")
-    hz.add_argument("--timeout", type=_seconds, default=None, help="wait this long for the topic to appear (default: until it does)")
-    pub = command(
+    hz = topic("hz", _hz, "how many messages a second a topic says; Ctrl-C ends it")
+    hz.add_argument("topic", help="topic name from pai topic ls")
+    hz.add_argument("--window", type=int, default=100, help="number of recent messages used to estimate the rate (default 100)")
+    hz.add_argument("--seconds", type=_seconds, default=None, help="stop after this many seconds")
+    hz.add_argument("--timeout", type=_seconds, default=None, help="seconds to wait for the topic (default unlimited)")
+    pub = topic(
         "pub", _pub,
         "put one message on the robot's bus; a listener that subscribes after it misses it, unless --latest",
     )
-    pub.add_argument("topic")
-    pub.add_argument("message", help="the message, as JSON")
+    pub.add_argument("topic", help="topic to publish to")
+    pub.add_argument("message", help="message to publish as JSON")
     pub.add_argument(
         "--latest", action="store_true",
-        help="a topic you make keeps its newest message, given at once to who listens later: use it for "
-        "a value later listeners must see (default: an event, seen only by who already listens)",
+        help="keep the latest message for new subscribers (default only current subscribers receive it)",
     )
-    call = command("call", _call, "call a service and print its answer")
-    call.add_argument("service")
-    call.add_argument("request", nargs="?", default="{}", help="the request, a JSON object (default {})")
+    call = service("call", _call, "call a service and print its answer")
+    call.add_argument("service", help="service name from pai service ls")
+    call.add_argument("request", nargs="?", default="{}", help="request body as a JSON object (default {})")
     call.add_argument(
         "--timeout", type=_seconds, default=None,
-        help="seconds to wait (default 30; voice/say 35, past the 30 s after which the voice gives up a line)",
+        help="seconds to wait for a reply (default 30, or 35 for voice/say)",
     )
     call.add_argument(
         "--no-wait", action="store_true",
-        help="a gesture or move on body/mood: don't wait for the body's word on whether it played",
+        help="return before the robot confirms a body/mood gesture or move",
     )
     say = command("say", _say, "have the robot say a sentence: pai say 'Time for a walk'")
-    say.add_argument("text", nargs="+", help="the words, said as written (voice/say)")
+    say.add_argument("text", nargs="+", help="text for the robot to say aloud")
     say.add_argument(
         "--timeout", type=_seconds, default=35.0,
-        help="seconds to wait (default 35, past the 30 s after which the voice gives up a line)",
+        help="seconds to wait for speech to finish (default 35)",
     )
-    fast = command("fast", _fast, "think fast: a line from the voice's chat model, as the robot, in about a second")
-    fast.add_argument("prompt")
-    fast.add_argument("--system", default=None, help="your own instructions, after the robot's character")
-    fast.add_argument("--no-persona", action="store_true", help="a plain model call, not as the robot (for JSON, labels)")
-    fast.add_argument("--say", action="store_true", help="the robot says the answer too, word for word, once it is printed (default: it doesn't)")
-    fast.add_argument("--timeout", type=_seconds, default=30.0, help="seconds to wait (default 30)")
-    slow = command("slow", _slow, "think slow: a task for the robot's agent, each step, then its answer")
-    slow.add_argument("task")
-    slow.add_argument("--timeout", type=_seconds, default=600.0, help="seconds to wait (default 600)")
-    slow.add_argument(
-        "--say", action="store_true",
-        help="the robot says the finished answer, as its task news does: at a quiet moment, someone there "
-        "(default: it doesn't; a robot from before the 3 Dec evening build says it anyway, and pai slow says so first)",
-    )
+    fast = command("think", _think, "think fast: a line from the voice's chat model, as the robot, in about a second")
+    fast.add_argument("prompt", help="question or task in quotes")
+    fast.add_argument("--system", default=None, help="additional instructions for the model")
+    fast.add_argument("--no-persona", action="store_true", help="omit the robot’s persona, useful for labels or JSON")
+    fast.add_argument("--say", action="store_true", help="read the answer aloud after printing it")
+    fast.add_argument("--timeout", type=_seconds, help="seconds to wait (default 30, or 600 with --slow)")
+    fast.add_argument("--slow", action="store_true", help="run an agent task and follow its progress")
     move = command("move", _move, "play a move: frames of degrees from standing, and say whether it played")
     move.add_argument(
         "frames",
-        help="JSON frames of degrees: head pitch (up), head roll, base yaw (right), shoulder, elbow; the first "
-        "and last all zero. The whole move, (frames - 1) x --step-ms, lasts 1.5 to 10 s, such as "
-        "'[[0,0,0,0,0],[3,0,15,0,0],[0,0,0,0,0],[3,0,-15,0,0],[0,0,0,0,0]]': a look right, then left "
-        "(body/joint_states lists the joints in another order: base_yaw, shoulder, elbow, head_roll, head_pitch)",
+        help="JSON list of frames in degrees, ordered head pitch, head roll, base yaw, shoulder, elbow. Start and end with five zeros. Duration is (frame count - 1) × --step-ms and must be 1.5 to 10 seconds. The order differs from body/joint_states.",
     )
-    move.add_argument("--step-ms", type=int, default=600, help="milliseconds from one frame to the next, 40 to 1000 (default 600); a longer move needs more frames")
+    move.add_argument("--step-ms", type=int, default=600, help="milliseconds between frames, 40 to 1000 (default 600)")
     move.add_argument(
         "--name", default="move",
-        help="the move's name, like a file's: reuse it; new frames under it replace the move (default move)",
+        help="move name (default move). Reusing a name replaces its frames.",
     )
     move.add_argument("--timeout", type=_seconds, default=30.0, help="seconds to wait (default 30)")
-    move.add_argument("--no-wait", action="store_true", help="don't wait for the body's word on whether it played")
-    move.add_argument("--priority", choices=client.PRIORITIES, default=None, help="how much it matters to the body, lowest first: a skill gives way to talk")
-    move.add_argument("--source", default=None, help="who asks, such as skill:my-dance (1 to 64 bytes)")
-    deploy = command("deploy", _deploy, "run a program on the robot: a file, or a folder with main.py")
-    deploy.add_argument("path", help="the program: a .py file, or a folder")
-    deploy.add_argument("--name", default=None, help="its name on the robot (default: the file's or folder's)")
-    deploy.add_argument("--entry", default=None, help="the file to run (default: the file itself, or main.py)")
+    move.add_argument("--no-wait", action="store_true", help="return before the robot confirms the move")
+    move.add_argument("--priority", choices=client.PRIORITIES, default=None, help="movement priority, lowest first. Conversation takes priority over a skill.")
+    move.add_argument("--source", default=None, help="source label, such as skill:my-dance (1 to 64 bytes)")
+    deploy = program("deploy", _deploy, "run a program on the robot: a file, or a folder with main.py")
+    deploy.add_argument("path", help="Python file or program folder")
+    deploy.add_argument("--name", default=None, help="program name on the robot (defaults to the file or folder name)")
+    deploy.add_argument("--entry", default=None, help="Python file to run (default main.py for a folder)")
     deploy.add_argument(
         "--always", action="store_true",
-        help="start it again after any exit, for a program that should keep running "
-        "(default: only after a failure; an exit 0 is the program done)",
+        help="restart after every exit (default only after a failure)",
     )
     deploy.add_argument(
         "--timeout", type=_seconds, default=60.0,
-        help="seconds each of the robot's two answers may take, once the files have gone out (default 60)",
+        help="seconds to wait for each reply after upload (default 60)",
     )
-    _robot_argument(command("apps", _apps, "the programs on the robot, and how each is"))
-    logs = command("logs", _logs, "a program's output: its last 200 lines, then, with -f, each new one")
-    logs.add_argument("name")
-    logs.add_argument("-f", "--follow", action="store_true", help="go on with each new line until Ctrl-C")
-    logs.add_argument("--seconds", type=_seconds, default=None, help="go on with each new line for this long")
+    program("ls", _apps)
+    logs = program("logs", _logs)
+    logs.add_argument("name", help="program name from pai program ls")
+    logs.add_argument("-f", "--follow", action="store_true", help="follow new output until Ctrl-C")
+    logs.add_argument("--seconds", type=_seconds, default=None, help="follow new output for this many seconds")
     for verb, run, text in (
         ("start", _start, "start a program on the robot"),
         ("stop", _stop, "stop a program on the robot; it stays there"),
         ("rm", _rm, "stop a program and remove it from the robot"),
     ):
-        command(verb, run, text).add_argument("name")
-    from . import info_cli  # pai info <name>, from catalog.json
+        program(verb, run, text).add_argument("name", help="program name from pai program ls")
+    from . import app_cli, info_cli, skill_cli
 
-    info_cli.add(command)
-    from . import skill_cli  # pai skill check|push|ls|rm, in a module of its own
-
-    skill_cli.add(command, common)
-    from . import app_cli  # pai app check|pack|submit, pai login|logout: the Store, in a module of its own
-
-    app_cli.add(command, common)
+    info_cli.add(topic)
+    skill = skill_cli.add(command, common)
+    app_cli.add(command, skill)
     return parser
 
 
@@ -524,192 +462,11 @@ def _lamps_here(port: int = client.DEFAULT_PORT) -> list[tuple[str, str]]:
     return [(_lamp_name(address), address) for address in answered]
 
 
-def _robots(args: argparse.Namespace) -> int:
-    found = []
-    seen = set()
-    for name, address in _lamps_here():
-        if address in seen:
-            continue
-        seen.add(address)
-        try:
-            kind = robots.identify(address)
-        except (LampError, OSError):
-            continue  # A bridge that went away is not a selectable target.
-        found.append({"name": name, "kind": kind, "address": address})
-    if args.json:
-        _print_json(found)
-    elif not found:
-        return terminal.problem(OK, "Looking for robots", "No robots found on this network.\nCheck setup and Wi-Fi.",
-                                "pai sim --background")
-    else:
-        print("Looking for robots... done\n")
-        names = [row["name"].removesuffix(".local") for row in found]
-        if len(names) == 1:
-            print(f"Found {terminal.bold(names[0], sys.stdout)} on your network.")
-        else:
-            print(f"Found {len(names)} robots on your network:\n")
-            for name in names:
-                terminal.detail(terminal.bold(name, sys.stdout), sys.stdout)
-        example = names[0] if len(names) == 1 else "lamp-xxxx"
-        terminal.step("Connect to yours (its name is on the label)", f"pai use {example}", sys.stdout)
-    return OK
-
-
-def _use(args: argparse.Namespace) -> int:
-    if args.clear:
-        robots.save(None)
-        target = kind = None
-    else:
-        target, kind = robots.choose(args.robot)
-    override = robots.environment()
-    if args.json:
-        _print_json({"robot": target, "kind": kind, "overridden": bool(override)})
-    else:
-        if target:
-            name = _display_name(target)
-            print(f"Selecting {name}... done")
-        else:
-            print("Clearing your saved robot... done")
-        if override:
-            print("\nThis terminal still uses the robot set by ROBOT.")
-        elif target:
-            terminal.step("Watch it in your browser", "pai mirror", sys.stdout)
-    return OK
-
-
-def _display_name(target: str) -> str:
-    """Use a label where possible. A connection address is not a robot name."""
-    host = urlsplit(client._url(target, client.DEFAULT_PORT)).hostname or ""
-    if host in ("127.0.0.1", "localhost", "::1"):
-        return "your virtual lamp"
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return terminal.bold(host.removesuffix(".local"), sys.stdout)
-    return "your robot"
-
-
 def _destination(args: argparse.Namespace) -> str:
     if args.target:
         return robots.local(args.target)
     value, _ = robots.default()
     return robots.local(value)
-
-
-def _hello(args: argparse.Namespace) -> int:
-    """Nod on an explicitly named robot or the only simulator when nothing is selected.
-    Without an explicit name, never move a saved or discovered physical robot."""
-    target = args.target or robots.environment()
-    if not target and not robots.selected():
-        target = robots.simulator()
-    if target:
-        name = address = robots.local(target)
-    else:
-        found = _lamps_here()
-        if not args.json:
-            if not found:
-                return terminal.problem(UNREACHABLE, "Saying hello", "No robot found on this network.\nCheck your robot's Wi-Fi.",
-                                        "pai sim --background")
-            names = [each.removesuffix(".local") for each, _ in found]
-            listed = "\n".join(terminal.bold(each, sys.stderr) for each in names)
-            example = names[0] if len(names) == 1 else "lamp-xxxx"
-            return terminal.problem(USAGE, "Saying hello", f"No robot moved.\nMatch the name on your label:\n{listed}",
-                                    f"pai hello {example}")
-        if not found:
-            mac = "; on a Mac, allow your terminal in System Settings > Privacy & Security > Local Network" if sys.platform == "darwin" else ""
-            return _fail(UNREACHABLE, "no robot found. Check that setup is complete and this computer is on the "
-                         f"robot's Wi-Fi (a VPN can hide it){mac}. Or name it: pai hello lamp-xxxx (from its label). "
-                         f"No robot: pai sim", args.json)
-        if len(found) > 1:
-            listed = ", ".join(each if each == at else f"{each} ({at})" for each, at in found)
-            return _fail(USAGE, f"{len(found)} robots here, so none was moved: {listed}. No robot of your own "
-                         f"(these may be someone else's)? Run pai sim. Yours is one of them? Say which, by the "
-                         f"name on its label: pai hello lamp-xxxx", args.json)
-        name, address = found[0]
-        shown = name if name == address else f"{name} ({address})"
-        return _fail(USAGE, f"one robot here, {shown}, and it was not moved. No robot of your own (this may be "
-                     f"someone else's)? Run pai sim. Yours (see the name on its label)? pai hello {name}", args.json)
-    with client.connect(address, timeout=5) as lamp:
-        bodiless = "body/mood" not in lamp.services()
-        if not bodiless:
-            asleep = lamp._asleep()
-            try:
-                lamp.gesture("nod", timeout=15)
-            except ServiceError as error:
-                # The product's bridge offers body/mood on every robot; on one with no body part
-                # (an Intern) the socket isn't there (#11086). A lamp has a body, and so may a robot
-                # that doesn't say its kind: there the same answer means its body program has
-                # stopped, failed or is restarting, which is an error, never "cannot nod".
-                if "no such socket" not in str(error):
-                    raise
-                if robots.kind(lamp.server_info) in ("lamp", "unknown"):
-                    raise ServiceError(f"its body program isn't answering ({error}); see pai ls --services") from error
-                bodiless = True
-        if bodiless:
-            if args.json:
-                _print_json({"robot": name, "address": address, "moved": False})
-            else:
-                return terminal.problem(OK, "Saying hello", "Connected, but this robot cannot nod.", "pai ls --services")
-            return OK
-    if args.json:
-        _print_json({"robot": name, "address": address, "moved": True})
-        return OK
-    print(f"Saying hello to {_display_name(name)}... done")
-    if asleep:
-        terminal.detail(f"It says it is asleep: {asleep}.", sys.stdout)
-    watch = "pai mirror"
-    if args.target and re.fullmatch(r"[a-zA-Z0-9.:-]+", target):
-        if not target.startswith("127.0.0.1:") or target != robots.simulator():
-            watch += " " + target.removesuffix(".local")
-    terminal.step("Watch it in your browser", watch, sys.stdout)
-    if not sys.stdout.isatty():
-        print(_robot_line(name))
-    return OK
-
-
-def _find(args: argparse.Namespace) -> int:
-    """Your robot by its name: where it is, and whether its bridge's port answers. The names given
-    (lamp-1a2b, or lamp-1a2b.local), else --robot or $ROBOT, else the robot names the
-    system's mDNS cache holds, where it has one to read (avahi's). A robot announces no service to
-    browse for yet: it answers to its name."""
-    named = args.names or [each for each in [_destination(args)] if each]
-    names = list(dict.fromkeys(robots.local(each) for each in named)) or _cached_lamps()
-    if not names:
-        return _fail(FAILED, _NO_NAME, args.json)
-    found: list[dict[str, Any]] = []
-    failed: list[tuple[str, str]] = []
-    for name in names:
-        parts = urlsplit(client._url(name, client.DEFAULT_PORT))  # ValueError: not an address (exit 2)
-        host, port = parts.hostname or "", parts.port or client.DEFAULT_PORT
-        try:
-            reached = _reach(host, port, args.seconds)
-        except client._LookupTookAll as slow:
-            failed.append(_looked_too_long(slow, port, args.seconds))
-            continue
-        except OSError as error:
-            failed.append((f"{host} doesn't resolve ({error})", _UNRESOLVED_FIX + _linux_mdns(host)))
-            continue
-        if reached.error is not None:  # the OS's own words, and what fixes them
-            said, fix = _port_trouble(reached.error, args.seconds, reached.address, port)
-            where = _hostport(reached.address, port)
-            # An address given is said once (the Mac 3 tester: "192.0.2.10 is 192.0.2.10").
-            named_as = "" if reached.tried == [host] else f"{host} is {' or '.join(reached.tried)}, but "
-            failed.append((f"{named_as}{where} {said}", fix))
-            continue
-        found.append({"name": host, "address": reached.address, "port": port})
-    if args.json:  # JSON Lines: the robots found, then each failure as its own document
-        if found:
-            _print_json(found)
-        for said, fix in failed:
-            _print_json({"error": said, "fix": fix, "exit": UNREACHABLE})
-    else:
-        width = max((len(each["name"]) for each in found if each["name"] != each["address"]), default=0)
-        for each in found:
-            at = each["address"] if each["port"] == client.DEFAULT_PORT else _hostport(each["address"], each["port"])
-            print(at if each["name"] == each["address"] else f"{each['name']:<{width}}  {at}")
-    for said, fix in failed:
-        print(f"pai: {said}\n      fix: {fix}", file=sys.stderr)
-    return OK if found else UNREACHABLE
 
 
 # A name lookup this slow is said, with the address to use instead.
@@ -828,7 +585,7 @@ def _doctor(args: argparse.Namespace) -> int:
             thinking = _think_fast(lamp)
             features = lamp.features()
     except LampError as error:
-        check(False, f"the bridge doesn't answer: {error}", "port 8765 must be the robot's bridge: pai mirror opens its page")
+        check(False, f"the bridge doesn't answer: {error}", "port 8765 must be the robot's bridge: check its name with pai robot ls")
         return done(UNREACHABLE)
     check(True, f"the bridge answers: {name}, {protocol}, {len(topics)} topics, {len(services)} services")
     said, fix = thinking
@@ -844,7 +601,7 @@ def _doctor(args: argparse.Namespace) -> int:
             check(False, f"{DISTRIBUTION} {__version__} here is older than your robot's {theirs}", upgrade)
             code = FAILED
         elif client._older(theirs, __version__):
-            check(True, f"{DISTRIBUTION} {__version__} here is newer than your robot's {theirs}: pai deploy takes it along", note=True)
+            check(True, f"{DISTRIBUTION} {__version__} here is newer than your robot's {theirs}: pai program deploy takes it along", note=True)
         else:
             check(True, f"{DISTRIBUTION} {__version__} here, as on your robot")
     if asleep:
@@ -910,7 +667,7 @@ def _forward(args: argparse.Namespace) -> int:
                 near, _ = here.accept()
             except socket.timeout:
                 continue
-            threading.Thread(target=_carry, args=(near, lamp_at), name="pai forward", daemon=True).start()
+            threading.Thread(target=_carry, args=(near, lamp_at), name="pai robot forward", daemon=True).start()
     except KeyboardInterrupt:  # how it ends
         return OK
     finally:
@@ -959,12 +716,12 @@ def _think_fast(lamp: client.Lamp) -> tuple[str, str]:
         lamp.call("think/fast", {}, timeout=3)
     except ServiceError as error:
         if "no such socket" in str(error):
-            return ("think fast is off: the robot's think socket isn't there, so pai fast and pai.think_fast fail",
-                    "think slow still answers: pai slow, pai.think_slow")
+            return ("think fast is off: the robot's think socket isn't there, so pai think and pai.think_fast fail",
+                    "think slow still answers: pai think --slow, pai.think_slow")
         return f"think fast: not known ({error})", ""
     except LampError as error:
         return f"think fast: not known ({error})", ""
-    return "think fast is on: pai fast, pai.think_fast", ""
+    return "think fast is on: pai think, pai.think_fast", ""
 
 
 def _lamps_library(lamp: client.Lamp, address: str, port: int) -> str | None:
@@ -1060,7 +817,7 @@ def _reach(host: str, port: int, within: float) -> _Reached:
 
 _CLOSED_PORT_FIX = (
     "check the address and make sure both devices are on the same network. "
-    "For pai sim or pai forward, keep it running and copy its export ROBOT line"
+    "For a virtual robot, check its status with pai robot ls"
 )
 # macOS's Local Network privacy, said as the start page says it (the Mac 3 tester: "open a new
 # terminal" here, "a new tab isn't enough" there).
@@ -1103,7 +860,7 @@ def _tunnel_fix(address: str | None, port: int = client.DEFAULT_PORT) -> str:
     return (
         "this shell runs under tmux or SSH, which macOS's Local Network can't be allowed for: in another "
         f"terminal run ssh -N -L {port}:127.0.0.1:{port} <user>@{address or '<robot address>'}, then here "
-        f"export ROBOT=127.0.0.1:{port} (or run pai forward from a terminal Local Network allows)"
+        f"export ROBOT=127.0.0.1:{port} (or run pai robot forward from a terminal Local Network allows)"
     )
 
 
@@ -1140,20 +897,20 @@ def _report(checks: list[dict[str, Any]], as_json: bool) -> None:
             if fix.startswith("in this venv:"):
                 retry = "pip install 'websockets>=15,<17'"
                 continue
-            retry = "pai robots"
+            retry = "pai robot ls"
         if fix and said != "no robot given":
             terminal.detail(fix, sys.stdout)
     if retry:
         terminal.step("Try", retry, sys.stdout)
     else:
-        terminal.step("Explore topics and services", "pai ls", sys.stdout)
+        terminal.step("Explore topics and services", "pai topic ls\npai service ls", sys.stdout)
 
 
 _SIM_PAGE = """<!doctype html><meta charset="utf-8"><title>Simulated lamp</title>
 <body style="font: 16px/1.5 system-ui; max-width: 34em; margin: 3em auto; padding: 0 1em">
 <h1>The simulated robot</h1>
-<p>It is running. This install has no Mirror, the 3D view: install the PhysicalAI SDK's wheel from GitHub, or run <code>pai sim --mirror DIR</code>.</p>
-<p>Watch a topic in your terminal: <code>pai echo room/presence</code>. List them all: <code>pai ls</code>.</p>
+<p>The virtual robot is running. Install the SDK wheel with the 3D viewer to see it in your browser.</p>
+<p>Watch a topic in your terminal: <code>pai topic sub room/presence</code>. List them all: <code>pai topic ls</code>.</p>
 """
 
 
@@ -1178,14 +935,14 @@ def _sim_trust() -> str | None:
 
 
 def _sim_programs(args: argparse.Namespace) -> int:
-    """pai sim programs SOCKET: the host a simulator started with --programs-by runs its programs through,
+    """python -m pai.sim_worker programs SOCKET: the host a simulator started with --programs-by runs its programs through,
     as this user (sim_programs), until Ctrl-C."""
     from . import sim_programs
 
     if not args.value:
-        raise _Usage("pai sim programs SOCKET: the socket to listen at")
+        raise _Usage("Provide the socket for the simulator program host.")
     if not hasattr(socket, "AF_UNIX") or os.name != "posix":
-        raise _Usage("pai sim programs runs on macOS and Linux")
+        raise _Usage("The simulator program host requires macOS or Linux.")
     try:
         allowed = sim_programs.user_id(args.from_user)
     except KeyError:
@@ -1201,14 +958,14 @@ def _sim(args: argparse.Namespace) -> int:
     """The simulated robot, pai.testing's, on this computer until Ctrl-C: the bridge with a robot's
     topics and services, the body (gestures and moves, said on body/gesture; body/limits; the
     lamp's clock), the ring's word on each light and what it draws, the agent (think slow) and
-    the apps (pai deploy's programs, run here as the bridge runs them, ended with it), each taking
+    the apps (pai program deploy's programs, run here as the bridge runs them, ended with it), each taking
     a robot's time unless --fast. Mirror shows its words and can read them aloud. It prints the line that
     points pai and programs at it (the Mac 3 teams' run: a game and a focus buddy built against
     it before any robot; the owner, 3 Dec: "pai fake sounds weird")."""
     if (args.check or args.example) and (args.what != "play" or not args.value or args.value=="stop"):
-        raise _Usage("use --example and --check with pai sim play NAME")
+        raise _Usage("Use --example and --check only during playback.")
     if args.speed is not None and (args.what != "play" or not args.value or not 0.1 <= args.speed <= 100):
-        raise _Usage("use pai sim play NAME --speed with a number from 0.1 to 100")
+        raise _Usage("Choose a playback speed from 0.1 to 100.")
     if args.what == "programs":
         return _sim_programs(args)
     if args.what not in (None, "status", "stop"):
@@ -1227,11 +984,11 @@ def _sim(args: argparse.Namespace) -> int:
     except OSError as error:
         if args.port is not None:
             if error.errno == errno.EADDRINUSE or getattr(error, "winerror", None) == 10048:
-                return _fail(FAILED, f"Port {args.port} is in use. Run pai sim without --port to choose a free port.", args.json)
+                return _fail(FAILED, f"Port {args.port} is in use. Choose an available port and try again.", args.json)
             if not args.json:
-                return terminal.problem(FAILED, "Starting your virtual lamp", f"Port {args.port}: {error}", "pai sim")
+                return terminal.problem(FAILED, "Starting your virtual lamp", f"Port {args.port}: {error}", "pai robot ls")
             return _fail(FAILED, f"no simulated robot on port {args.port}: {error}; "
-                         "run pai sim without --port to choose a free port, then copy its ROBOT line", args.json)
+                         "choose an available port and try again", args.json)
         bridge = testing.lamp_bridge(host="127.0.0.1", port=0, record=False, fast=args.fast, trust=trust)
     if args.mirror and not (Path(args.mirror) / "index.html").is_file():
         raise _Usage(f"no Mirror build in {args.mirror}: it has no index.html")
@@ -1253,11 +1010,14 @@ def _sim(args: argparse.Namespace) -> int:
         relay_notes.append(sim_relay.NO_KEY)
     testing.FakeAgent(bridge, ask=thinker.think_slow if thinker else None)
     bridge.metadata["robot_kind"] = "lamp"
-    testing.SimApps(bridge, programs_by=args.programs_by)  # pai deploy runs a program here, as on a robot
+    testing.SimApps(bridge, programs_by=args.programs_by)  # pai program deploy runs a program here, as on a robot
     testing.seed_catalog(bridge)  # last: every other topic of the reference, with its example
     sim_services.SimServices(bridge)  # last: every other service in the reference
     from . import reachy_body
     player = reachy_body.room(bridge)
+    if os.environ.get("PAI_ROBOT_ID"):
+        from . import robot_cli
+        robot_cli.initialize(player)
     if args.mirror and player is not None:
         bridge.viewer_kind = lambda: player.file.get("robot_kind", "lamp")
     if args.mirror and player is not None and not trust:
@@ -1269,14 +1029,14 @@ def _sim(args: argparse.Namespace) -> int:
         sim_senses.ears_and_light(bridge)
     # seed_catalog already declares ears/sudden. A second channel would send two claps.
     bridge.add_topic("room/stood_up", "pai_msgs/StoodUp", kind="event")  # See you's first leave, too
-    # What pai mirror opens: Mirror, the kit's own unless --mirror, so it shows the robot in 3D (the
+    # What pai env open live --robot NAME opens: Mirror, the kit's own unless --mirror, so it shows the robot in 3D (the
     # product owner, 3 Dec: "how do i see the 3d sim lamp?"); else a page saying why not.
     bridge.pages, bridge.front_page = (Path(args.mirror) if args.mirror else testing.mirror_pages()), _SIM_PAGE
     at = f"127.0.0.1:{bridge.port}"
     with contextlib.suppress(ValueError):  # not the main thread: whoever runs it ends it
-        signal.signal(signal.SIGTERM, signal.default_int_handler)  # pai sim stop ends it as Ctrl-C does
+        signal.signal(signal.SIGTERM, signal.default_int_handler)  # pai robot stop NAME ends it as Ctrl-C does
     try:
-        # Noted for pai sim stop; the background one is held by its own lock, so not noted twice.
+        # Noted for pai robot stop NAME; the background one is held by its own lock, so not noted twice.
         with sim_background.session(at) as stop:
             from . import sim_voice  # the fake bridge and the voice: where a simulator runs
 
@@ -1342,7 +1102,7 @@ def _change_room(args: argparse.Namespace) -> int:
     else:
         values = sim_senses.CHANGES[args.what]
         if args.value not in values and not (args.what == "hear" and args.value):
-            raise _Usage(f"try pai sim {args.what} {' or '.join(values)}")
+            raise _Usage(f"Choose a value for {args.what}: {' or '.join(values)}")
         service = "sim/sense"
         request = {"sense": args.what, "value": args.value}
     if args.background or args.fast or args.drop or args.mirror or args.target:
@@ -1355,11 +1115,11 @@ def _change_room(args: argparse.Namespace) -> int:
     if not addresses:
         if scenes and not args.json:
             return terminal.problem(
-                FAILED, "Finding your virtual lamp", "No matching simulator is running.", "pai sim --background"
+                FAILED, "Finding your virtual lamp", "No matching simulator is running.", "pai robot new lamp"
             )
-        return _fail(FAILED, "no matching pai sim running; start one with pai sim --background", args.json)
+        return _fail(FAILED, "No matching virtual robot is running. Start one with pai robot start NAME.", args.json)
     if len(addresses) != 1:
-        raise _Usage("several simulators are running; choose one with --port from pai sim status")
+        raise _Usage("several simulators are running; choose one with --port from pai robot ls")
     address = addresses.pop()
     match = re.fullmatch(r"127\.0\.0\.1:([0-9]{1,5})", address)
     if not match or not 0 < int(match[1]) <= 65535:
@@ -1367,7 +1127,7 @@ def _change_room(args: argparse.Namespace) -> int:
     with client.connect(address) as here:
         if here.server_info.get("name") != client.SIMULATED_BRIDGE or service not in here.services():
             raise _Usage(
-                "this bridge does not support the requested simulator control; restart pai sim with the updated PhysicalAI SDK"
+                "this bridge does not support the requested simulator control; restart the virtual robot with the updated SDK"
             )
         try:
             result = here.call(service, request)
@@ -1378,7 +1138,7 @@ def _change_room(args: argparse.Namespace) -> int:
                 FAILED,
                 "Changing your virtual room",
                 str(error).partition(". Choose from")[0],
-                f"pai sim {args.what}",
+                f"simulator {args.what}",
             )
         if args.what == "play" and args.value and args.value != "stop" and (args.check or not args.json):
             run = result["run"]
@@ -1410,7 +1170,7 @@ def _change_room(args: argparse.Namespace) -> int:
         key = "scenes" if args.what == "scene" else "moments"
         print(f"Available {key}:\n")
         for item in result[key]:
-            command = terminal.bold(f"pai sim {args.what} {item['name']}", sys.stdout)
+            command = terminal.bold(f"{args.what} {item['name']}", sys.stdout)
             marker = (
                 " (current)" if item["name"] == result.get("scene" if args.what == "scene" else "moment") else ""
             )
@@ -1440,7 +1200,7 @@ def _sim_background(args: argparse.Namespace) -> int:
                 print(f"Your virtual lamp is running {where}.")
                 if len(running) > 1:
                     port = each["robot"].rsplit(":", 1)[1]
-                    terminal.step("Stop it", f"pai sim stop --port {port}", sys.stdout)
+                    terminal.step("Stop it", f"python -m pai.sim_worker stop --port {port}", sys.stdout)
             return OK
         if args.what == "stop":
             ended = sim_background.stop(args.port)
@@ -1479,9 +1239,9 @@ def _sim_background(args: argparse.Namespace) -> int:
         if not args.json:
             if args.what:
                 action = "Stopping your virtual lamp" if args.what == "stop" else "Checking your virtual lamp"
-                return terminal.problem(FAILED, action, str(error), "pai sim status")
+                return terminal.problem(FAILED, action, str(error), "pai robot ls")
             reason = f"Log: {error.log}" if isinstance(error, sim_background.StartFailed) else str(error)
-            return terminal.problem(FAILED, "Starting your virtual lamp", reason, "pai sim")
+            return terminal.problem(FAILED, "Starting your virtual lamp", reason, "pai robot ls")
         said = "can't say what runs" if args.what == "status" else "no background simulated robot"
         return _fail(FAILED, f"{said}: {error}", args.json)
     if args.json:
@@ -1500,16 +1260,11 @@ def _sim_ready(address: str, *, background: bool, started: bool = True, drop: bo
     if drop:
         terminal.detail("Gestures and moves are disabled.", stream)
     terminal.step("Watch it in your browser", _sim_mirror(address), stream)
-    terminal.step("Stop it", "pai sim stop" if background else "Ctrl-C", stream)
+    terminal.step("Stop it", "pai robot stop NAME" if background else "Ctrl-C", stream)
 
 
 def _sim_mirror(address: str) -> str:
-    # A saved or explicit robot takes precedence over the local simulator.
-    try:
-        selected, _ = robots.default()
-    except ValueError:  # An unreadable saved choice must not break simulator startup.
-        selected = ""
-    return "pai mirror" if selected == address else f"pai mirror {address}"
+    return "pai env open ENVIRONMENT --robot NAME"
 
 
 def _robot_line(address: str) -> str:
@@ -1528,56 +1283,6 @@ def _mcp(args: argparse.Namespace) -> int:
                                    private=args.allow_private, as_json=bool(args.json))
     mcp_server.run(target, actions=args.allow_actions, private=args.allow_private)
     return 0
-
-
-def _mirror(args: argparse.Namespace) -> int:
-    target = _target(args)
-    parts = urlsplit(client._url(target, client.DEFAULT_PORT))
-    host, port = parts.hostname or "", parts.port or client.DEFAULT_PORT
-    # Only a name that doesn't resolve fails it (exit 3): a robot Python here can't reach, the
-    # browser may (the Mac 3 tester: macOS's Local Network allows each app on its own), so its page
-    # is given by address all the same, with why Python couldn't, and the fix.
-    note: tuple[str, str] | None = None
-    try:
-        reached = _reach(host, port, _TRY_SECONDS)
-        address = reached.address
-        if reached.error is not None:
-            said, fix = _port_trouble(reached.error, _TRY_SECONDS, reached.address, port)
-            if args.json:
-                note = (f"Python here couldn't reach {_hostport(address, port)}: it {said}; your browser may still open the page", fix)
-            else:
-                note = (f"Could not reach {_hostport(address, port)} from this terminal.\nYour browser may still connect.", fix)
-    except client._LookupTookAll as slow:
-        address, note = slow.found[0], _looked_too_long(slow, port, _TRY_SECONDS)
-    except OSError as error:
-        raise NotConnected(f"can't find the robot {host}: it doesn't resolve ({error}); {_UNRESOLVED_FIX}") from None
-    # By the address that took the connection: a browser may find no .local name (Chrome says
-    # NXDOMAIN) where pai does.
-    page = _page(address, port) if host.lower().endswith(".local") else f"http://{parts.netloc}/"
-    opened = not (args.no_open or args.json) and webbrowser.open(page)
-    tunnel = None if args.json else _tunnel(host, port)
-    if tunnel:  # first: over SSH the address below opens only once this line runs
-        print(tunnel, file=sys.stderr, flush=True)
-    if args.json:
-        _print_json({"mirror": page, **({"note": note[0], "fix": note[1]} if note else {})})
-    elif sys.stdout.isatty():
-        if opened:
-            print(f"Opening Mirror for {_display_name(target)}... done")
-            print("\nIf your browser didn't open, go to:")
-        else:
-            print("Open Mirror in your browser:")
-        terminal.detail(page, sys.stdout)
-    else:
-        print(page, flush=True)
-    if note is not None:
-        if args.json:
-            print(f"pai: {note[0]}\n      fix: {note[1]}", file=sys.stderr)
-        else:
-            detail = note[0]
-            if note[1] != _CLOSED_PORT_FIX:
-                detail += "\n" + note[1]
-            terminal.problem(UNREACHABLE, "Connecting to your robot", detail, "pai doctor " + _hostport(host, port))
-    return OK
 
 
 def _tunnel(host: str, port: int) -> str | None:
@@ -1650,7 +1355,7 @@ def _echo(args: argparse.Namespace) -> int:
         near = difflib.get_close_matches(args.topic, list(there), n=1, cutoff=0.6)
         if timeout is None and not runs[1:] and args.topic not in there and not near:
             _note(f"no topic {args.topic!r} on this robot yet: waiting for a program to say it "
-                  "(pai ls --topics lists what there is; Ctrl-C ends)")
+                  "(pai topic ls lists what there is; Ctrl-C ends)")
         with lamp.listen(args.topic, seconds=left, timeout=wait) as messages:
             for message in messages:
                 if args.json:
@@ -1670,12 +1375,12 @@ def _echo(args: argparse.Namespace) -> int:
 
 def _hz(args: argparse.Namespace) -> int:
     if args.window < 2:
-        raise _Usage("--window is at least 2 messages")
+        raise _Usage("Set --window to at least 2 messages.")
     times: deque[float] = deque(maxlen=args.window)
     started = time.monotonic()
 
     def hz(lamp: client.Lamp) -> int:
-        # The topic may come later (pai hz first, then the program that says it): --timeout, never
+        # The topic may come later (pai topic hz first, then the program that says it): --timeout, never
         # past --seconds.
         left = None if args.seconds is None else max(0.01, started + args.seconds - time.monotonic())
         within = min((each for each in (args.timeout, left) if each is not None), default=None)
@@ -1739,13 +1444,13 @@ def _pub(args: argparse.Namespace) -> int:
 
 
 def _call(args: argparse.Namespace) -> int:
-    fields = f"; its fields: pai info {args.service}"
+    fields = f"; its fields: pai topic info {args.service}"
     try:
         request = _json_arg(args.request, "the request")
     except _Usage as error:
         raise _Usage(f"{error}{fields}") from None
     if not isinstance(request, dict):
-        raise _Usage("the request is a JSON object, such as '{\"text\": \"Hello\"}'" + fields)
+        raise _Usage("Use a JSON object for the request, such as '{\"text\": \"Hello\"}'" + fields)
     name = _body_name(request) if args.service == "body/mood" and not args.no_wait else None
     with _connect(args) as lamp:
         inside = _namespace(lamp, args.service)
@@ -1754,7 +1459,7 @@ def _call(args: argparse.Namespace) -> int:
                 _print_json({"namespace": args.service.strip("/"), "services": inside})
             else:
                 print("\n".join(inside))
-                print(f"{args.service.strip('/')} is a group of services, not one: call one by its whole name, as pai call {inside[0]}")
+                print(f"{args.service.strip('/')} is a group of services, not one: call one by its whole name, as pai service call {inside[0]}")
             return OK
         if name is None:
             answer = lamp.call(args.service, request, timeout=_call_timeout(args))
@@ -1829,12 +1534,23 @@ def _await_body(
 ) -> dict[str, Any]:
     """Ask the body for a gesture or a move, and wait for its word: the over event, or ServiceError
     for a drop, saying why. A robot asleep drops what it's asked: said first, as it may take a while."""
-    if args.timeout is None:  # pai call's default, for a gesture or a move
+    if args.timeout is None:  # pai service call's default, for a gesture or a move
         args.timeout = 30.0
     asleep = lamp._asleep()
     if asleep:
         _note(f"{asleep}: it may drop {name}")
     return lamp._played(request, name, args.timeout, on_sent=on_sent)
+
+
+def _think(args: argparse.Namespace) -> int:
+    if args.timeout is None:
+        args.timeout = 600.0 if args.slow else 30.0
+    if not args.slow:
+        return _fast(args)
+    if args.system is not None or args.no_persona:
+        raise _Usage("--slow does not accept --system or --no-persona")
+    args.task = args.prompt
+    return _slow(args)
 
 
 def _fast(args: argparse.Namespace) -> int:
@@ -1907,7 +1623,7 @@ def _move(args: argparse.Namespace) -> int:
     with _connect(args) as lamp:
         profile = robots.kind(lamp.server_info)
         if profile not in ("lamp", "unknown") or "body/mood" not in lamp.services():
-            raise _Usage("this robot does not offer the lamp's five-joint move; check pai ls --services")
+            raise _Usage("this robot does not offer the lamp's five-joint move; check pai service ls")
         # A frame past what a move may take a joint, where the robot says, is refused (ValueError:
         # exit 2) and nothing sent; one past a joint's least or most goes only as far as it reaches.
         notes = lamp._reach_notes(request["move"]["frames"])
@@ -1932,12 +1648,12 @@ def _deploy(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as error:
         raise _Usage(str(error)) from None
     if not client._APP_NAME.fullmatch(name):
-        raise _Usage(f"an app's name is 1 to 32 of a-z, 0-9 and -, not {name!r}")
+        raise _Usage(f"Invalid program name {name!r}. Use 1 to 32 lowercase letters, digits or hyphens.")
     with _connect(args) as lamp:
         was = None if args.json else _deployed_already(lamp, name)
         done = lamp._deploy(name, entry, files, size, timeout=args.timeout, always=args.always)
     if was is not None:
-        print(f"replaced the program {name} that was there ({was}); for both, deploy one with --name OTHER", flush=True)
+        print(f"Replaced {name} ({was}). To keep both versions, deploy one with a different --name.", flush=True)
     if args.json:
         _print_json(done)
     else:
@@ -1949,15 +1665,16 @@ def _deploy(args: argparse.Namespace) -> int:
             theirs = library["robot"] if " " in library["robot"] else f"{DISTRIBUTION} {library['robot']}"  # a former distribution's says its name
             print(f"runs with the robot's {theirs}, older than this {__version__}: {library['why']}", flush=True)
     # Its files are there; whether it runs is the bridge's answer to start it, said as it is.
-    trouble = _not_running(done.get("started"), name)
+    target = f" --robot {args.target}" if args.target else ""
+    trouble = _not_running(done.get("started"), name, target)
     if trouble is not None:
         return _fail(FAILED, trouble, args.json)
     if args.json:
         return OK
     if _finished(done.get("started")):
-        print(f"started {name}, and it has finished already (exit 0); pai logs {name} shows what it said")
+        print(f"started {name} and finished successfully (exit 0). Read the output with pai program logs {name}{target}.")
     else:
-        print(f"started {name}; pai logs {name} -f shows what it says")
+        print(f"started {name}. Follow its output with pai program logs {name} -f{target}.")
     return OK
 
 
@@ -1980,7 +1697,7 @@ def _finished(status: Any) -> bool:
     return isinstance(status, dict) and status.get("state") == "finished"
 
 
-def _not_running(status: Any, name: str) -> str | None:
+def _not_running(status: Any, name: str, target: str = "") -> str | None:
     """Why a program the bridge was asked to start isn't running, by the status it answered with
     ({state, pid, last_exit}); None when it runs, has finished (exit 0), or when the answer says
     nothing of it."""
@@ -1989,7 +1706,7 @@ def _not_running(status: Any, name: str) -> str | None:
     state, pid, last = status.get("state"), status.get("pid"), status.get("last_exit")
     if (state == "running" and pid is not None) or _finished(status):
         return None
-    see = f"see pai logs {name}; pai stop {name} stops it while you fix and redeploy"
+    see = f"see pai program logs {name}{target}; pai program stop {name}{target} stops it while you fix and redeploy"
     then = {"restarting": "the bridge will start it again", "stopped": "it is stopped"}.get(_cell(state), f"it is {_cell(state)}")
     if isinstance(last, dict) and last.get("error"):
         return f"the robot couldn't start {name}: {last['error']}; {then}; {see}"
@@ -1999,13 +1716,14 @@ def _not_running(status: Any, name: str) -> str | None:
 
 
 def _apps(args: argparse.Namespace) -> int:
+    target = f" --robot {args.target}" if args.target else ""
     with _connect(args) as lamp:
         found = lamp.apps()
     if args.json or not isinstance(found, list):
         _print_json(found) if args.json else print(_readable(found))
         return OK
     if not found:
-        print("no programs on this robot: pai deploy puts one there")
+        print(f"No programs on this robot. Run pai program deploy main.py{target} to add one.")
         return OK
     now = _now()  # the robot's times are seconds since 1970 by its clock: close to this one
     columns = ("name", "state", "pid", "restarts", "last exit")
@@ -2026,8 +1744,8 @@ def _apps(args: argparse.Namespace) -> int:
     for each in found:
         if isinstance(each, dict) and each.get("state") == "restarting":
             name = _printable(each.get("name", "NAME"))
-            _note(f"{name} is restarting: run pai logs {name} to see why; "
-                  f"pai stop {name} stops restarts while you fix and redeploy")
+            _note(f"{name} is restarting: run pai program logs {name}{target} to see why; "
+                  f"pai program stop {name}{target} stops restarts while you fix and redeploy")
     return OK
 
 
@@ -2142,10 +1860,11 @@ def _app_verb(args: argparse.Namespace, method: str, done: str) -> int:
         answer = getattr(lamp, method)(args.name)
     if args.json:
         _print_json(answer)
-    trouble = _not_running(answer, args.name) if method == "start_app" else None
+    target = f" --robot {args.target}" if args.target else ""
+    trouble = _not_running(answer, args.name, target) if method == "start_app" else None
     if method == "stop_app" and isinstance(answer, dict) and answer.get("state") not in (None, "stopped", "finished"):
         trouble = (f"{args.name} isn't stopped yet: it is {_cell(answer['state'])}; "
-                   f"run pai apps to check again, and pai logs {args.name} to see why")
+                   f"run pai program ls{target} to check again, and pai program logs {args.name}{target} to see why")
     if trouble is not None:  # asked to run it is not running: said as the bridge answered
         return _fail(FAILED, trouble, args.json)
     if not args.json:
@@ -2194,16 +1913,17 @@ def _printable(value: Any) -> str:
     return text if len(text) <= _MOST_SAID else text[: _MOST_SAID - 3] + "..."
 
 
-def _in_lm_words(text: str) -> str:
+def _in_lm_words(text: str, suffix: str = "") -> str:
     """The library's hints, as pai's commands give them."""
-    text = text.replace("pai.topics() lists them", f"pai ls --topics lists them").replace(
-        "pai.services() lists them", f"pai ls --services lists them"
+    text = text.replace("pai.topics() lists them", f"pai topic ls lists them").replace(
+        "pai.services() lists them", f"pai service ls lists them"
     )
     if text.startswith("apps/") and "this virtual lamp deploys no programs" in text:
-        return ("this virtual lamp cannot host programs. Start pai sim in another terminal, "
-                "copy its export ROBOT line here and run pai deploy again")
+        return ("this virtual lamp cannot host programs. Run pai robot new lamp, "
+                "then retry pai program deploy with --robot NAME using the new robot’s name")
     if text.startswith("apps/") and "no app " in text and " is deployed" in text:
-        text += f"; run pai apps for deployed names, or pai deploy PATH to install it"
+        name = text.partition("no app ")[2].partition(" is deployed")[0]
+        return f"No program named {name} is deployed. Run pai program ls{suffix} or pai program deploy PATH{suffix}."
     return text
 
 
@@ -2265,10 +1985,14 @@ def _once(args: argparse.Namespace, run: Callable[[client.Lamp], int]) -> int:
 
 
 def _target(args: argparse.Namespace) -> str:
+    if args.command not in ("robot", "sim"):
+        from . import robot_cli
+        if not args.target and robots.environment():
+            return robots.environment()
+        return robot_cli.resolve(args.target, start=True).address
     target = _destination(args)
     if not target:
-        raise _Usage("which robot? Use --robot NAME, set ROBOT or run pai use NAME; "
-                     "with none, start the simulated one: pai sim --background")
+        raise _Usage("which robot? Run pai robot ls, then choose one with --robot NAME.")
     return target
 
 
@@ -2282,6 +2006,8 @@ def _json_arg(text: str, what: str) -> Any:
     except RecursionError:
         raise _Usage(f"{what} is nested too deeply; use fewer nested arrays or objects") from None
     except ValueError as error:
+        if what == "the frames":
+            raise _Usage("Frames must be a JSON list. Try pai move '[[0,0,0,0,0],[0,0,5,0,0],[0,0,0,0,0]]' --step-ms 800.") from None
         raise _Usage(f"{what} is not JSON ({error}); quote it, such as '{{\"n\": 1}}'") from None
     try:
         # json.loads accepts NaN, Infinity and overflowing exponents. Reject these before
@@ -2300,8 +2026,8 @@ def _print_json(value: Any) -> None:
 
 def _readable(value: Any, indent: str = "", *, whole: bool = False) -> str:
     """A message as plain lines: `key: value`, nested keys indented. Cut short, for a topic's
-    messages (pai echo: a camera frame is its length), unless ``whole``, for a service's answer
-    (pai call): then a list that won't fit a line is an item a line, and only a very long text
+    messages (pai topic sub: a camera frame is its length), unless ``whole``, for a service's answer
+    (pai service call): then a list that won't fit a line is an item a line, and only a very long text
     (base64) is cut."""
     return "\n".join(_lines(value, indent, whole))
 

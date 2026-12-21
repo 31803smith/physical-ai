@@ -5,7 +5,7 @@
 Say "I did it!" and the robot cheers with you:
 a happy move, a bright light and one joyful line.
 
-Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. `pai sim` can check and store folders but omits the permission summary and cannot run the skills.
+Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. The SDK simulator can store folders but omits the permission summary and cannot run the skills.
 
 Make a folder named `celebrate` with these two files.
 
@@ -43,20 +43,10 @@ light = { colour = "yellow", level = 5, for = "20s" }
 say = "Cheer them on in one short, joyful line about what they just did. Then stop, with no question."
 ```
 
-Check and push it:
+Deploy it:
 
 ```sh
-pai skill check celebrate
-```
-
-It prints:
-
-```text
-celebrate 1.0.0: ready to push. It may use: speak, light, body. The voice's model may call it in a conversation, as its function celebrate.
-```
-
-```sh
-pai skill push celebrate
+pai skill deploy celebrate
 ```
 
 It prints:
@@ -66,14 +56,14 @@ pushed celebrate 1.0.0 (on)
   it moves the robot's body; changes the light; speaks and plays sounds
 ```
 
-As in [lesson 2](02-first-skill.md), check `pai call skills/tools` until `celebrate` appears.
+As in [lesson 2](02-first-skill.md), check `pai service call skills/tools` until `celebrate` appears.
 
 **A real robot:** Say **"Hey Lamp, I did it!"**
 
 **Full virtual lamp:** run the function directly.
 
 ```sh
-pai call skills/call '{"name":"celebrate"}'
+pai service call skills/call '{"name":"celebrate"}'
 ```
 
 Look for `ok: true`, the happy move and the light. Without a relay key the simulator returns a prompt instead of speaking.

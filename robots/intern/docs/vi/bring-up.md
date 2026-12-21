@@ -170,14 +170,15 @@ trên thẻ nhớ của nó, và vẫn giữ được khả năng quay về th�
 8. **Từ máy tính**, ghi cùng một robot trong cả hai lệnh:
 
    ```sh
-   pai hello <intern>
-   pai say --robot <intern> "Hello, I am Intern, now on the new OS."
+   pai robot add intern intern.local
+   pai robot use intern
+   pai say --robot intern "Hello, I am Intern, now on the new OS."
    ```
 
    Nếu không ghi tên, `pai` có thể chọn trình mô phỏng hoặc một robot khác đã
    lưu. Máy Mac có thể chặn Python của agent truy cập mạng nội bộ: chuyển tiếp
    cổng của bridge qua SSH (`ssh -N -L 8765:127.0.0.1:8765 <user>@<intern>`) và
-   dùng `127.0.0.1:8765` làm `<intern>` trong cả hai lệnh.
+   dùng `127.0.0.1:8765` thay cho `intern.local` khi thêm robot.
 
 Kết quả quan sát:
 
@@ -187,7 +188,7 @@ Kết quả quan sát:
 - **`pai say`.** Lần đầu trả về `outcome: dropped`, `why: user_interrupted`:
   tiếng ồn trong phòng bị coi là có người nói chen. Lần thử lại vài giây sau,
   cùng robot, trả về `outcome: spoken`.
-- **`pai hello <intern>`** báo lỗi "body/mood failed: no such socket". Bridge
+- **`pai robot use <intern>`** báo lỗi "body/mood failed: no such socket". Bridge
   liệt kê `body/mood` và `body/gaze` dù không có phần thân, nên CLI cố gật đầu
   thay vì báo robot không gật được (bản sửa: #11450).
 - **Name tự nghe chính nó.** Mỗi lần `pai-voice` khởi động lại đều phát lại lời

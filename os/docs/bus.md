@@ -660,7 +660,7 @@ start a job. Here’s how each exchange works.
  │  Mirror        (browser)   │              │           └─▶ pai-body …  │
  └────────────────────────────┘              └────────────────────────────┘
                │                                            ▲
-               └─────────────── pai deploy ─────────────────┘
+               └─────────────── pai program deploy ─────────────────┘
                      your program then runs on the robot, no laptop needed
 ```
 

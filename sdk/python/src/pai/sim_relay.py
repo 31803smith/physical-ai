@@ -1,12 +1,12 @@
-"""``pai sim``'s think fast and think slow on a relay key: with ``PAI_RELAY_KEY`` set, both ask the
+"""``the simulator``'s think fast and think slow on a relay key: with ``PAI_RELAY_KEY`` set, both ask the
 company's relay, as the full virtual lamp's voice and agent do; without one they keep the
 stand-in answers.
 
 The key is found as pai-sim finds it (os/crates/sim/README.md, "Your own voice keys"): an exported
-variable, then ``.env`` in the folder ``pai sim`` started in, then ``~/.lampos/.env``. The
+variable, then ``.env`` in the folder ``the simulator`` started in, then ``~/.lampos/.env``. The
 relay's address counts only from the same place as the key, so a cloned folder's ``.env`` cannot
 send an exported key to its host. The key is never printed, never sent on a redirect and never
-given to a program ``pai deploy`` runs here.
+given to a program ``pai program deploy`` runs here.
 """
 
 from __future__ import annotations
@@ -190,7 +190,7 @@ class Relay:
         if status == 200:
             return None
         if status in (401, 403):
-            return f"pai: the relay refused your key ({status}). Check PAI_RELAY_KEY, then pai sim stop and start it again"
+            return f"pai: the relay refused your key ({status}). Check PAI_RELAY_KEY, then restart the virtual robot"
         why = "did not answer" if status is None else f"answered {status}"
         return f"pai: the relay {why}, so thinking and the relay's voice may not work now"
 

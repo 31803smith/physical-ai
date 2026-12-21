@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from pai import env_agent, env_author_guide
+from pai import env_agent, env_author_guide, env_output, env_robot_guide
 
 
 class RobotGuides(unittest.TestCase):
@@ -40,13 +40,56 @@ class RobotGuides(unittest.TestCase):
             agents.write_text("personal notes", encoding="utf-8")
             self.assertEqual(switch("lamp")[0], "personal notes")
 
+    def test_club_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "dj-club"
+            folder.mkdir()
+            marker = root / ".pai-env.json"
+            brief = root / "PROBLEM.md"
+            (folder / "NOTES.md").write_text(
+                "# Club\n## Reachy Mini · nod\n## Lamp · sweep\n## Shared tips\n", encoding="utf-8")
+            item = {"title": "Set", "problem": "A lamp is the DJ",
+                    "rubric": [{"say": "Keep time with the lamp."}]}
+
+            def switch(kind):
+                digest = env_output.write_guide(folder, marker, "Club", [item], kind=kind)
+                marker.write_text(json.dumps({"guide_sha256": digest}), encoding="utf-8")
+                return brief.read_text(encoding="utf-8")
+
+            reachy = switch("reachy-mini")
+            self.assertIn("Reachy Mini is the DJ", reachy)
+            self.assertIn("Keep time with the lamp.", reachy)
+            self.assertIn("Shared tips", reachy)
+            self.assertIn("nod", reachy)
+            self.assertNotIn("sweep", reachy)
+            lamp = switch("lamp")
+            self.assertIn("A lamp is the DJ", lamp)
+            self.assertIn("sweep", lamp)
+            self.assertNotIn("Reachy Mini", lamp)
+            brief.write_text("personal notes", encoding="utf-8")
+            self.assertEqual(switch("reachy-mini"), "personal notes")
+
+    def test_club_sample_preserves_source(self):
+        facts = {"crate": ["song"], "table": {"your body": "shoulder, elbow"}}
+        sample = env_robot_guide.club_sample(facts)
+        self.assertEqual(sample["crate"], facts["crate"])
+        self.assertIn("body/capabilities", sample["table"]["your body"])
+        self.assertNotIn("shoulder", sample["table"]["your body"])
+        self.assertEqual(facts["table"]["your body"], "shoulder, elbow")
+
     def test_author(self):
         for source in (None, "dj-club"):
-            text = env_author_guide.guide("demo", source, kind="reachy-mini")
-            self.assertIn("pai env open demo --kind reachy-mini", text)
+            text = env_author_guide.guide("demo", source, kind="reachy-mini", robot="pip")
+            self.assertIn("pai env open demo --robot pip", text)
+            self.assertIn("pai env check . --robot pip", text)
+            self.assertIn("pai env fork demo my-copy", text)
             self.assertNotIn("Try this sweep", text)
             self.assertIn("no lamp arm", text)
-        self.assertIn("Try this sweep", env_author_guide.guide("demo"))
+        default = env_author_guide.guide("demo")
+        self.assertIn("Try this sweep", default)
+        self.assertIn("`pai env open demo`", default)
+        self.assertIn("`pai login`", env_agent.instructions(True))
 
     def test_record(self):
         for scene, expected in (({}, "lamp"), ({"robot_kind": "reachy-mini"}, "reachy-mini")):

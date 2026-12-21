@@ -7,7 +7,7 @@ You decide whether to save or share the result.
 
 ## Before you start
 
-Run `pai sim` and open [Mirror](tutorials/cli/08-mirror.md) in your browser.
+Run the SDK simulator and open [Mirror](tutorials/cli/08-mirror.md) in your browser.
 Recording is unavailable in the physical robot view. Use Chrome, Edge or Safari on `localhost` or HTTPS.
 
 ## Record

@@ -1,4 +1,4 @@
-"""The simulated lamp's name and skin, kept on disk in the kit's config folder (beside ``pai use``'s
+"""The simulated lamp's name and skin, kept on disk in the kit's config folder (beside ``pai robot use``'s
 robot), so a new browser shows the same lamp and a program can read its name. ``sim/lamp``:
 ``{}`` reads them; ``{"name": ..., "skin": ...}`` saves them, and with ``"introduce": true`` the lamp
 says its name, the first time they are saved. ``"hears": true`` says the page has the microphone:

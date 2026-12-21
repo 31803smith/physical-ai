@@ -6,7 +6,7 @@ line names the same one. The pages on a branch can describe a newer kit than tha
 which version first has a thing.
 
 **Your lamp.** On current builds the bridge starts after setup on the robot’s own network.
-`pai doctor` compares your kit with the library on your lamp, and `pai deploy` takes yours along when
+`pai robot doctor` compares your kit with the library on your lamp, and `pai program deploy` takes yours along when
 the lamp's is older.
 
 **An app's `min_build`** (in `app.json`) is the oldest lamp build your app runs on, not something the
@@ -24,12 +24,22 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 | `pai hello`, `start.sh` | 0.1.53 |
 | `pai echo --seconds`, `pai mirror` on `pai sim` | 0.1.50 |
 | `say` for think fast and think slow | 0.1.48 |
-| `pai deploy` takes the library along to an older lamp | 0.1.46 |
+| `pai program deploy` takes the library along to an older lamp | 0.1.46 |
 
 ## 0.1.113rc10.dev0 · not released
 
-- Add Reachy Mini for local environment practice. Its first launch fetches the verified
-  upstream model and caches it for later use.
+- Select a named robot with `pai robot use NAME` or `--robot NAME`. A virtual lamp is ready by default.
+  Use `pai robot new reachy-mini desk` to start Reachy Mini. The first start fetches and verifies the upstream model, then caches it locally.
+- Practice FILAMENT and submit runs with either model. Use `pai env fork dj-club my-club`
+  to edit a copy or `pai env open live --robot NAME` for a real robot.
+- Commands now live under `env`, `robot`, `program`, `skill`, `topic` and `service`.
+  The old spellings were removed. Use `pai think` or `pai think --slow` for model calls.
+- `pai login` signs in to the site. The Store still requires its own emailed code on first
+  `pai skill publish`. `pai logout` clears both local sign-ins.
+- The first registry setup keeps the lamp address selected in rc9. Run `pai robot ls` to see its name.
+- In rc9, `pai login` signed in to the Store. It now signs in to the site. Store tokens saved
+  without a Store address require a fresh sign-in. `pai skill check` now validates the Store
+  package with app.json. Deploy robot skills with skill.toml using `pai skill deploy`.
 
 ## 0.1.113rc9 · release candidate 9
 

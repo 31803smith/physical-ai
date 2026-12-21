@@ -1,4 +1,4 @@
-"""The SDK's `lamp skill check FOLDER`, off the lamp, for `pai app check`: a skill folder against the public skill format,
+"""The SDK's `lamp skill check FOLDER`, off the lamp, for `pai skill check`: a skill folder against the public skill format,
 1 or 2 (docs/skill-format.md), before it goes to a lamp or the Store.
 
 It checks what can be checked off the lamp: the folder's files, SKILL.md's

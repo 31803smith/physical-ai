@@ -52,10 +52,11 @@ def test_submit(folder, monkeypatch, capsys, url):
 
     monkeypatch.setattr(site, "request", request)
     monkeypatch.setattr(site.time, "sleep", lambda _: None)
+    monkeypatch.setattr(site.sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr(site.getpass, "getpass", lambda _: "c" * 20)
     opened = []
     monkeypatch.setattr(site.webbrowser, "open", opened.append)
-    assert cli.main(["login", "--site"]) == 0
+    assert cli.main(["login"]) == 0
     assert opened == [target + "/auth/cli"]
     assert (folder / ".config/store.json").stat().st_mode & 0o077 == 0
     assert cli.main(["env", "submit"]) == 0
@@ -65,14 +66,15 @@ def test_submit(folder, monkeypatch, capsys, url):
     assert calls[1:] == [("POST", "/api/submit?environment=photo-booth"), ("GET", "/api/submit/photo-booth/abc")]
     assert cli.main(["env", "submit", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["score"] == 0
-    assert cli.main(["logout", "--site"]) == 0
+    assert cli.main(["logout"]) == 0
     assert not (folder / ".config/store.json").exists()
 
 
 def test_no_upload(folder, monkeypatch):
     monkeypatch.setattr(site, "request", lambda *a: pytest.fail("unexpected request"))
     assert cli.main(["env", "submit"]) != 0
-    assert cli.main(["login", "--site", "--token", "not-a-site-token"]) != 0
+    with pytest.raises(SystemExit, match="2"):
+        cli.main(["login", "--token", "not-a-site-token"])
     (folder / ".pai-env.json").write_text('{"name":"../other"}')
     assert cli.main(["env", "submit"]) != 0
 
@@ -190,7 +192,7 @@ def test_local_logout_even_if_revoke_fails(folder, monkeypatch, capsys, saved):
         raise site.LampError("offline")
 
     monkeypatch.setattr(site, "request", offline)
-    assert cli.main(["logout", "--site"]) == 0
+    assert cli.main(["logout"]) == 0
     assert site.store.saved_token(site.site_account())[0] is None
     assert "Could not confirm revocation" in capsys.readouterr().out
 
@@ -200,9 +202,10 @@ def test_local_logout_even_if_revoke_fails(folder, monkeypatch, capsys, saved):
 def test_bad_exchange_preserves_existing_login(folder, monkeypatch, capsys, response):
     site.store.save_token("x" * 43, site.site_account())
     monkeypatch.setattr(site, "request", lambda *args: response)
+    monkeypatch.setattr(site.sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr(site.getpass, "getpass", lambda _: "c" * 20)
     monkeypatch.setattr(site.webbrowser, "open", lambda _: True)
-    assert cli.main(["login", "--site"]) != 0
+    assert cli.main(["login"]) != 0
     assert "Invalid site sign-in response" in capsys.readouterr().err
     assert site.credential() == "x" * 43
 
@@ -223,7 +226,7 @@ def test_site_and_store_do_not_share_credentials(folder, monkeypatch):
     site.store.save_token("c" * 43, site.site_account())
     assert site.credential() == "c" * 43
     monkeypatch.setattr(site, "request", lambda *args: {})
-    assert cli.main(["logout", "--site"]) == 0
+    assert cli.main(["logout"]) == 0
     assert site.store.saved_token(where)[0] == "a" * 43
     assert site.store.kept_token(where)[0] == "b" * 43
 
@@ -239,3 +242,48 @@ def test_failed_replace_cleans_up_new_credential(folder, monkeypatch):
         site.store.save_token("y" * 43, site.site_account())
     assert site.credential() == "x" * 43
     assert [p.name for p in (folder / ".config").iterdir()] == ["store.json"]
+
+@pytest.mark.parametrize("value", ["", "x" * 20 + "\n", "x" * 21])
+def test_login_reads_one_piped_code_without_console_or_browser(folder, monkeypatch, capsys, value):
+    import io
+    monkeypatch.setattr(site.sys, "stdin", io.StringIO(value + "ignored" if "\n" in value else value))
+    monkeypatch.setattr(site.getpass, "getpass", lambda *_: pytest.fail("console read"))
+    monkeypatch.setattr(site.webbrowser, "open", lambda *_: pytest.fail("browser opened"))
+    calls = []
+
+    def request(method, path, code):
+        calls.append((method, path, code))
+        return {"handle": "tester", "token": "a" * 43}
+
+    monkeypatch.setattr(site, "request", request)
+    result = cli.main(["login", "--json"])
+    valid = value.endswith("\n")
+    assert (result == 0) == valid
+    assert calls == ([("POST", "/api/cli/token", "x" * 20)] if valid else [])
+    out, err = capsys.readouterr()
+    assert "x" * 20 not in out + err and "a" * 43 not in out + err
+
+
+@pytest.mark.parametrize("dry", [True, False])
+def test_submit_after_removing_local_robot(folder, monkeypatch, dry):
+    marker = dict(name="photo-booth", kind="lamp", robot_name="former", robot_id="a" * 32)
+    (folder / ".pai-env.json").write_text(json.dumps(marker))
+    monkeypatch.setattr(site, "credential", lambda: "fake")
+    calls = []
+
+    def request(method, path, token, body=None):
+        calls.append(method)
+        return dict(status="done", run_id="abc", score=1, reasons=[], rank=1)
+
+    monkeypatch.setattr(site, "request", request)
+    assert cli.main(["env", "submit"] + (["--dry-run"] if dry else [])) == 0
+    assert bool(calls) != dry
+    assert cli.main(["env", "submit", "--robot", "former", "--dry-run"]) != 0
+
+
+def test_submit_rejects_nested_projects(folder):
+    nested = folder / "other"
+    nested.mkdir()
+    (nested / ".pai-env.json").write_text("{}")
+    with pytest.raises(ValueError, match="nested environment"):
+        site.pack(folder)

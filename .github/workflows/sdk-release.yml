@@ -52,8 +52,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: the SDK's own dependencies
-        run: python -m pip install -q -e 'sdk/python[test]'
       # Customize's steps for the laptop release (#12096): Mirror first, then the opening pictures,
       # then the check, all with no environments folder named, as a first install has none.
       - name: build Mirror
@@ -62,6 +60,9 @@ jobs:
           unset PAI_ENVIRONMENTS
           npm ci
           npm run build
+      # Editable installation validates the viewer, so build it before installing the SDK.
+      - name: the SDK's own dependencies
+        run: python -m pip install -q -e 'sdk/python[test]'
       - name: the opening pictures (Chrome, on the runner)
         run: |
           unset PAI_ENVIRONMENTS
@@ -189,7 +190,7 @@ jobs:
 
   smoke-js:
     needs: build
-    name: the packed JS package's tests, against the built wheel's pai sim
+    name: the packed JS package's tests, against the built wheel's virtual lamp
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

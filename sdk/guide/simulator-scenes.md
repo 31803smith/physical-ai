@@ -1,23 +1,20 @@
 # Play a moment on your virtual lamp
 
-Choose a place, then play a short scene there. For a first run, try the desk greeter.
-Sam stops by during a design review and leaves a message for you.
+Try [local practice](environments.md) for a complete environment with a starter.
+To play a built-in scene directly, select a virtual robot and use its simulator services.
 
 ```sh
-pai sim --background
-pai mirror
-pai sim scene open-office
-pai sim play desk-greeter --speed 2 --example --check
+pai robot new lamp studio
+pai robot use studio
+pai service call sim/scene '{"scene":"open-office"}'
+pai service call sim/play '{"moment":"desk-greeter","speed":2,"example":true}'
+pai topic sub sim/stage
 ```
 
-At double speed the visit takes 18 seconds. The terminal prints room actions and
-the goals the lamp met or missed. With `--check`, a missed goal gives a nonzero
-exit code. Leave off `--example` to test your own connected program.
-
-Run `pai sim scene` to see all places and `pai sim play` to see the moments
-in the current place. From a second terminal, `pai sim play stop` returns the
-room to rest. Changing the scene also ends playback. If you have several
-simulators open, add `--port` with the port from `pai sim status`.
+Sam stops by during a design review. Watch the stage messages and press Ctrl-C
+to stop listening. Send `{}` to `sim/scene` or `sim/play` to list places or moments.
+To end playback early run `pai service call sim/play '{"stop":true}'`.
+The examples below are for a virtual robot only.
 
 | Place | Moment | What happens |
 | --- | --- | --- |
@@ -40,16 +37,16 @@ simulators open, add `--port` with the port from `pai sim status`.
 ## Try one input
 
 ```sh
-pai sim people 1
-pai sim hear "Hey Lamp, are you there?"
-pai sim hear knock
-pai sim touch push
-pai sim air stuffy
+pai service call sim/sense '{"sense":"people","value":"1"}'
+pai service call sim/sense '{"sense":"hear","value":"Hey Lamp, are you there?"}'
+pai service call sim/sense '{"sense":"hear","value":"knock"}'
+pai service call sim/sense '{"sense":"touch","value":"push"}'
+pai service call sim/sense '{"sense":"air","value":"stuffy"}'
 ```
 
 Publishing a sense yourself takes over that topic until the next scene or Play.
 Use the regular simulator for scenes. The `--fast` test bridge skips the room clock
-and player. For faster playback, choose a speed from 0.1 to 100 with `--speed`.
+and player. Set `speed` in the `sim/play` request to change playback speed.
 
 ## Follow room time
 
@@ -97,8 +94,8 @@ Save this as `my-desk.json`. It adds a moment to an existing place.
 ```
 
 ```sh
-pai sim scene ./my-desk.json
-pai sim play knock-at-the-desk --check
+pai service call sim/scene "$(cat ./my-desk.json)"
+pai service call sim/play '{"moment":"knock-at-the-desk"}'
 ```
 
 The greeting goal needs a response from your program. A custom file only

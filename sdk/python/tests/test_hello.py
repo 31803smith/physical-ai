@@ -1,4 +1,4 @@
-"""pai hello, the first thing to run: the robot named nods once; with no name it says what it finds on
+"""pai robot info, the first thing to run: the robot named nods once; with no name it says what it finds on
 this network and moves nothing."""
 
 from __future__ import annotations
@@ -38,73 +38,21 @@ def nods(bridge) -> list:
     return [request for service, request in bridge.calls if service == "body/mood"]
 
 
-def test_the_one_lamp_here_is_named_and_not_moved(capsys, monkeypatch, body):
-    bridge, _, at = body
-    monkeypatch.setattr(cli, "_lamps_here", lambda: [("lamp-1a2b.local", at)])
-    code, out, err = run_cli(capsys, "hello")
-    assert code == 2
-    assert err == "Saying hello... failed\n\n  No robot moved.\n  Match the name on your label:\n  lamp-1a2b\n\nTry:\n  pai hello lamp-1a2b\n"
-    assert "export ROBOT" not in out + err
-    assert nods(bridge) == []
-    code, out, _ = run_cli(capsys, "hello", "--json")
-    assert code == 2 and json.loads(out)["exit"] == 2 and nods(bridge) == []
-
-
-def test_installer_discovery_does_not_select_or_move_a_robot(capsys, monkeypatch, body):
-    bridge, _, at = body
-    monkeypatch.setenv("ROBOT", at)
-    monkeypatch.setattr(cli, "_lamps_here", lambda: [("lamp-1a2b.local", at)])
-    monkeypatch.setattr(cli.robots, "save", lambda *_: pytest.fail("discovery saved a choice"))
-    code, out, err = run_cli(capsys, "robots", "--json")
-    assert code == 0 and not err
-    assert [robot["name"] for robot in json.loads(out)] == ["lamp-1a2b.local"]
-    assert nods(bridge) == []
-
-
-def test_a_lamp_named_nods_once(capsys, monkeypatch, body):
-    bridge, _, at = body
-    monkeypatch.setattr(cli, "_lamps_here", lambda: pytest.fail("looked along the network"))
-    code, out, _ = run_cli(capsys, "hello", at)
-    assert code == 0
-    assert out.splitlines()[:2] == ["Saying hello to your virtual lamp... done", ""]
-    assignment = f"$env:ROBOT = '{at}'" if sys.platform == "win32" else f"export ROBOT={at}"
-    assert assignment in out
+def test_registry_reads_never_nod_and_selection_does(capsys, body):
+    bridge, _, address = body
+    from conftest import registered
+    name = registered(address)
+    assert run_cli(capsys, "robot", "ls")[0] == 0
+    code, out, err = run_cli(capsys, "robot", "info", name, "--json")
+    assert code == 0 and json.loads(out)["address"] == address
+    assert not err and not nods(bridge)
+    assert run_cli(capsys, "robot", "use", name)[0] == 0
     assert len(nods(bridge)) == 1 and nods(bridge)[0]["gesture"] == "nod"
 
 
-def test_a_lamp_named_is_not_looked_for(capsys, monkeypatch, body):
-    bridge, _, at = body
-    monkeypatch.setattr(cli, "_lamps_here", lambda: pytest.fail("looked along the network"))
-    code, out, _ = run_cli(capsys, "hello", at, "--json")
-    assert code == 0 and json.loads(out) == {"robot": at, "address": at, "moved": True}
-    monkeypatch.setenv("ROBOT", at)
-    assert run_cli(capsys, "hello")[0] == 0
-    assert len(nods(bridge)) == 2
-
-
-def test_several_lamps_and_none_moves(capsys, monkeypatch, body):
-    bridge, _, at = body
-    monkeypatch.setattr(cli, "_lamps_here", lambda: [("lamp-1a2b.local", at), ("lamp-3c4d.local", at)])
-    code, _, err = run_cli(capsys, "hello")
-    assert code == 2
-    assert err == ("Saying hello... failed\n\n  No robot moved.\n  Match the name on your label:\n"
-                   "  lamp-1a2b\n  lamp-3c4d\n\nTry:\n  pai hello lamp-xxxx\n")
-    assert nods(bridge) == []
-
-
-def test_no_lamp_points_to_the_network_and_simulator(capsys, monkeypatch):
-    monkeypatch.setattr(cli, "_lamps_here", lambda: [])
-    code, _, err = run_cli(capsys, "hello")
-    assert code == 3
-    assert "robot's Wi-Fi" in err and err.endswith("Try:\n  pai sim --background\n")
-    assert "Connect SDK" not in err
-
-
-def test_a_nod_the_body_drops_is_not_said_as_done(capsys, monkeypatch):
-    with closing(lamp_bridge()) as bridge:
-        FakeBody(bridge, drop=True)
-        code, out, err = run_cli(capsys, "hello", f"127.0.0.1:{bridge.port}")
-    assert code == 1 and "done" not in out and err.startswith("Saying hello... failed")
+def test_unknown_name_never_moves_a_neighbour(capsys, body):
+    assert run_cli(capsys, "robot", "use", "unknown")[0] == 2
+    assert not nods(body[0])
 
 
 def test_the_neighbours_are_this_computers_own_network_by_its_prefix(monkeypatch):

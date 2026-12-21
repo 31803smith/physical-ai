@@ -1,7 +1,6 @@
 """Validate and play public practice data. Never submit a program."""
 from __future__ import annotations
 
-import argparse
 from contextlib import closing
 import json
 import math
@@ -24,13 +23,11 @@ def register(subparsers):
     cmd = subparsers.add_parser("check", help="check an environment source folder",
                                  description="Run pai env check environments/my-place to check the source and run both examples locally. Only check code you trust.")
     cmd.add_argument("folder", type=Path, nargs="?", default=Path("."), help="environment source folder (default: .)")
-    cmd.add_argument("--kind", help="check one supported robot (default: every robot in environment.json)")
     cmd.add_argument("--speed", type=float, default=1, help="practice speed, 0.1 to 100 (default 1)")
     cmd.add_argument("--write-physics", action="store_true", help="update physics.json from the kit geometry before practice")
     cmd.add_argument("--write-picture", action="store_true", help="replace picture.jpg with the opening view from Chrome")
     cmd.add_argument("--require-render", action="store_true", help="fail if Chrome cannot draw the environment")
     cmd.add_argument("--require-score", action="store_true", help="require a score comparison between good.py and weak.py")
-    cmd.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the checks and example results as JSON")
     cmd.set_defaults(run=run)
 
 
@@ -79,7 +76,7 @@ def _allowed(path, folder):
 def _validate(folder, kind=None):
     name = folder.name
     if not sim_files.valid_id(name):
-        raise ValueError("Use lowercase words separated by hyphens for the folder name")
+        raise ValueError("Name the folder with lowercase words separated by hyphens.")
     for path in folder.rglob("*"):
         if path.is_symlink():
             raise ValueError(f"Unexpected symlink: {path}")
@@ -119,12 +116,12 @@ def _validate(folder, kind=None):
     if job.get("room") != name or job.get("starter") != "starter/" or not isinstance(job.get("facts"), dict):
         raise ValueError(f"challenge.json needs room {name}, starter/ and a facts object")
     if not isinstance(job.get("practice"), list) or not job["practice"]:
-        raise ValueError("challenge.json needs at least one practice moment")
+        raise ValueError("Add at least one practice scenario to challenge.json.")
     seen = set()
     cases = []
     for base in job["practice"]:
         if not isinstance(base, dict) or not sim_files.valid_id(base.get("name")) or base["name"] in seen:
-            raise ValueError("Each practice moment needs a unique lowercase name")
+            raise ValueError("Give each practice scenario a unique lowercase name.")
         seen.add(base["name"])
         variants = base.get("variants", [])
         if not isinstance(variants, list) or not all(isinstance(v, dict) for v in variants):
@@ -290,15 +287,23 @@ def _print_geometry(geometry):
 
 
 def run(args):
-    if args.target or not 0.1 <= args.speed <= 100:
+    if not 0.1 <= args.speed <= 100:
         raise ValueError("Use a local folder and a speed from 0.1 to 100")
     folder = args.folder.resolve()
     if (folder / "environment.json").is_symlink():
         raise ValueError("Unexpected symlink: environment.json")
-    info = data.read(folder / "environment.json")
-    kinds = [args.kind] if getattr(args, "kind", None) is not None else data.robot_kinds(info)
+    if not (folder / "environment.json").is_file():
+        if (folder / ".pai-env.json").is_file():
+            raise ValueError("This is a working folder. Run pai env test here. Use pai env check on the source folder containing environment.json.")
+        raise ValueError(f"No environment.json in {folder}. Run pai env check on an environment source folder.")
+    try:
+        info = data.read(folder / "environment.json")
+    except OSError as error:
+        raise ValueError(f"Cannot read environment.json in {folder}: {error}") from error
+    from . import robot_cli
+    kinds = [robot_cli.resolve(args.target).model] if args.target else data.robot_kinds(info)
     if len(kinds) > 1 and (args.write_picture or args.write_physics):
-        raise ValueError("Choose --kind for the robot whose opening picture or physics you want to save.")
+        raise ValueError("Choose --robot NAME for the robot whose opening picture or physics you want to save.")
     reports, errors = [], []
     for kind in kinds:
         try:
@@ -320,7 +325,7 @@ def _check_robot(args, folder, kind):
     results = []
     failures = []
     try:
-        print("Only check environments you trust. This runs room code in a browser and Python examples "
+        print("Only check environments you trust. This runs the environment’s code in a browser and Python examples "
               "with your permissions. The browser and optional scoring command inherit your environment.",
               file=sys.stderr, flush=True)
         from . import env_render, env_room
@@ -347,12 +352,12 @@ def _check_robot(args, folder, kind):
             print(render["message"], flush=True)
             if "geometry" in render:
                 _print_geometry(render["geometry"])
-            print(f"{folder.name}: verified {folder / 'picture.jpg'} ({size[0]}×{size[1]} JPEG). {len(cases)} practice variation(s).")
+            print(f"{folder.name}: verified {folder / 'picture.jpg'} ({size[0]}×{size[1]} JPEG). {len(cases)} practice variation{'s' if len(cases) != 1 else ''}.")
         for index, (scene, moment, facts, item) in enumerate(cases):
             scores = {}
             for program in ("good", "weak"):
-                if not args.json:
-                    print(f"Practice {index} · {moment['title']} · {program}.py", flush=True)
+                print(f"Practice {index} · {moment['title']} · {program}.py",
+                      file=sys.stderr if args.json else sys.stdout, flush=True)
                 goals, record = _play(folder / f"examples/{program}.py", scene, moment, facts, args.speed)
                 source, scores[program] = _score(item, goals, record)
             if scores["good"] is None:

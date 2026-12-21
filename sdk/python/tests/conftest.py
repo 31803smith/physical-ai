@@ -172,6 +172,9 @@ def no_default_lamp(monkeypatch, tmp_path):
     # Never discover the developer's running simulator or saved robot during a test.
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("PAI_HOME", str(tmp_path / "pai-config"))
+    monkeypatch.delenv("PAI_ROBOT_ID", raising=False)
+    monkeypatch.delenv("PAI_ROBOT_MODEL", raising=False)
     pai._default = None
     monkeypatch.setattr(pai.client, "_move_names", set())
     # This process's run as a fresh program has it, its nonce known to the tests, its lights
@@ -230,3 +233,13 @@ def club_folder(tmp_path):
     write("challenge.json", dict(room="dj-club", practice=[
         dict(name="set", title="Practice", lasts=202, steps=steps, facts=dict(crate=crate))]))
     return folder
+
+
+def registered(address):
+    """Give each test bridge a stable CLI name without probing it before the test."""
+    from pai import robots
+    with robots.registry() as db:
+        for name, item in db["robots"].items():
+            if item.get("host") == address:
+                return name
+        return robots.add(db, "lamp", host=address)

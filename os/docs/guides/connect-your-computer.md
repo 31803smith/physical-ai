@@ -2,7 +2,7 @@
 
 These steps apply to paired control on port 7731. The [public SDK](../../../sdk/README.md)
 uses the bridge on port 8765, open by default after setup to any computer
-on the lamp's network. Use `pai robots` and `pai doctor` for the SDK.
+on the lamp's network. Use `pai robot ls` and `pai robot doctor` for the SDK.
 No pairing code or approval is required for that connection.
 
 Pairing takes about five minutes. The whole protocol is in

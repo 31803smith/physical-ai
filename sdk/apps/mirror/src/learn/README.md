@@ -34,5 +34,5 @@ On the kit simulator, the Parts view starts with **Try in the simulator**:
 a clap, someone arriving or leaving, and stuffy or fresh air, one click each.
 The same buttons sit on the Microphones, Camera and Air sensors cards, beside
 the live reading they change. These use
-the same `sim/sense` service as `pai sim`. The shared device switches also
+the same `sim/sense` service as the SDK simulator. The shared device switches also
 control whether Learn can run camera, microphone and speaker examples.

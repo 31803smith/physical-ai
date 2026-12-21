@@ -1,4 +1,4 @@
-"""pai sim --programs-by: the simulator's programs run through a host (pai sim programs), as the host's
+"""python -m pai.sim_worker --programs-by: the simulator's programs run through a host (python -m pai.sim_worker programs), as the host's
 user, with the host's HOME, USER, LOGNAME and TMPDIR. Here host and simulator are one user (a test can't
 switch users); the host's check of who asks is tested with a user it isn't told to take."""
 
@@ -175,9 +175,9 @@ def test_the_simulator_ending_ends_its_programs_and_a_host_gone_hangs_nothing(ho
 
 
 def test_pai_sim_programs_needs_a_socket(capsys):
-    from pai import cli
+    from pai import sim_worker, cli
 
-    assert cli.main(["sim", "programs"]) != 0
+    assert sim_worker.main(["programs"]) != 0
 
 
 def test_a_refusal_is_read_though_the_request_could_not_all_be_sent(host, tmp_path):

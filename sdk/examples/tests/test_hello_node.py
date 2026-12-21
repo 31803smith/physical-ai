@@ -52,7 +52,7 @@ def test_hello_lists_listens_calls_and_publishes(bridge):
 def test_hello_says_so_when_no_lamp_answers():
     run = subprocess.run([node, str(HELLO)], env={"ROBOT": "127.0.0.1:1"}, capture_output=True, text=True, timeout=20)
     assert run.returncode == 1
-    assert run.stderr == "no robot at ws://127.0.0.1:1: run pai doctor\n"
+    assert run.stderr == "no robot at ws://127.0.0.1:1: run pai robot doctor\n"
 
 
 @pytest.mark.skipif(not node or node_major() < 22, reason="needs Node 22 or newer")

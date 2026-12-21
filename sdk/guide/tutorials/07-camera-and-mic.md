@@ -9,9 +9,9 @@ Read one of each.
 
 Finish [Topics](02-topics.md).
 
-On `pai sim` you will see a positive JPEG byte count, then
+On the SDK simulator you will see a positive JPEG byte count, then
 `No microphone samples. Check your input or use the full virtual lamp.` That is expected, not a fault.
-`pai sim` sends a picture (its test card, or your webcam once you pick the room **This computer**, marked LIVE, in
+The SDK simulator sends a picture (its test card, or your webcam once you pick the room **This computer**, marked LIVE, in
 Mirror's Change room) but never sound on `mic1/audio`.
 Mirror's microphone button (the microphone icon) doesn't send sound either: in that room it turns what you say into
 words on `voice/heard`, and only with a relay key set. Without a relay key, Mirror's microphone hears nothing.
@@ -60,7 +60,7 @@ with pai.connect(timeout=5):
 
 ## Check
 
-With `pai sim`, expect a positive JPEG byte count followed by
+With the SDK simulator, expect a positive JPEG byte count followed by
 `No microphone samples. Check your input or use the full virtual lamp.`
 That is a successful run: the simulator sends an image and no audio.
 

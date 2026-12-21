@@ -23,7 +23,7 @@ SDK = REPO / "os" / "crates" / "tasks" / "script-helper" / "src"
 pytestmark = pytest.mark.skipif(not (SDK / "lampos" / "app.py").is_file(), reason="the SDK is not beside this copy")
 
 # The SDK's words for its own commands, where the kit names pai's.
-_SDK_WORDS = (("the robot ", "the lamp "), ("the robot's", "the lamp's"), ("`pai app ", "`lamp app "), ("`pai skill push`", "`lamp skill push`"), ("`pai login`", "`lamp login`"),
+_SDK_WORDS = (("the robot ", "the lamp "), ("the robot's", "the lamp's"), ("remove the files field. The SDK generates it during packaging.", "files is written by `lamp app pack`, not kept in app.json"), ("`pai skill deploy`", "`lamp skill push`"), ("`pai login`", "`lamp login`"),
               ("'physical-ai-sdk[check]'", "'lampos[check]'"))
 
 _RUN_SDK = """

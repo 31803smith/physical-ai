@@ -17,11 +17,16 @@ mkdir -p "$HOME" "$work/dev"
 cd "$work/dev"
 python -m pip check
 pai --help >/dev/null
-pai env --help >/dev/null
+for group in env robot program skill topic service; do
+  pai "$group" --help >/dev/null
+done
+pai env fork --help >/dev/null
+pai env open live --help >/dev/null
+pai robot ls --json >/dev/null
 got=$(python -c 'import pai; print(pai.__version__)')
 [ "$got" = "$version" ] || { echo "::error::pai is $got, not $version"; exit 1; }
 # The wheel carries Mirror's built viewer and the editable dj-club, which a plain source install
-# lacks (the Mirror PM's outside-developer check on d0bade6afd): pai sim serves them from pai/mirror.
+# lacks (the Mirror PM's outside-developer check on d0bade6afd): the virtual robot serves them from pai/mirror.
 python - <<'PYCHECK'
 import pai
 from pathlib import Path
@@ -55,6 +60,6 @@ timeout 300 pai env open dj-club --no-open
 
 # The fork starts from the wheel's editable dj-club; --require-render draws its room in 3D with the
 # installed viewer in Chrome, so dj-club's room and the viewer are both proven here.
-pai env new my-club --from dj-club --directory "$work/dev"
+pai env fork dj-club my-club --directory "$work/dev"
 timeout 900 pai env check "$work/dev/my-club" --require-render
 echo "smoke passed: dj-club listed, 15 with --all, dj-club opened, the fork rendered"

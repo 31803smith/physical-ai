@@ -6,7 +6,7 @@ yours. Each says what it uses: a Physical Skill's steps, or topics and services 
 is `light/request` and `pai.say` is `voice/say` ([all the helpers](concepts.md#python-helpers)).
 
 All but 11 also run on the [simulated lamp](../README.md#1-set-up), where the brains answer fixed lines and you
-call a skill with `pai call skills/call`. `pai deploy` (18) works on `pai sim` too.
+call a skill with `pai service call skills/call`. `pai program deploy` (18) works on the SDK simulator too.
 
 ## No code: Physical Skills
 

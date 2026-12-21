@@ -1,7 +1,8 @@
-"""pai sim writes what the robot does, and refuses a body/mood or body/gaze the body would drop."""
+"""python -m pai.sim_worker writes what the robot does, and refuses a body/mood or body/gaze the body would drop."""
 
 from __future__ import annotations
 
+from conftest import registered
 import base64
 import contextlib
 import getpass
@@ -159,15 +160,14 @@ def test_lm_mirror_over_ssh_gives_the_tunnel_line(sim, monkeypatch, capsys):
     bridge, _ = sim
     monkeypatch.setenv("SSH_CONNECTION", "192.0.2.7 50000 192.0.2.10 22")
     monkeypatch.setattr(getpass, "getuser", lambda: "you")
-    assert cli.main(["mirror", "--no-open", "--robot", f"127.0.0.1:{bridge.port}"]) == 0
+    assert cli.main(["env", "open", "live", "--no-open", "--robot", registered(f"127.0.0.1:{bridge.port}")]) == 0
     said = capsys.readouterr()
-    assert f"ssh -L {bridge.port}:127.0.0.1:{bridge.port} you@192.0.2.10" in said.err
-    both = io.StringIO()  # one terminal: the tunnel line comes before the address
-    with contextlib.redirect_stdout(both), contextlib.redirect_stderr(both):
-        assert cli.main(["mirror", "--no-open", "--robot", f"127.0.0.1:{bridge.port}"]) == 0
-    assert both.getvalue().index("ssh -L") < both.getvalue().index(f"\nhttp://127.0.0.1:{bridge.port}/")
+    from urllib.parse import urlsplit
+    url = said.out.split("Viewer: ")[1].splitlines()[0]
+    port = urlsplit(url).port
+    assert f"ssh -L {port}:127.0.0.1:{port} you@192.0.2.10" in said.err
     monkeypatch.delenv("SSH_CONNECTION")
-    assert cli.main(["mirror", "--no-open", "--robot", f"127.0.0.1:{bridge.port}"]) == 0
+    assert cli.main(["env", "open", "live", "--no-open", "--robot", registered(f"127.0.0.1:{bridge.port}")]) == 0
     assert "ssh -L" not in capsys.readouterr().err
 
 

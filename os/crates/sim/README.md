@@ -28,9 +28,9 @@ target/debug/pai-sim run ~/.lampsim/b --kit
 Leave that terminal running. In another terminal with the SDK installed, run
 
 ```sh
-export ROBOT=127.0.0.1:8765
-pai doctor
-pai hello
+pai robot add native-sim 127.0.0.1:8765
+pai robot doctor native-sim
+pai robot use native-sim
 ```
 
 Use the port printed at startup if you chose a different kit port.
@@ -55,7 +55,7 @@ and read `LAMP_` settings. The source commands below use `pai-sim` and
 `PAI_` settings. Keep the archive names and flags printed by the installer.
 
 Use Apple silicon or x86-64 Linux for Physical Skills. On Intel Macs, use a supported
-computer or a real lamp. The smaller `pai sim` can check a skill folder but cannot run it.
+computer or a real lamp. The SDK simulator can check a skill folder but cannot run it.
 
 On a minimal Debian 12 system, install `curl`, `ca-certificates` and `libasound2` first.
 Ubuntu 24.04 calls the sound library `libasound2t64`. Stop any other simulator using
@@ -72,22 +72,22 @@ curl -fsSL https://raw.githubusercontent.com/autonomous-ai/physical-ai/main/os/t
 ```
 
 Wait for the simulator to print the address. In a second terminal with the
-[Python kit installed](../../../sdk/README.md#1-set-up), run the `export ROBOT=` line it prints.
+[Python kit installed](../../../sdk/README.md#1-set-up), register that address and select the simulator. If you already registered the same address, skip the first command.
 
 ```sh
-export ROBOT=127.0.0.1:8765
-pai hello
+pai robot add native-sim 127.0.0.1:8765
+pai robot use native-sim
 ```
 
 A nod confirms the connection. You can now [run a skill](../../../sdk/guide/tutorials/skills/01-on-your-lamp.md).
 Browser camera and microphone access are optional for these commands. Open the page
-the simulator prints only if you want those inputs. For `pai deploy`, use the Python
-kit’s `pai sim` instead. This bundle does not host deployed programs.
+the simulator prints only if you want those inputs. For `pai program deploy`, use the Python
+kit’s simulator instead. This bundle does not host deployed programs.
 
 `bash -s -- --mujoco` runs the lamp's body in MuJoCo (`tools/mujoco`). The first use downloads the world and its model (about 11 MB), `uv`
 if there is none, and a Python with pinned, hashed packages (about 40 MB), all under `~/.cache/lampos-sim`; if any of it cannot be had the
 lamp starts with its plain body and says so. `camera/jpeg` is then the simulated head camera. Your own camera, turned on in the page, is
-shown on the room's front wall while a program is looking (`pai mirror`'s camera pane is one), so the head camera sees you. Where nothing can be drawn, your camera is the lamp's view directly. Drawing needs EGL or
+shown on the room's front wall while a program is looking (`pai env open live`'s camera pane is one), so the head camera sees you. Where nothing can be drawn, your camera is the lamp's view directly. Drawing needs EGL or
 OSMesa on Linux (`libegl1` or `libosmesa6`); without, the physics still runs. On macOS the drawing is not yet tried on
 a real Mac (a CI runner, with no GPU, cannot).
 
@@ -137,7 +137,7 @@ starts, and, if the body still ends at start, prints its reason (the last line o
 |---|---|
 | `--bin-dir BIN` | where `pai-body` and `pai-control` are (default: beside `pai-sim`) |
 | `--listen ADDR` | the door's address (default `127.0.0.1:7731`) |
-| `--kit`, `--kit=PORT` | starts the real `pai-bridge` (it must be in `--bin-dir`), the developer kit's door for `pai` and `import pai`, on 127.0.0.1:8765 or PORT with no pairing: `export ROBOT=127.0.0.1:8765`. Its sockets are links in `DIR/kit-run`, so nothing under `/run` is needed; its `camera/jpeg` takes the stand-in eyes' `camera/image` frames, their folder linked at `DIR/kit-run/pai-eyes-image`. It is given the kit's switch pai-control reads (`--kit-flag DIR/kit-switch/on/developer.conf`, on) and the sim's boot id (`--boot-id`): as on a lamp, `camera/jpeg` reads the camera only while that switch is on and the lamp is not private (`voice/privacy`), and sends a frame only within a second of the ring saying it drew the camera's mark the bridge asks (`light/mark`, `bridge:camera`), which the ring stand-in says for every asker's mark. With `--camera` that mark, like a computer's, opens the host's camera while a kit program reads `camera/jpeg`. It deploys no programs here (any local process could then run code as you). With it, `pai-actions` (if it is in `--bin-dir`) answers `actions/call`, `pai-schedule` (timers and reminders), `pai-expression` (`expression/state`) and `pai-controls` (`controls/state`) run where they are there too, think fast and think slow are stand-ins that answer a fixed line each (no model or agent is asked; think slow's not with `--tasks`), with no camera asked for `camera/jpeg` is `pai sim`'s still test picture (said by the stand-in eyes on `camera/image` twice a second while a kit program reads the camera, and with `--page` while no page holds a camera, and removed the moment it stops: while the kit watches it is the simulated lamp's camera picture for every reader, pai-control's snapshot and stream and the voice's look too), and with no microphone asked for `mic1/audio` is silence (neither opens the host's). `eyes/who` answers as eyes that know nobody, except while `--faces=who` recognises (the kit is then not led to the faces kept). The container starts its own (with the same `--kit-flag`) and does not pass `--kit`; its `eyes/who` is `pai-sim kit-who BUS`, the same stand-in on the bus alone. The lamp says "up" once the door takes a connection, and ends if the bridge ends |
+| `--kit`, `--kit=PORT` | starts the real `pai-bridge` (it must be in `--bin-dir`), the developer kit's door for `pai` and `import pai`, on 127.0.0.1:8765 or PORT with no pairing: `export ROBOT=127.0.0.1:8765`. Its sockets are links in `DIR/kit-run`, so nothing under `/run` is needed; its `camera/jpeg` takes the stand-in eyes' `camera/image` frames, their folder linked at `DIR/kit-run/pai-eyes-image`. It is given the kit's switch pai-control reads (`--kit-flag DIR/kit-switch/on/developer.conf`, on) and the sim's boot id (`--boot-id`): as on a lamp, `camera/jpeg` reads the camera only while that switch is on and the lamp is not private (`voice/privacy`), and sends a frame only within a second of the ring saying it drew the camera's mark the bridge asks (`light/mark`, `bridge:camera`), which the ring stand-in says for every asker's mark. With `--camera` that mark, like a computer's, opens the host's camera while a kit program reads `camera/jpeg`. It deploys no programs here (any local process could then run code as you). With it, `pai-actions` (if it is in `--bin-dir`) answers `actions/call`, `pai-schedule` (timers and reminders), `pai-expression` (`expression/state`) and `pai-controls` (`controls/state`) run where they are there too, think fast and think slow are stand-ins that answer a fixed line each (no model or agent is asked; think slow's not with `--tasks`), with no camera asked for `camera/jpeg` is the SDK simulator's still test picture (said by the stand-in eyes on `camera/image` twice a second while a kit program reads the camera, and with `--page` while no page holds a camera, and removed the moment it stops: while the kit watches it is the simulated lamp's camera picture for every reader, pai-control's snapshot and stream and the voice's look too), and with no microphone asked for `mic1/audio` is silence (neither opens the host's). `eyes/who` answers as eyes that know nobody, except while `--faces=who` recognises (the kit is then not led to the faces kept). The container starts its own (with the same `--kit-flag`) and does not pass `--kit`; its `eyes/who` is `pai-sim kit-who BUS`, the same stand-in on the bus alone. The lamp says "up" once the door takes a connection, and ends if the bridge ends |
 | `pai-sim code DIR [--grants a,b]` | a pairing code; the grants default to every one (body, light, speak, speech, look, hear, sound, skills, air, device, camera, microphone, speaker, notes), so say `--grants` for fewer |
 | `--camera=always` | the host camera (ffmpeg) is open for the lamp's whole life, as the eyes' is; the host camera light stays on. `--camera` opens it only while a computer's camera mark is on the ring (a mark seen in the last 1.5 s counts) and keeps it open 10 s after that, so it closes about 10 to 11.5 s after the mark is let go (pai-sim passes pai-control's `--camera-opens-on-demand`, docs/control.md "The camera"): the host camera light means someone is looking; snapshots and streams wait up to 3 s for the first frame |
 | (with `--real-voice=second`; `--models DIR`) | the voice's same-voice check, as the product's unit sets it (`PAI_SAME_VOICE_MODEL`, `PAI_SAME_VOICE_FOR=services`, `PAI_JOIN_SAME_VOICE=on`): a line plainly in another voice than the conversation's is no part of it, and one person's cut words join. Its prints stay in the voice's memory and are never written. With one speaker nothing differs from a run without it |

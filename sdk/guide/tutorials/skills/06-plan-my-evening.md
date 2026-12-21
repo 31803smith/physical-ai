@@ -5,7 +5,7 @@
 A Physical Skill that thinks slow: it hands a task to the robot's agent, which runs the skill's script.
 A minute or so later, the robot tells you the plan.
 
-Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. `pai sim` can check and store folders but omits the permission summary and cannot run the skills.
+Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. The SDK simulator can store folders but omits the permission summary and cannot run the skills.
 
 Make a folder named `evening-plan` with these two files and a small script.
 
@@ -79,20 +79,10 @@ for kind, choices in IDEAS.items():
     print(f"To {kind}: {random.choice(choices)}.")
 ```
 
-Check and push it:
+Deploy it:
 
 ```sh
-pai skill check evening-plan
-```
-
-It prints:
-
-```text
-evening-plan 1.0.0: ready to push. It may use: speak, light. The voice's model may call it in a conversation, as its function evening_plan. It hands one task to the robot's agent, "Plan my evening in three short steps", running scripts/main.py, and the robot tells the agent's answer when it is ready.
-```
-
-```sh
-pai skill push evening-plan
+pai skill deploy evening-plan
 ```
 
 It prints:
@@ -102,14 +92,14 @@ pushed evening-plan 1.0.0 (on)
   it changes the light; speaks and plays sounds
 ```
 
-As in [lesson 2](02-first-skill.md), check `pai call skills/tools` until `evening_plan` appears.
+As in [lesson 2](02-first-skill.md), check `pai service call skills/tools` until `evening_plan` appears.
 
 **A real robot:** Say **"Hey Lamp, plan my evening."** In the robot's quiet hours, the plan waits until they end.
 
 **Full virtual lamp:** run the function directly.
 
 ```sh
-pai call skills/call '{"name":"evening_plan"}'
+pai service call skills/call '{"name":"evening_plan"}'
 ```
 
 Look for `ok: true` and a `next` instruction. This confirms the request. The simulator does not produce a plan.

@@ -4,7 +4,7 @@ Mirror shows your robot, what it senses and how it responds to your code.
 Start with a simulated room. You can try it without a webcam or microphone.
 
 1. **Open the simulator.** With the [PhysicalAI SDK for Python](../python-setup.md) installed, run
-   `pai sim --background`, then `pai mirror`. A green dot beside the robot’s name
+   `pai env open dj-club`. A green dot beside the robot’s name
    means Mirror is connected. Hover over the name to check the address.
 2. **Look around.** Drag the scene to orbit and scroll to zoom. Open **Learn → Parts**
    to identify the robot’s parts. Click its name to change its appearance in **Customize**.

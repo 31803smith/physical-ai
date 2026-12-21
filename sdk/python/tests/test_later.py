@@ -1,8 +1,9 @@
-"""The kit's "later" queue, built (the owner, 3 Dec): pai.run, pai forward, features, think slow's
-handle and pai pub's word on a topic it makes."""
+"""The kit's "later" queue, built (the owner, 3 Dec): pai.run, pai robot forward, features, think slow's
+handle and pai topic pub's word on a topic it makes."""
 
 from __future__ import annotations
 
+from conftest import registered
 import contextlib
 import os
 import signal
@@ -68,9 +69,9 @@ def test_run_ends_a_program_quietly_with_130_on_ctrl_c(bridge):
 
 
 def test_lm_forward_carries_a_program_to_the_lamp_from_this_computer(bridge):
-    # A Mac keeps Python under tmux, SSH or an agent from the network: pai forward, run where it
+    # A Mac keeps Python under tmux, SSH or an agent from the network: pai robot forward, run where it
     # may reach the robot, gives it on 127.0.0.1.
-    forward = started([sys.executable, "-m", "pai", "forward", f"127.0.0.1:{bridge.port}"])
+    forward = started([sys.executable, "-m", "pai", "robot", "forward", registered(f"127.0.0.1:{bridge.port}")])
     try:
         line = forward.stdout.readline().strip()
         assert line.startswith("export ROBOT=127.0.0.1:") and line != f"export ROBOT=127.0.0.1:{bridge.port}", line
@@ -91,7 +92,7 @@ def test_lm_forward_says_when_the_lamp_isnt_there(capsys):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]  # nothing listens there now
-    assert cli.main(["forward", f"127.0.0.1:{port}"]) == 3
+    assert cli.main(["robot", "forward", registered(f"127.0.0.1:{port}")]) == 3
     assert "refuses connections" in capsys.readouterr().err
 
 
@@ -123,10 +124,10 @@ def test_doctor_features_says_what_the_bridge_does_and_what_it_doesnt(capsys):
         ("deploy.restart_policy,topics.lamp_kind,apps.logs", [
             "  feature apps.logs",
             "  feature deploy.restart_policy: a program that exits 0 is finished, started again only after a failure (or any exit, with --always)",
-            "  feature topics.lamp_kind: publish(latest=True) and pai pub --latest make a topic that keeps its newest message",
+            "  feature topics.lamp_kind: publish(latest=True) and pai topic pub --latest make a topic that keeps its newest message",
         ]),
         ("topics.lamp_kind", [
-            "  feature topics.lamp_kind: publish(latest=True) and pai pub --latest make a topic that keeps its newest message",
+            "  feature topics.lamp_kind: publish(latest=True) and pai topic pub --latest make a topic that keeps its newest message",
             "  no deploy.restart_policy: this robot's bridge restarts every exit: a program that ends is started again, and --always changes nothing",
             "  a newer bridge, from an update of the robot, does it",
         ]),
@@ -137,11 +138,11 @@ def test_doctor_features_says_what_the_bridge_does_and_what_it_doesnt(capsys):
     ):
         bridge = lamp_bridge(fast=True, metadata={} if features is None else {"features": features})
         try:
-            assert cli.main(["doctor", "--features", "--robot", f"127.0.0.1:{bridge.port}"]) == 0
+            assert cli.main(["robot", "doctor", "--features", "--robot", registered(f"127.0.0.1:{bridge.port}")]) == 0
             said = capsys.readouterr().out.splitlines()
             start = next(i for i, line in enumerate(said) if line.startswith("  think fast")) + 1
             assert said[start:start + len(lines)] == lines, said
-            assert cli.main(["doctor", "--robot", f"127.0.0.1:{bridge.port}"]) == 0
+            assert cli.main(["robot", "doctor", "--robot", registered(f"127.0.0.1:{bridge.port}")]) == 0
             assert "feature" not in capsys.readouterr().out  # only when asked
         finally:
             bridge.close()
@@ -170,13 +171,13 @@ def test_a_failed_task_without_waiting_raises_at_its_answer(bridge, conn):
 
 
 def test_lm_pub_says_a_later_listener_misses_a_message_on_a_topic_it_makes(capsys, bridge):
-    # The Mac 1 team: a one-shot pai pub was missed by a listener that subscribed a moment after.
+    # The Mac 1 team: a one-shot pai topic pub was missed by a listener that subscribed a moment after.
     at = f"127.0.0.1:{bridge.port}"
-    assert cli.main(["pub", "team/news", '{"n": 1}', "--robot", at]) == 0
+    assert cli.main(["topic", "pub", "team/news", '{"n": 1}', "--robot", registered(at)]) == 0
     out, err = capsys.readouterr()
     assert out == "sent on team/news\n"
     assert "team/news is new: nobody listened to it yet" in err and "--latest keeps it for them" in err
-    assert cli.main(["pub", "team/news", '{"n": 2}', "--robot", at]) == 0  # there now: said once made
+    assert cli.main(["topic", "pub", "team/news", '{"n": 2}', "--robot", registered(at)]) == 0  # there now: said once made
     assert "is new" not in capsys.readouterr().err
-    assert cli.main(["pub", "team/state", '{"n": 1}', "--latest", "--robot", at]) == 0  # kept for them
+    assert cli.main(["topic", "pub", "team/state", '{"n": 1}', "--latest", "--robot", registered(at)]) == 0  # kept for them
     assert "is new" not in capsys.readouterr().err

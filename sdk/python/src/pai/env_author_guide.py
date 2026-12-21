@@ -5,12 +5,14 @@ from .env_robot_guide import robot_note
 from .env_room import guide as parts_guide, palette
 
 
-def guide(name: str, source: str | None = None, *, club: bool = False, kind: str = "lamp") -> str:
+def guide(name: str, source: str | None = None, *, club: bool = False, kind: str = "lamp",
+          robot: str | None = None) -> str:
     """Write the installed kit's limits into each new author's guide."""
     club = club or source == "dj-club"
     credit = (f"Keep the credit to `{source}` in `environment.json`. Edit this copy only. "
               if source else "")
     layout = _CLUB if club else _ROOM + (_SWEEP if kind == "lamp" else "")
+    target = f" --robot {robot}" if robot else ""
     loop = _LOOP.replace("NAME", name).replace("{export}", "" if club else _EXPORT)
     return "\n\n".join((
         f"# {'Fork (remix) FILAMENT' if club else 'Build environment ' + name} with the developer",
@@ -18,10 +20,11 @@ def guide(name: str, source: str | None = None, *, club: bool = False, kind: str
         robot_note(kind) + (_REACH if kind == "lamp" else ""),
         'List supported IDs in `environment.json`, for example `"robots": ["lamp", "reachy-mini"]`. '
         'Older folders can use `"robot": "lamp"`. Require only shared actions in shared goals. '
-        'Check every listed robot by default, or use `pai env check . --kind ' + kind + '` for this one.',
-        f"To fork (remix) this environment, run `pai env new my-copy --from {name} --kind {kind}` "
+        f'Check all listed models with `pai env check .`. To check one robot, use '
+        f'`pai env check . --robot {robot or "NAME"}` with a name from `pai robot ls`.',
+        f"To fork (remix) this environment, run `pai env fork {name} my-copy` "
         "from the bundle root with a new, unused ID.",
-        loop.replace("open " + name + "`", f"open {name} --kind {kind}`"),
+        loop.replace("open " + name + "`", f"open {name}{target}`").replace("{robot}", robot or "NAME"),
         layout.replace("NAME", name),
         _PEOPLE.replace("{night_desk}", "" if club else _NIGHT_DESK),
         f"## Kit palette\n\nUse at most {palette()['max_parts']} parts. "
@@ -86,7 +89,7 @@ _LOOP = """## Save, look and test
    confirm the response and any contact. Reopening keeps edits to `main.py`.
    To test a changed starter, open from another fresh directory. Keep runs,
    browser data and temporary files outside the source. Stop a simulator
-   you started with `pai sim stop` when finished."""
+   you started with `pai robot stop {robot}` using its name from `pai robot ls`."""
 
 
 _ROOM = """## Build the environment

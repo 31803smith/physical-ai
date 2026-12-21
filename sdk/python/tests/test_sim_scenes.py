@@ -9,7 +9,7 @@ from copy import deepcopy
 import pytest
 
 import pai
-from pai import cli, sim_background, sim_files, sim_scenes, sim_senses, testing
+from pai import sim_worker, cli, sim_background, sim_files, sim_scenes, sim_senses, testing
 
 
 @pytest.fixture
@@ -151,7 +151,7 @@ def test_custom_data_only_and_bounds(room):
 
 
 def test_the_room_keeps_a_relays_think_fast():
-    """pai sim with a relay key puts the relay's think/fast in the stand-in's place before the room is installed: the
+    """python -m pai.sim_worker with a relay key puts the relay's think/fast in the stand-in's place before the room is installed: the
     room's own think/fast must still ask it, never answer with the stand-in."""
     with closing(testing.lamp_bridge(fast=True)) as b:
         testing.seed_catalog(b)
@@ -179,21 +179,21 @@ def test_live_cli_and_timer(monkeypatch, capsys, tmp_path):
         sim_senses.room(b)
         address = f"127.0.0.1:{b.port}"
         with sim_background.foreground(address), pai.connect(address) as mirror:
-            assert cli.main(["sim", "scene", "--json"]) == 0
+            assert sim_worker.main(["scene", "--json"]) == 0
             assert json.loads(capsys.readouterr().out) == mirror.call("sim/scene", {})
-            assert cli.main(["sim", "scene", "home-office-night"]) == 0
+            assert sim_worker.main(["scene", "home-office-night"]) == 0
             assert mirror.latest("sim/scene")["name"] == "home-office-night"
-            assert cli.main(["sim", "play", "build-light", "--speed", "100", "--check", "--example"]) == 0
+            assert sim_worker.main(["play", "build-light", "--speed", "100", "--check", "--example"]) == 0
             assert "goal met:" in capsys.readouterr().out
-            assert cli.main(["sim", "play", "build-light", "--speed", "100", "--check"]) != 0
+            assert sim_worker.main(["play", "build-light", "--speed", "100", "--check"]) != 0
             assert "goal missed:" in capsys.readouterr().out
-            assert cli.main(["sim", "play", "build-light", "--speed", "nan"]) == 2
-            assert cli.main(["sim", "scene", "open-office", "--robot", address]) == 2
-            assert cli.main(["sim", "play", "unknown"]) != 0
+            assert sim_worker.main(["play", "build-light", "--speed", "nan"]) == 2
+            assert sim_worker.main(["scene", "open-office", "--robot", address]) == 2
+            assert sim_worker.main(["play", "unknown"]) != 0
             assert "Try:" in capsys.readouterr().err
             f = tmp_path / "personal.json"
             f.write_text(json.dumps(dict(sim_files.catalog()["home-office-morning"], name="personal")))
-            assert cli.main(["sim", "scene", str(f)]) == 0
+            assert sim_worker.main(["scene", str(f)]) == 0
             assert mirror.latest("sim/scene")["name"] == "personal"
             mirror.call("sim/play", {"moment": "focus-timer", "speed": 10})
             mirror.call("sim/play", {"pause": True})
@@ -206,8 +206,8 @@ def test_live_cli_and_timer(monkeypatch, capsys, tmp_path):
             assert pai.now() == start and not done.is_set()
             mirror.call("sim/play", {"pause": False})
             assert done.wait(5) and pai.now() >= start + 1500
-            assert cli.main(["sim", "play", "stop"]) == 0
-            assert cli.main(["sim", "people", "0"]) == 0
+            assert sim_worker.main(["play", "stop"]) == 0
+            assert sim_worker.main(["people", "0"]) == 0
             assert mirror.latest("humans/faces/tracked")["faces"] == []
 
 

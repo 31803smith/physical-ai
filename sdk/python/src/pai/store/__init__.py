@@ -7,9 +7,9 @@ words of the SDK's `lamp app check|pack|submit` (os/sdk/python, lampos.app and l
     package = store.pack("my-app")          # the Store's unsigned tar: .data, .sha256, .name, .version
     store.Store.signed_in().submit(package.data, filename=f"{package.name}-{package.version}.tar")
 
-`pai app check|pack|submit` and `pai login|logout` are these from a terminal. The sign-in is kept
-where the SDK keeps it ($PAI_HOME, the older $LAMPOS_HOME, or ~/.config/lampos/store.json, 0600), so one sign-in serves
-both. Nothing here talks to a robot.
+Use `pai skill check` to validate a package and `pai skill publish` to send it for review.
+The first publish prompts for a separate Store email code. The Store client and CLI share
+this sign-in. `pai logout` clears both the site and Store credentials.
 """
 
 from __future__ import annotations

@@ -1,7 +1,6 @@
 """Submit the current environment program and wait for its official score."""
 from __future__ import annotations
 
-import argparse
 import getpass
 import http.client
 import io
@@ -45,14 +44,12 @@ def register(subparsers):
         "submit", help="submit a program in a scored environment",
         description="Environments you create or fork are practice only. Share the source folder containing "
                     "environment.json. In a scored environment, run pai env submit --dry-run in the working "
-                    "folder to review the files and remove secrets. Run pai login --site and pai env submit. "
+                    "folder to review the files and remove secrets. Run pai login and pai env submit. "
                     "The default is https://robot.autonomous.ai. For local testing only, set PAI_SITE_URL "
                     "to a loopback URL before signing in. "
                     "The upload includes main.py and supporting files (up to 60 files and 5 MB). "
                     "Only scored environments return a run link, score, reasons and rank.",
     )
-    submit.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
-                        help="write the final result as JSON on stdout")
     submit.add_argument("--dry-run", action="store_true",
                         help="show the exact files and sizes without signing in or uploading")
     submit.set_defaults(run=run)
@@ -70,15 +67,18 @@ def request(method, path, token, body=None):
         connection.request(method, path, body=body, headers=headers)
         response = connection.getresponse()
         if response.status == 401 and path.startswith("/api/submit"):
-            raise LampError("Your sign-in expired. Run pai login --site, then retry pai env submit." if method == "POST"
-                            else "Your sign-in expired. Run pai login --site and open the run link above.")
+            raise LampError("Your sign-in expired. Run pai login, then retry pai env submit." if method == "POST"
+                            else "Your sign-in expired. Run pai login and open the run link above.")
         if response.status >= 500:
             raise http.client.HTTPException()
         result = json.loads(response.read(1_000_000))
         if not isinstance(result, dict):
             raise ValueError
         if not 200 <= response.status < 300:
-            raise LampError(result.get("error") or f"Site returned HTTP {response.status}")
+            if response.status == 401:
+                raise LampError("Run pai login and paste a new code.")
+            message = result.get("error") or result.get("detail") or f"Site returned HTTP {response.status}"
+            raise LampError(str(message).replace("pai login --site", "pai login"))
         return result
     except (OSError, http.client.HTTPException, ValueError) as error:
         why = "The site took too long to reply." if isinstance(error, TimeoutError) else f"Could not reach {site()}."
@@ -96,13 +96,11 @@ def request(method, path, token, body=None):
 def credential():
     token, _ = store.saved_token(site_account())
     if not token or not re.fullmatch("[A-Za-z0-9_-]{43}", token):
-        raise LampError("Run pai login --site, then retry pai env submit.")
+        raise LampError("Run pai login, then retry pai env submit.")
     return token
 
 
 def sign_in(args, logout):
-    if any(getattr(args, key, None) for key in ("token", "code", "email", "account", "store", "staging")):
-        raise ValueError("Use --site by itself for environment submissions.")
     where = site_account()
     try:
         if logout:
@@ -118,19 +116,25 @@ def sign_in(args, logout):
         else:
             url = f"{site()}/auth/cli"
             print(f"Get your one-time code at {url}", file=sys.stderr, flush=True)
-            try:
-                webbrowser.open(url)
-            except (OSError, webbrowser.Error):
-                pass  # The link above also works in a browser on another device.
-            code = getpass.getpass("Paste the code here: ").strip()
+            if sys.stdin is None:
+                raise EOFError
+            if sys.stdin.isatty():
+                try:
+                    webbrowser.open(url)
+                except (OSError, webbrowser.Error):
+                    pass  # The link also works in a browser on another device.
+                code = getpass.getpass("Paste the code here: ").strip()
+            else:
+                # Windows getpass reads the console even when stdin is a pipe.
+                code = sys.stdin.readline(64).strip()
             if not re.fullmatch("[A-Za-z0-9_-]{20}", code):
                 raise ValueError("Paste the code from the sign-in page.")
             answer = request("POST", "/api/cli/token", code)
             token = answer.get("token")
             if (not isinstance(token, str) or not re.fullmatch("[A-Za-z0-9_-]{43}", token)
                     or not isinstance(answer.get("handle"), str) or not answer["handle"].strip()):
-                raise LampError("Invalid site sign-in response. Run pai login --site again.")
-            store.save_token(token, where)
+                raise LampError("Invalid site sign-in response. Run pai login again.")
+            store.save_token(token, where, email="@" + answer["handle"])
             result = {"signed_in": True, "handle": answer["handle"]}
             message = f"Signed in as @{answer['handle']} on {site()}"
     except (OSError, EOFError, KeyError) as error:
@@ -147,6 +151,8 @@ def pack(root):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         for here, dirs, files in os.walk(root, onerror=raise_error):
             dirs[:] = [d for d in dirs if not d.startswith(".") and d not in {"__pycache__", "venv", "node_modules"}]
+            if Path(here) != root and (".pai-env.json" in files or {"environment.json", "challenge.json"}.issubset(files)):
+                raise ValueError(f"Move the nested environment {Path(here).relative_to(root)} out of this working folder before submitting.")
             if Path(here) == root and "runs" in dirs:
                 dirs.remove("runs")
             for name in dirs + files:
@@ -187,8 +193,12 @@ def run(args):
             raise ValueError
     except (OSError, ValueError, TypeError, KeyError):
         raise ValueError("Run pai env submit in the folder created by pai env open.") from None
-    if project.get("kind", "lamp") != "lamp":
-        raise LampError("This robot is available for local practice only. No program was sent.")
+    if getattr(args, "target", None):
+        from . import robot_cli
+        selected = robot_cli.project_robot(project, args.target)
+        if selected.model != project.get("kind", "lamp"):
+            raise ValueError(f"Reopen {environment} with --robot {selected.name} before submitting.")
+    kind = project.get("kind", "lamp")
     from . import environments
     source = environments.created(environment)
     if source is not None:
@@ -199,6 +209,9 @@ def run(args):
     entry = environments.catalog()["entries"].get(environment)
     if not entry or not environments.listing(entry).get("scored"):
         raise LampError(f"{environment} is practice only and does not accept submissions.")
+    if kind not in ("lamp", "reachy-mini") or kind not in environments.listing(entry)["robots"]:
+        raise LampError(f"Choose a supported robot with pai env open {environment} --robot NAME.")
+    suffix = "&kind=reachy-mini" if kind == "reachy-mini" else ""
     try:
         dry = getattr(args, "dry_run", False)
         if not dry:
@@ -220,7 +233,7 @@ def run(args):
     except OSError as error:
         raise LampError("Could not read the program or site sign-in.") from error
     try:
-        answer = request("POST", f"/api/submit?environment={environment}", token, body)
+        answer = request("POST", f"/api/submit?environment={environment}{suffix}", token, body)
     except KeyboardInterrupt:
         print("Submission interrupted. Check your runs on the site before submitting again.", file=sys.stderr)
         return 130

@@ -208,7 +208,7 @@ test("a moment's run is captured while it plays and offered at its end", async (
   await keepClipURL(page);
   await page.goto('/?quality=low');
   await roomDrawn(page);
-  // Play a short run on the simulator's stage, as pai sim play would.
+  // Play a short run on the simulator's stage, as python -m pai.sim_worker play would.
   await page.evaluate(async () => {
     const link = window.mirror!.link;
     link.publish('sim/scene', {name:'home-office-morning', moments:[{name:'focus-timer', title:'Focus timer'}]});

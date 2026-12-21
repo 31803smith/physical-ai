@@ -160,7 +160,7 @@ export function senses(link: Link, told: (now: Senses) => void) {
               const said = event.results[i];
               const text = said.isFinal ? said[0].transcript.trim() : '';
               if (!text || link.state.phase !== 'open') continue;
-              // (said by the room's person through the sim's own ears, as Hear's box and `pai sim hear` say words, so the
+              // (said by the room's person through the sim's own ears, as Hear's box and `python -m pai.sim_worker hear` say words, so the
               // lamp hears them as it hears anyone; straight onto voice/heard only where there is no such service)
               if (has('sim/sense')) void link.call('sim/sense', { sense: 'hear', value: text }).catch(() => {});
               else link.publish('voice/heard', { text, finished: true });

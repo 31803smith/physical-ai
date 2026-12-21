@@ -1,8 +1,7 @@
 # Timing the PhysicalAI CLI installer
 
 Measure from pressing Enter on the [install command](../../README.md#set-up-your-robot)
-to the last line, `pai mirror`. The installer lists nearby robots. It never selects
-one, starts the simulator or asks the robot to move. Repeat in the same home
+to the last line of installer output. Repeat in the same home
 directory to measure a warm install. [The Ubuntu check](../start-test.sh)
 allows 120 seconds for each run.
 

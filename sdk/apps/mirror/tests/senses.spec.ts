@@ -40,14 +40,14 @@ test('a head click pats the kit simulator and only Live uses local inputs', asyn
   savedLamp(home);
   const env = { ...process.env, XDG_CONFIG_HOME: home, XDG_STATE_HOME: home, PYTHONPATH: resolve('../../python/src') };
   const python = '.venv/bin/python';
-  const sim = spawn(python, ['-m', 'pai', 'sim', '--json', '--port', '0', '--mirror', 'dist'],
+  const sim = spawn(python, ['-m', 'pai.sim_worker', '--json', '--port', '0', '--mirror', 'dist'],
     { env, stdio: ['ignore', 'pipe', 'inherit'] });
   const lines = createInterface({ input: sim.stdout });
   try {
     const first = await lines[Symbol.asyncIterator]().next();
-    if (first.done) throw new Error('pai sim exited before it printed an address');
+    if (first.done) throw new Error('python -m pai.sim_worker exited before it printed an address');
     const { robot } = JSON.parse(first.value);
-    const change = (...args: string[]) => execFileSync(python, ['-m', 'pai', 'sim', ...args], { env });
+    const change = (...args: string[]) => execFileSync(python, ['-m', 'pai.sim_worker', ...args], { env });
     await page.goto(`http://${robot}/`);
     await expect(page.locator('#stage')).toHaveAttribute('data-room','ready',{timeout:30000});
     expect(await page.locator('body').getAttribute('data-asked')).toBeNull();

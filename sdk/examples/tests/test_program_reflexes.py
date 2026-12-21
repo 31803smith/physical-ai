@@ -1,5 +1,5 @@
 """hello-nod and clap-light on the fake lamp: the nod, its glow and a nod the body drops; claps in pairs, heard
-as ears/sudden says them (a loud clap, a knock, pai sim's) and in the room's level, where talk and the robot's own
+as ears/sudden says them (a loud clap, a knock, python -m pai.sim_worker's) and in the room's level, where talk and the robot's own
 voice are no claps, and a clap heard both ways counts once."""
 
 import time

@@ -1,4 +1,4 @@
-"""0.1.49, from tonight's dry runs on pai sim and the holds on #9566 (3 Dec): the simulated robot's body
+"""0.1.49, from tonight's dry runs on python -m pai.sim_worker and the holds on #9566 (3 Dec): the simulated robot's body
 holds a move to the robot's reach; a program deployed on it has the robot library alone; pai skill says it
 runs no Physical Skills; its pages have one Content-Type; its actions/call answers the light's seven
 functions; a forked process takes light claims of its own and refuses its parent's connection without a
@@ -7,6 +7,7 @@ the SSH tunnel hint keeps the robot's own port."""
 
 from __future__ import annotations
 
+from conftest import registered
 import base64
 import errno
 import http.client
@@ -48,7 +49,7 @@ def until(ready, timeout: float = 10.0) -> None:
 
 def test_the_simulated_body_refuses_a_move_past_the_lamps_reach_in_its_words(bridge, capsys):
     # The dry run's repro (3 Dec): a yaw of 30 degrees, 341 counts, past the 250 a robot's body takes, played
-    # on pai sim. Dropped now as the body drops it (crates/body check_reach, lamp-body's Heard::Refused): at
+    # on python -m pai.sim_worker. Dropped now as the body drops it (crates/body check_reach, lamp-body's Heard::Refused): at
     # once, no began, why in its words; a move within the reach plays.
     body = FakeBody(bridge)
     at = f"127.0.0.1:{bridge.port}"
@@ -74,7 +75,7 @@ def test_the_simulated_body_refuses_a_move_past_the_lamps_reach_in_its_words(bri
     assert [each["state"] for each in far_said] == ["dropped"] * 3  # as it is read: never began
     assert far_said[0]["why"].startswith('dropped: a move this body cannot play: move "far": frame 1 takes joint 2')
     assert re.fullmatch(r"[0-9a-f]{16}", far_said[0]["mark"])
-    code, _, err = run_cli(capsys, "move", "[[0,0,0,0,0],[0,0,30,0,0],[0,0,0,0,0]]", "--step-ms", "1000", "--name", "far", "--robot", at)
+    code, _, err = run_cli(capsys, "move", "[[0,0,0,0,0],[0,0,30,0,0],[0,0,0,0,0]]", "--step-ms", "1000", "--name", "far", "--robot", registered(at))
     assert code == 1 and "the body dropped far: a move this body cannot play" in err and "farther than 250 counts, which is 22.0° right" in err
 
 
@@ -82,7 +83,7 @@ def test_the_simulated_body_refuses_a_move_past_the_lamps_reach_in_its_words(bri
 
 
 def test_a_program_on_the_simulated_lamp_has_only_the_lamp_library():
-    # The dry run (3 Dec): `import pip` worked on pai sim and fails on a robot, whose Python 3.11 has none of
+    # The dry run (3 Dec): `import pip` worked on python -m pai.sim_worker and fails on a robot, whose Python 3.11 has none of
     # this computer's packages. Run as the bridge runs it, python -I -S with the robot library alone on its
     # path; exit() there as a robot's Python has it.
     program = (
@@ -121,13 +122,13 @@ def test_a_program_on_the_simulated_lamp_has_only_the_lamp_library():
 
 
 def test_lm_skill_on_the_simulated_lamp_says_it_runs_no_physical_skills(bridge, capsys):
-    # The dry run (3 Dec): pai skill ls on pai sim said "no service 'skills/list'... did you mean 'apps/list'?".
+    # The dry run (3 Dec): pai skill ls on python -m pai.sim_worker said "no service 'skills/list'... did you mean 'apps/list'?".
     at = f"127.0.0.1:{bridge.port}"
     for argv in (("skill", "ls"), ("skill", "rm", "pep-talk")):
-        code, _, err = run_cli(capsys, *argv, "--robot", at)
+        code, _, err = run_cli(capsys, *argv, "--robot", registered(at))
         assert code == 1 and skills.NOT_ON_THE_SIMULATED_LAMP in err and "did you mean" not in err, err
     with pai.connect(at) as conn:
-        with pytest.raises(pai.ServiceError, match="the simulated robot doesn't run Physical Skills: push them to a robot"):
+        with pytest.raises(pai.ServiceError, match="This virtual robot cannot run skills"):
             skills.list_skills(lamp=conn)
 
 
@@ -135,7 +136,7 @@ def test_lm_skill_on_the_simulated_lamp_says_it_runs_no_physical_skills(bridge, 
 
 
 def test_the_simulated_lamps_pages_are_sent_with_one_content_type():
-    # The dry run (3 Dec): curl -si showed pai sim's page with two, text/plain and text/html.
+    # The dry run (3 Dec): curl -si showed python -m pai.sim_worker's page with two, text/plain and text/html.
     bridge = lamp_bridge(fast=True, pip_page="<p>wheels</p>")
     bridge.front_page = "<p>the simulated robot</p>"
     try:
@@ -156,7 +157,7 @@ def test_the_simulated_lamps_pages_are_sent_with_one_content_type():
 
 
 def test_the_simulated_lamps_light_answers_its_seven_functions_as_a_lamp_does(bridge):
-    # The dry run (3 Dec): the guide's Part 1 step 5 calls light_off, and pai sim said "I can't do that.".
+    # The dry run (3 Dec): the guide's Part 1 step 5 calls light_off, and python -m pai.sim_worker said "I can't do that.".
     # Each as the executive answers it (crates/actions light.rs), on the person's own light.
     FakeRing(bridge)
     bridge.kept["light/state"] = {"on": False, "colour": "warm", "level": 1}  # off, as the guide's lamp was
@@ -406,13 +407,13 @@ def test_lm_slow_on_an_older_bridge_says_the_note_first(bridge, capsys):
     agent = FakeAgent(bridge)
     older_bridge(bridge, agent, [])
     at = f"127.0.0.1:{bridge.port}"
-    code, out, _ = run_cli(capsys, "slow", TASK, "--robot", at)
+    code, out, _ = run_cli(capsys, "think", "--slow", TASK, "--robot", registered(at))
     lines = out.splitlines()
     assert code == 0 and lines[0] == f"note: {pai.client._SAYS_IT_ANYWAY}" and lines[1] == "queued" and lines[-1] == ANSWER, lines
-    code, out, _ = run_cli(capsys, "slow", TASK, "--json", "--robot", at)
+    code, out, _ = run_cli(capsys, "think", "--slow", TASK, "--json", "--robot", registered(at))
     lines = [json.loads(line) for line in out.splitlines()]
     assert code == 0 and lines[0] == {"note": pai.client._SAYS_IT_ANYWAY} and lines[-1] == {"answer": ANSWER}
-    code, out, _ = run_cli(capsys, "slow", TASK, "--say", "--robot", at)
+    code, out, _ = run_cli(capsys, "think", "--slow", TASK, "--say", "--robot", registered(at))
     assert code == 0 and "note" not in out and out.splitlines()[-1] == ANSWER
     assert len(agent.requests) == 3
 
@@ -452,15 +453,15 @@ def test_think_slow_asks_again_only_on_the_older_parsers_own_refusal(bridge):
 
 
 def test_the_tunnel_hint_keeps_the_lamps_own_port(capsys, monkeypatch):
-    # Tests' HOLD on #9566: pai doctor 192.0.2.10:9876 under tmux or SSH said 8765 at both ends.
+    # Tests' HOLD on #9566: pai robot doctor 192.0.2.10:9876 under tmux or SSH said 8765 at both ends.
     def no_route(*args: Any, **kwargs: Any) -> Any:
         raise OSError(errno.EHOSTUNREACH, "No route to host")
 
     monkeypatch.setattr(cli.socket, "create_connection", no_route)
     monkeypatch.setattr(cli, "_on_macos", lambda: True)
     monkeypatch.setenv("TMUX", "set")
-    code, out, _ = run_cli(capsys, "doctor", "192.0.2.10:9876")
+    code, out, _ = run_cli(capsys, "robot", "doctor", registered("192.0.2.10:9876"))
     assert code == 3 and "  192.0.2.10:9876 is out of reach: No route to host" in out, out
     assert ("terminal run ssh -N -L 9876:127.0.0.1:9876 <user>@192.0.2.10, then here export ROBOT=127.0.0.1:9876 "
-            "(or run pai forward from a terminal Local Network allows)") in out, out
+            "(or run pai robot forward from a terminal Local Network allows)") in out, out
     assert "8765" not in out

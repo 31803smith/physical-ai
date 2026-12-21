@@ -1,6 +1,6 @@
 """How much of the reference a robot serves, by group: python coverage.py ADDRESS.
 
-ADDRESS is any robot the kit can reach: a robot, the virtual lamp or `pai sim` (the line it prints).
+ADDRESS is any robot the kit can reach: a robot, the virtual lamp or `python -m pai.sim_worker` (the line it prints).
 It only lists and listens: nothing is published or called, and no message is printed or kept,
 only which topics spoke and the names of fields the reference does not document. Sound,
 pictures, and what carries people's words, faces or memory (``personal``) are not listened to:

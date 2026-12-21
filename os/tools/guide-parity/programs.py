@@ -25,7 +25,7 @@ class Program:
 
 
 # Compare only the supplied virtual lamp. Skip network discovery and browser launch.
-NOT_RUN = ("pai find", "pai robots", "pai mirror")
+NOT_RUN = ("pai robot ls", "pai robot new lamp desk", "pai robot use desk")
 
 
 # Part 3: the lessons.
@@ -64,21 +64,21 @@ PROGRAMS = [
     Program("p4-focus-buddy", "examples/focus-buddy/main.py", timeout=175, scenario="round", tick=1.0),
 ]
 
-# Rows `pai sim` is known to differ on, each with why. Listed in every report; they do not fail an pai sim run.
+# Rows `python -m pai.sim_worker` is known to differ on, each with why. Listed in every report; they do not fail an python -m pai.sim_worker run.
 KNOWN: dict[str, str] = {
-    "py07": "pai sim has no camera or microphone",
-    "p4-turn-to-face": "pai sim has no body/gaze service",
+    "py07": "python -m pai.sim_worker has no camera or microphone",
+    "p4-turn-to-face": "python -m pai.sim_worker has no body/gaze service",
 }
 
 # Rows whose real recording is of an older program and cannot be recorded again yet: the recording's own source
 # digest, and why. While `real/<row>.json` is still that recording, the row is reported STALE with its reason and fails
-# no run, on pai sim or the container. A new recording ends the mark by itself (its digest differs), and the row is
+# no run, on python -m pai.sim_worker or the container. A new recording ends the mark by itself (its digest differs), and the row is
 # judged again; take the line out then.
 KNOWN_STALE: dict[str, tuple[str, str]] = {
     "py07": ("67ebbfc653629e2c", "recorded from an earlier lesson 7 program; owed again by capture_py07.py on a staffed "
                                  "test lamp on the renamed build"),
-    "cli02": ("3afd2e97b7fa8b66", "recorded before lesson 2 read a few topics (pai echo ears/level, pai hz camera/jpeg, "
-                                  "pai hz mic1/audio, pai echo voice/heard); a staffed re-recording follows"),
+    "cli02": ("3afd2e97b7fa8b66", "recorded before lesson 2 read a few topics (pai topic sub ears/level, pai topic hz camera/jpeg, "
+                                  "pai topic hz mic1/audio, pai topic sub voice/heard); a staffed re-recording follows"),
     "py05": ("f1ccdea751dd592a", "recorded before lesson 5 waited out room/presence's 20 s hold of nobody (#11135); "
                                  "owed again by a staffed test lamp whose build serves pai-bridge"),
     "p4-sitting-nudge": ("650883bc5b3a1768", "recorded before the nudge read present() with HELD_S = 20 (#11135); "

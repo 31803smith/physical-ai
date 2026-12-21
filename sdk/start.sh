@@ -85,34 +85,34 @@ if not visible or not os.path.samefile(visible, pai):
 
 virtual = "Start a virtual one:"
 try:
-    result = subprocess.run([pai, "robots", "--json"], stdin=subprocess.DEVNULL,
+    result = subprocess.run([pai, "robot", "ls", "--json"], stdin=subprocess.DEVNULL,
                             capture_output=True, check=True, timeout=30)
     rows = json.loads(result.stdout)
     if not isinstance(rows, list):
         raise ValueError
     names = [row["name"].removesuffix(".local") for row in rows]
 except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
-    print(f"✗ Could not list robots.\n  Try: {strong('pai robots')}")
+    print(f"✗ Could not list robots.\n  Try: {strong('pai robot ls')}")
 else:
     # A bridge with no label may return an address. Never turn arbitrary
     # network text into a command, or print an address in place of a name.
     labels = [name if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", name) else None for name in names]
     if not labels:
-        print("No robot on this network.")
+        print("No registered robots.")
     else:
-        virtual = "No robot? Start a virtual one:"
+        virtual = "Start the virtual lamp:"
         target = "lamp-xxxx"
         if len(labels) == 1 and labels[0]:
             target = labels[0]
-            print(f"Found {strong(target)} on your network.")
+            print(f"Found {strong(target)}.")
         elif len(labels) == 1:
-            print("Found a robot on your network.")
+            print("Found a robot.")
         else:
-            print(f"Found {len(labels)} robots on your network:\n")
+            print(f"Found {len(labels)} robots:\n")
             for label in labels:
                 print(f"  {strong(label or 'Unnamed robot')}")
-        print(f"\nConnect to yours (its name is on the label):\n  {strong('pai use ' + target)}")
-print(f"\n{virtual}\n  {strong('pai sim --background')}\n  {strong('pai mirror')}")
+        print(f"\nSelect a registered robot:\n  {strong('pai robot use ' + target)}")
+print(f"\n{virtual}\n  {strong('pai robot start lamp')}\n  {strong('pai env ls')}")
 PY
     if [ -n "$js" ]; then
         node=$(node --version 2>/dev/null) || node=

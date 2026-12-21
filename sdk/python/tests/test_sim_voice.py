@@ -1,4 +1,4 @@
-"""pai sim's speaker on a relay key, with a fake relay's sound and a fake player: nothing plays."""
+"""python -m pai.sim_worker's speaker on a relay key, with a fake relay's sound and a fake player: nothing plays."""
 
 from __future__ import annotations
 
@@ -199,27 +199,27 @@ with wave.open(sys.argv[-1]) as sound, open({str(said)!r}, "ab") as out:
     env.update(environ, PATH=f"{programs}{os.pathsep}{env['PATH']}", HOME=str(tmp_path), XDG_STATE_HOME=str(tmp_path / "state"),
                PYTHONPATH=str(Path(sim_voice.__file__).resolve().parents[1]))
 
-    def pai(*args, **streams):
+    def pai(*args, module="pai", **streams):
         streams = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, **streams}
-        return subprocess.run([sys.executable, "-m", "pai", *args], cwd=tmp_path, env=env, stderr=subprocess.PIPE,
+        return subprocess.run([sys.executable, "-m", module, *args], cwd=tmp_path, env=env, stderr=subprocess.PIPE,
                               timeout=60, check=True, **streams)
 
     person, terminal = os.openpty()
     try:
         if launched == "stdout":
-            pai("sim", "--background", stdout=terminal)
+            pai("--background", module="pai.sim_worker", stdout=terminal)
         else:
-            pai("sim", "--background", **({"stdin": terminal} if launched == "stdin" else {}))
-        running = json.loads(pai("--json", "sim", "status").stdout)["running"]
+            pai("--background", module="pai.sim_worker", **({"stdin": terminal} if launched == "stdin" else {}))
+        running = json.loads(pai("--json", "status", module="pai.sim_worker").stdout)["running"]
         env["ROBOT"] = running[0]["robot"]
-        pai("call", "voice/say", '{"text": "Hello there."}')
+        pai("service", "call", "voice/say", '{"text": "Hello there."}')
         until = time.monotonic() + (15 if heard else 2)
         while time.monotonic() < until and not (said.exists() and said.read_text()):
             time.sleep(0.1)
         assert (said.read_text() if said.exists() else "") == ("Hello there." if heard else "")
     finally:
         env.pop("ROBOT", None)
-        pai("sim", "stop")
+        pai("stop", module="pai.sim_worker")
         os.close(person)
         os.close(terminal)
 

@@ -334,7 +334,7 @@ async fn rescan_once(shared: &Arc<Shared>) {
     let bus = shared.config.bus.clone();
     // The topics clients made that nobody publishes now: left out, unless
     // one is declared `latest`, a program's state, whose channel and kept
-    // value stay (a tester's `pai pub --latest` value was gone 12 s after
+    // value stay (a tester's `pai topic pub --latest` value was gone 12 s after
     // its publisher left), or something besides this bridge publishes one.
     let unpublished = shared
         .client_topics()

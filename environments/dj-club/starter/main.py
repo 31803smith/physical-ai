@@ -1,8 +1,12 @@
-# Cue tonight's records in order under a steady pink light.
+# Cue tonight's records in order. Light the ring only on robots that have one.
 # Try reading the floor, keeping the beat, taking requests and guarding the mic.
+from contextlib import ExitStack
+
 import pai
 
-with pai.connect(), pai.listen("music/now") as deck, pai.light("pink", 3, wait=False):
+with pai.connect(), pai.listen("music/now") as deck, ExitStack() as effects:
+    if (pai.latest("body/capabilities") or {}).get("ring_light"):
+        effects.enter_context(pai.light("pink", 3, wait=False))
     crate = []
     cued = set()
     for now in deck:

@@ -3,7 +3,7 @@
 Each program has its own folder (examples/<name>/main.py). Every program a test starts must
 not have crashed: a traceback in its output fails the test, whatever the test asserted; nor asked a joint
 past where it reaches on a product lamp (the kit's warning, "past its reach on this robot"). The fake lamp
-takes a robot's time, as pai sim does; a test marked ``fast`` has it take none."""
+takes a robot's time, as python -m pai.sim_worker does; a test marked ``fast`` has it take none."""
 
 from __future__ import annotations
 

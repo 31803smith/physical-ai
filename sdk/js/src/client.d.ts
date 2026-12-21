@@ -24,7 +24,7 @@ export interface ListenOptions {
   queueSize?: number;
 }
 
-/** Connect to the bridge at `host` (ws://host:8765), or in Node use ROBOT, the saved robot, then a single local pai sim. */
+/** Connect to the bridge at `host` (ws://host:8765), or in Node use ROBOT or the running robot selected with pai robot use. */
 export declare function connect(host?: string, options?: ConnectOptions): Promise<Robot>;
 /** The connection last made, still open; NotConnected otherwise. */
 export declare function theRobot(): Robot;

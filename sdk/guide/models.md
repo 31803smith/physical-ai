@@ -4,7 +4,7 @@ The model runs **on your computer**, in a program that listens to the lamp and a
 [Set up](../README.md#set-up-5-minutes) with its Python line, then `uv pip install scikit-learn`.
 
 Save as `model.py`. This model learns "loud" from a few examples; put yours in its place. (It runs
-with `python`, not `pai deploy`: [to run it on the lamp](#run-your-model-on-the-lamp).)
+with `python`, not `pai program deploy`: [to run it on the lamp](#run-your-model-on-the-lamp).)
 
 ```python
 import pai
@@ -24,23 +24,23 @@ with pai.listen("ears/level") as messages:
         was_loud = loud
 ```
 
-Run `python model.py` and make a noise. The simulated lamp hears your computer. On `pai sim`:
+Run `python model.py` and make a noise. The simulated lamp hears your computer. On the SDK simulator:
 
 ```sh
-pai pub ears/level '{"level_db": -20, "floor_db": -60}' --latest
+pai topic pub ears/level '{"level_db": -20, "floor_db": -60}' --latest
 ```
 
 The lamp keeps that value (`ears/level` is a *latest* topic, on a real lamp too): a program you start
 afterwards gets it at once, and nods before anything new happens. Send a quiet one to clear it:
-`pai pub ears/level '{"level_db": -60, "floor_db": -60}' --latest`.
+`pai topic pub ears/level '{"level_db": -60, "floor_db": -60}' --latest`.
 
 ## Packages in a deployed program
 
-`pai deploy` runs your program **on the lamp**, with Python's standard library and `pai` only. What
-you installed on your computer is not there, so `import pandas` crashes it (`pai logs NAME` says so).
+`pai program deploy` runs your program **on the lamp**, with Python's standard library and `pai` only. What
+you installed on your computer is not there, so `import pandas` crashes it (`pai program logs NAME` says so).
 
 - **A small, pure-Python package:** put it in the program's folder, beside `main.py`, and deploy the
-  folder: `uv pip install --target myapp six`, then `pai deploy myapp`. At most 5 MiB in all.
+  folder: `uv pip install --target myapp six`, then `pai program deploy myapp`. At most 5 MiB in all.
 - **pandas, numpy, scikit-learn, torch:** too big for that, and built for your computer, not the
   lamp's. Keep the program on your computer, as above.
 
@@ -83,7 +83,7 @@ with pai.listen("ears/level") as messages:
         was_loud = loud
 ```
 
-Then `pai deploy loud`, and `pai logs loud -f` shows its lines. (`pai stop loud` ends it.)
+Then `pai program deploy loud`, and `pai program logs loud -f` shows its lines. (`pai program stop loud` ends it.)
 **What fits:** whatever you can save as JSON (or pure Python) and compute with the standard library,
 within the deploy's 5 MiB: a linear or logistic model, a small decision tree, a lookup table. The lamp
 has no numpy, ONNX or torch for your program, so a neural network stays on your computer, which drives

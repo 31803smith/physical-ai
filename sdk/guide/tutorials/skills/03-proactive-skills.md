@@ -5,7 +5,7 @@
 A Proactive Skill is a Physical Skill that starts itself when the robot notices something.
 This one watches `room/presence`: back at your desk after five minutes away, you get a nod and a warm glow.
 
-Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. `pai sim` can check and store folders but omits the permission summary and cannot run the skills.
+Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. The SDK simulator can store folders but omits the permission summary and cannot run the skills.
 
 **A real robot:** start at your desk. On the simulated lamp’s page, open **Make something happen** to find the presence controls.
 Started with `--no-page` there are no buttons; in another terminal run this, wait 5 minutes, then run it again with `1`:
@@ -78,20 +78,10 @@ It starts only if each part passes, in turn:
                     [[do]]        a nod and a warm glow, all at once
 ```
 
-Check and push it:
+Deploy it:
 
 ```sh
-pai skill check back-at-desk
-```
-
-It prints:
-
-```text
-back-at-desk 1.0.0: ready to push. It may use: reads room/presence, voice/state; light, body. Its triggers start it: the voice's model has no function for it.
-```
-
-```sh
-pai skill push back-at-desk
+pai skill deploy back-at-desk
 ```
 
 It prints:
@@ -104,7 +94,7 @@ pushed back-at-desk 1.0.0 (on)
 Watch presence in a terminal connected to the robot:
 
 ```sh
-pai echo room/presence
+pai topic sub room/presence
 ```
 
 1. Check that `someone` is true. Leave the desk or press **They leave**.

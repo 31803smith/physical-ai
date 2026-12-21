@@ -1,5 +1,7 @@
 # Python setup
 
+The named-robot commands require a build with `pai robot ls`. If your pinned release predates that command, install the matching checkout with `python -m pip install -e sdk/python` from the repository root. Use `hash -r` after switching installs in zsh.
+
 The PhysicalAI SDK needs Python 3.10 or newer. `python3 --version` older, as on a stock Mac? Pick one way; each ends
 with the same two lines in your project folder, then go back to [step 2](../README.md#1-set-up).
 

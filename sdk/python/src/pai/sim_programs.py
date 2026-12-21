@@ -1,5 +1,5 @@
-"""The simulated robot's programs, run as another user than the simulator: ``pai sim programs SOCKET``
-is a host that starts, ends and watches them, as the user it runs as; ``pai sim --programs-by SOCKET``
+"""The simulated robot's programs, run as another user than the simulator: ``python -m pai.sim_worker programs SOCKET``
+is a host that starts, ends and watches them, as the user it runs as; ``python -m pai.sim_worker --programs-by SOCKET``
 asks it to, in place of starting them itself.
 
 Why: a program run as the simulator's own user can read the simulator's environment, files and
@@ -90,7 +90,7 @@ def _say(connection: socket.socket, lock: threading.Lock, message: dict[str, Any
 
 
 def serve(path: str, allowed: int | None) -> None:
-    """pai sim programs: listen at ``path`` until ended, each connection one run of a program."""
+    """python -m pai.sim_worker programs: listen at ``path`` until ended, each connection one run of a program."""
     with contextlib.suppress(FileNotFoundError):
         os.unlink(path)
     listening = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

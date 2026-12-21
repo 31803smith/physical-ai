@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one Python program on a fresh pai sim. Use the active interpreter throughout."""
+"""Run one Python program on a fresh python -m pai.sim_worker. Use the active interpreter throughout."""
 
 import argparse
 from contextlib import contextmanager
@@ -15,7 +15,7 @@ import threading
 
 @contextmanager
 def simulator(drop=False, fast=False):
-    command = [sys.executable, "-m", "pai", "sim", "--port", "0", "--json"]
+    command = [sys.executable, "-m", "pai.sim_worker", "--port", "0", "--json"]
     if fast:
         command.append("--fast")
     if drop:
@@ -28,12 +28,12 @@ def simulator(drop=False, fast=False):
             try:
                 line = ready.get(timeout=20)
             except queue.Empty:
-                raise SystemExit("Timed out starting pai sim") from None
+                raise SystemExit("Timed out starting python -m pai.sim_worker") from None
             if not line:
-                raise SystemExit("pai sim exited before reporting its address")
+                raise SystemExit("python -m pai.sim_worker exited before reporting its address")
             host = json.loads(line).get("robot", "")
             if not re.fullmatch(r"127\.0\.0\.1:[1-9][0-9]{0,4}", host):
-                raise SystemExit("Expected a loopback address from pai sim")
+                raise SystemExit("Expected a loopback address from python -m pai.sim_worker")
             yield host
         finally:
             sim.terminate()

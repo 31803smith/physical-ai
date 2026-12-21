@@ -116,13 +116,13 @@ class Player:
                 for moment in file["moments"]:
                     moment.pop("example", None)
             else:
-                raise ValueError("Unknown scene. Choose from pai sim scene.")
+                raise ValueError("Unknown scene. Run pai env ls to see available environments.")
             physics = None
             if "physics" in file:
                 try:
                     from .dj_physics import Club
                 except ImportError as error:
-                    raise ValueError("This environment needs MuJoCo. Install mujoco==3.3.7 and restart pai sim.") from error
+                    raise ValueError("This environment needs MuJoCo. Install mujoco==3.3.7 and restart the virtual robot.") from error
                 physics = Club(self.bridge, file["physics"])
             if self.physics:
                 self.physics.complete(all_done=True)
@@ -165,7 +165,7 @@ class Player:
                 return self.stage()
             m = next((x for x in self.file["moments"] if x["name"] == req.get("moment", req.get("name"))), None)
             if m is None:
-                raise ValueError("Unknown moment here. Choose from pai sim play.")
+                raise ValueError("Unknown practice variation. Check PROBLEM.md for the available variations.")
             speed = req.get("speed", 1)
             if not sim_files.number(speed, 0.1) or not speed <= 100:
                 raise ValueError("Choose a speed from 0.1 to 100.")
@@ -195,6 +195,7 @@ class Player:
         self.last = self.clock()
         self.t = self.step = self.reaching = 0
         self.physics_offset = 0
+        self._settle_until = 0.
         if self.physics:
             self.physics.reset(starting=bool(m))
         self.since = self.seconds
@@ -508,6 +509,13 @@ class Player:
             if self.paused:
                 return self.stage()
             if self.moment and not self.playing:
+                # Keep the final run clock and goals frozen. After handover
+                # new gestures still need a body clock, at normal speed.
+                if self.local_practice and self.physics:
+                    if self.physics.pending:
+                        self._settle_until = self.physics.time + .5
+                    if self.physics.time < self._settle_until:
+                        self.physics.advance(self.physics.time + min(dt, .1))
                 self.elapse(dt)
                 self.room.readings()
                 return self.stage()
@@ -600,7 +608,9 @@ class Player:
                 # At very high speeds a tenth of a wall second can span
                 # the entire cue window. Yield between room decisions too.
                 interval = min(.1, .4 / self.speed) if self.local_practice and self.playing else .1
-                if self.physics and not ending and now - self.last < interval:
+                moving_after_run = (self.local_practice and self.physics and self.moment and not self.playing
+                                    and (self.physics.pending or self.physics.time < self._settle_until))
+                if self.physics and not ending and not moving_after_run and now - self.last < interval:
                     # Fill in the frames between room ticks without speeding up
                     # the room, judge observations or music scheduling.
                     if not self.paused and (not self.moment or self.playing):
@@ -608,7 +618,7 @@ class Player:
                         self._advance_physics(min(t, self.duration) if self.playing else t)
                 else:
                     self.advance(now)
-                wait = .1
+                wait = 1 / 30 if moving_after_run else .1
                 if self.physics and not self.paused and (not self.moment or self.playing):
                     # Wake on the next 30 Hz sample deadline, not a fixed
                     # delay after the previous solve. The room still ticks at 10 Hz.

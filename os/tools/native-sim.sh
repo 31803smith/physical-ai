@@ -7,7 +7,7 @@
 #
 # With no bundle named, it fetches the one on the highest kit version's release that has this
 # computer's (Linux x86_64 or macOS arm64) and checks it against the release's .sha256. The kit's door is on
-# 127.0.0.1:8765: `export ROBOT=127.0.0.1:8765`, then `pai hello`. For the lamp's camera, microphone
+# 127.0.0.1:8765: `pai robot add native-sim 127.0.0.1:8765`, then `pai robot use native-sim`. For the lamp's camera, microphone
 # and speaker, open the link it prints in your browser and say yes (--no-page for none of the three).
 #
 # The lamp's agent answers with a stand-in until you give it your relay key (`PAI_RELAY_KEY=...` in a .env beside where you start it; an older bundle's lamp-sim reads no .env: `lamp-sim keys set relay`):
@@ -36,13 +36,13 @@ private_folders() {
   while :; do
     read -r mode owner < <(stat -c '%a %u' "$folder") || return 0
     if [ "$owner" != 0 ] && [ "$owner" != "$(id -u)" ]; then
-      echo "native-sim: the full virtual lamp needs folders that are yours alone, and $folder is another user's. Run pai sim instead, or run this with a HOME of your own" >&2
+      echo "native-sim: the full virtual lamp needs folders that are yours alone, and $folder is another user's. Run pai robot start instead, or run this with a HOME of your own" >&2
       return 1
     elif [ $(( 8#$mode & 8#22 )) -ne 0 ]; then
       if [ "$owner" = 0 ]; then
-        echo "native-sim: the full virtual lamp needs folders only you can write, and everyone can write $folder. Run pai sim instead, or run this with a HOME outside it" >&2
+        echo "native-sim: the full virtual lamp needs folders only you can write, and everyone can write $folder. Run pai robot start instead, or run this with a HOME outside it" >&2
       else
-        echo "native-sim: the full virtual lamp needs folders only you can write, and others can write $folder. Fix it with: chmod go-w '$folder'  (or run pai sim instead)" >&2
+        echo "native-sim: the full virtual lamp needs folders only you can write, and others can write $folder. Fix it with: chmod go-w '$folder'  (or run pai robot start instead)" >&2
       fi
       return 1
     fi
@@ -217,7 +217,7 @@ main() { # all of it in a function: a download cut short through `curl | bash` r
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) platform=linux-x64 ;;
   Darwin-arm64) platform=macos-arm64 ;;
-  *) echo "native-sim: no bundle for $(uname -s) $(uname -m); Physical Skills need Apple silicon or x86-64 Linux. Use pai sim for SDK lessons only." >&2; exit 2 ;;
+  *) echo "native-sim: no bundle for $(uname -s) $(uname -m); Physical Skills need Apple silicon or x86-64 Linux. Use pai robot start for SDK lessons only." >&2; exit 2 ;;
 esac
 name=lamp-sim-$platform
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/lampos-sim

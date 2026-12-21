@@ -4,6 +4,7 @@ itself; and a Mac shell under tmux or SSH is told the SSH tunnel round Local Net
 
 from __future__ import annotations
 
+from conftest import registered
 import errno
 import logging
 
@@ -49,36 +50,34 @@ def test_think_fast_says_its_answer_only_when_asked(bridge, caplog):
 def test_lm_fast_says_it_with_say_and_fails_when_the_lamp_doesnt(bridge, capsys):
     at = f"127.0.0.1:{bridge.port}"
     said = answers(bridge)
-    assert run_cli(capsys, "fast", "A tip", "--robot", at) == (0, "Rest your eyes for a minute.\n", "")
+    assert run_cli(capsys, "think", "A tip", "--robot", registered(at)) == (0, "Rest your eyes for a minute.\n", "")
     assert said == []
-    assert run_cli(capsys, "fast", "A tip", "--say", "--robot", at) == (0, "Rest your eyes for a minute.\n", "")
+    assert run_cli(capsys, "think", "A tip", "--say", "--robot", registered(at)) == (0, "Rest your eyes for a minute.\n", "")
     assert said == [{"text": "Rest your eyes for a minute.", "exact": True}]
     answers(bridge, outcome="muted")
-    assert run_cli(capsys, "fast", "A tip", "--say", "--robot", at) == (
+    assert run_cli(capsys, "think", "A tip", "--say", "--robot", registered(at)) == (
         1, "Rest your eyes for a minute.\n", "pai: the robot didn't say it: muted (the robot is muted)\n")
 
 
-def test_a_command_that_takes_nothing_else_takes_the_lamp_plainly(bridge, capsys):
-    at = f"127.0.0.1:{bridge.port}"
-    for command in (["doctor"], ["ls"], ["apps"], ["mirror", "--no-open"]):
-        bridge.add_service("apps/list", lambda request: [])
-        assert run_cli(capsys, *command, at) == run_cli(capsys, *command, "--robot", at), command
-    code, _, err = run_cli(capsys, "doctor", at, "--robot", "lamp-1a2b.local")
-    assert (code, err) == (2, f"Checking your robot... failed\n\n  two robots: {at} and --robot lamp-1a2b.local\n\nTry:\n  pai robots\n")
+def test_named_robot_position_and_flag_agree(bridge, capsys):
+    name = registered(f"127.0.0.1:{bridge.port}")
+    assert run_cli(capsys, "robot", "info", name) == run_cli(capsys, "robot", "info", "--robot", name)
+    code, _, err = run_cli(capsys, "robot", "doctor", name, "--robot", "lamp")
+    assert code == 2 and "Choose one robot" in err
 
 
 def test_lm_call_on_a_group_lists_its_services(bridge, capsys):
     at = f"127.0.0.1:{bridge.port}"
     for service in ("skills/call", "skills/list", "skills/push"):
         bridge.add_service(service, lambda request: {"ok": True})
-    code, out, _ = run_cli(capsys, "call", "skills", "--robot", at)
+    code, out, _ = run_cli(capsys, "service", "call", "skills", "--robot", registered(at))
     assert (code, out.splitlines()) == (0, [
         "skills/call", "skills/list", "skills/push",
-        "skills is a group of services, not one: call one by its whole name, as pai call skills/call",
+        "skills is a group of services, not one: call one by its whole name, as pai service call skills/call",
     ])
-    code, out, _ = run_cli(capsys, "call", "skills/", "--json", "--robot", at)
+    code, out, _ = run_cli(capsys, "service", "call", "skills/", "--json", "--robot", registered(at))
     assert (code, out) == (0, '{"namespace": "skills", "services": ["skills/call", "skills/list", "skills/push"]}\n')
-    code, _, err = run_cli(capsys, "call", "nothing", "--robot", at)  # neither a service nor a group: as before
+    code, _, err = run_cli(capsys, "service", "call", "nothing", "--robot", registered(at))  # neither a service nor a group: as before
     assert code == 1 and "nothing" in err
 
 
@@ -92,19 +91,19 @@ def test_doctor_under_tmux_or_ssh_on_a_mac_gives_the_ssh_tunnel(bridge, capsys, 
     monkeypatch.setattr(cli, "_on_macos", lambda: True)
     for shell in ("TMUX", "SSH_CONNECTION", "SSH_TTY"):
         monkeypatch.setenv(shell, "set")
-        code, out, _ = run_cli(capsys, "doctor", at)
+        code, out, _ = run_cli(capsys, "robot", "doctor", registered(at))
         assert code == 3 and f"  {at} is out of reach: No route to host" in out
         assert ("  this shell runs under tmux or SSH, which macOS's Local Network can't be allowed for: in another "
                 f"terminal run ssh -N -L {bridge.port}:127.0.0.1:{bridge.port} <user>@127.0.0.1, then here "
                 f"export ROBOT=127.0.0.1:{bridge.port}") in out, out  # its own port at both ends (0.1.49)
         monkeypatch.delenv(shell)
-    code, out, _ = run_cli(capsys, "doctor", at)  # a terminal of its own: allow it in Local Network, as before
+    code, out, _ = run_cli(capsys, "robot", "doctor", registered(at))  # a terminal of its own: allow it in Local Network, as before
     assert "  allow your terminal (or IDE) in System Settings > Privacy & Security > Local Network" in out
 
 
 def test_think_slow_asks_the_lamp_to_say_its_answer_only_when_asked(bridge, capsys):
     # #9418's contract (3 Dec, evening): think/slow takes {task, say?}; say true has the robot say the finished
-    # answer as its task news does. Sent only when asked; pai sim's agent takes and keeps it.
+    # answer as its task news does. Sent only when asked; python -m pai.sim_worker's agent takes and keeps it.
     from pai.testing import FakeAgent
 
     agent = FakeAgent(bridge)
@@ -114,8 +113,8 @@ def test_think_slow_asks_the_lamp_to_say_its_answer_only_when_asked(bridge, caps
         assert pai.think_slow("Check tomorrow's weather", timeout=10, say=True) == ANSWER
     assert agent.says == [False, True]
     capsys.readouterr()
-    assert run_cli(capsys, "slow", "Check tomorrow's weather", "--say", "--robot", at)[0] == 0
-    assert run_cli(capsys, "slow", "Check tomorrow's weather", "--robot", at)[0] == 0
+    assert run_cli(capsys, "think", "--slow", "Check tomorrow's weather", "--say", "--robot", registered(at))[0] == 0
+    assert run_cli(capsys, "think", "--slow", "Check tomorrow's weather", "--robot", registered(at))[0] == 0
     assert agent.says == [False, True, True, False]
 
 

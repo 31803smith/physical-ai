@@ -1,6 +1,6 @@
 """The build's one step past pyproject.toml: Mirror's built pages go into the wheel as pai/mirror.
 
-pai sim serves them, so `pai mirror` shows the simulated lamp in 3D with no repository clone. They come
+pai robot start serves them, so `pai env open live` shows the simulated lamp in 3D with no repository clone. They come
 from ../apps/mirror/dist, built by Mirror's own tools, and are kept out of src/pai: the lamp's bridge
 builds src/pai into every lamp, and serves Mirror on its own.
 """

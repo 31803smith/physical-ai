@@ -8,46 +8,46 @@ Sit down: after 2 minutes its light softens a moment. After 25 minutes of focus 
 
 ## Features it uses
 
-`pai deploy`, `pai apps`, `pai logs -f`, `pai stop`, `pai rm`; its own topics `focus/state` and `focus/start`; `room/activity`, `pai.light`, `pai.move`.
+`pai program deploy`, `pai program ls`, `pai program logs -f`, `pai program stop`, `pai program rm`; its own topics `focus/state` and `focus/start`; `room/activity`, `pai.light`, `pai.move`.
 
 ## Run it
 
 From the repository root, put it on a real lamp and follow its log. Ctrl-C stops following, not the program.
 
 ```sh
-pai deploy sdk/examples/focus-buddy && pai apps && pai logs focus-buddy -f
+pai program deploy sdk/examples/focus-buddy && pai program ls && pai program logs focus-buddy -f
 ```
 
 In another terminal (venv on, same `ROBOT`), start the listener first. In a third terminal with the same environment, publish the start event.
 
 ```sh
-pai echo focus/state
+pai topic sub focus/state
 ```
 
 ```sh
-pai pub focus/start '{"minutes": 25}'
+pai topic pub focus/start '{"minutes": 25}'
 ```
 
 To stop it and take it off the lamp:
 
 ```sh
-pai stop focus-buddy
-pai rm focus-buddy
+pai program stop focus-buddy
+pai program rm focus-buddy
 ```
 
-The full virtual lamp takes no deploys. Run `python main.py` from this folder instead. With `pai sim` you can deploy or run locally. For a six-second round, send this from a second terminal.
+The full virtual lamp takes no deploys. Run `python main.py` from this folder instead. With the SDK simulator you can deploy or run locally. For a six-second round, send this from a second terminal.
 
 ```sh
-pai pub focus/start '{"minutes": 0.1}'
+pai topic pub focus/start '{"minutes": 0.1}'
 ```
 
-With `pai sim`, wait for `break time`, then run the first command. Wait for `on break` in the log
+With the SDK simulator, wait for `break time`, then run the first command. Wait for `on break` in the log
 (about two minutes even with a six-second round) before running the second. Stay for the wiggle.
 
 ```sh
-pai pub room/presence '{"someone":false,"nobody_s":90}'
+pai topic pub room/presence '{"someone":false,"nobody_s":90}'
 # Wait for "on break".
-pai pub room/presence '{"someone":true,"nobody_s":0}'
+pai topic pub room/presence '{"someone":true,"nobody_s":0}'
 ```
 
 On the full virtual lamp at `break time`, press **They leave**. After `on break` (two minutes), press **Someone comes**.
@@ -61,9 +61,9 @@ On the full virtual lamp at `break time`, press **They leave**. After `on break`
 - Take a break and come back: a small, proud wiggle and a warm glow. Then the next round.
 It never speaks, and its moves give way the moment someone talks to the lamp. When the connection to the
 lamp is lost it ends (exit code 3), and a deployed program is started again.
-Start a round now from your laptop: pai pub focus/start '{"minutes": 25}'
-Deploy it from the repository root: pai deploy sdk/examples/focus-buddy, then pai apps and
-pai logs focus-buddy -f."""
+Start a round now from your laptop: pai topic pub focus/start '{"minutes": 25}'
+Deploy it from the repository root: pai program deploy sdk/examples/focus-buddy, then pai program ls and
+pai program logs focus-buddy -f."""
 import math
 import sys
 import time
@@ -208,7 +208,7 @@ sys.exit(3)                                               # the lamp starts a de
 
 - A state machine over `room/activity`: away, settling (2 min), focus (25), break time, on break, back.
 - Each change goes out on `focus/state`. `focus/start` starts a round of 0.1 to 180 minutes.
-- Deployed, the lamp restarts it when it ends. A lost connection ends it with exit code 3. `pai logs` shows its prints.
+- Deployed, the lamp restarts it when it ends. A lost connection ends it with exit code 3. `pai program logs` shows its prints.
 
 ## Try changing
 

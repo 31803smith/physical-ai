@@ -47,7 +47,7 @@ và `"$sim" hear "good night lamp" ~/.lampsim/native` để mô phỏng lời n�
 - [Đo thời gian khởi động SDK](../../../sdk/guide/start-timing.md). Trong phép đo này,
   máy tính và đèn dùng chung mạng. Bật **Connect SDK** trong ứng dụng hoặc dùng
   `sudo pai-setup kit on` trên đèn. Thay tên máy trong
-  `ROBOT=lamp-1a2b.local pai echo voice/mute --once`. Nếu thấy `reason: sleep`,
+  `ROBOT=lamp-1a2b.local pai topic sub voice/mute --once`. Nếu thấy `reason: sleep`,
   hãy chạm vào đầu đèn hoặc bật lại micrô trong ứng dụng trước khi đo.
   Xong việc, chạy `sudo pai-setup kit off`.
 - [Đối chiếu ví dụ trong hướng dẫn](../../tools/guide-parity/TEST.md).

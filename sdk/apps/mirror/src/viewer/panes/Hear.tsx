@@ -1,10 +1,10 @@
 // Hear: how loud the room is to the robot (ears/level), what its voice is doing (voice/state) and the words it heard
 // (voice/heard). The words are kept from the start, folded or not; the level is read only while the pane is open.
-// And the person talks to their lamp here (mirror #53): their words are said by the room's person, as `pai sim hear`
+// And the person talks to their lamp here (mirror #53): their words are said by the room's person, as `python -m pai.sim_worker hear`
 // has them said (the sim's sim/sense service), so the lamp hears them as it hears anyone: voice/heard, partly then whole.
 // Typed, or spoken where this browser turns speech into words (its own speech recognition).
 // And the room's people walk in and leave at a press (#76: a developer tries their lamp by hand between runs, as
-// `pai sim people 1` and `0` have it, the sim's sim/sense service): how many are there, from sim/stage's people (not
+// `python -m pai.sim_worker people 1` and `0` have it, the sim's sim/sense service): how many are there, from sim/stage's people (not
 // room/presence, which is whether the lamp's own camera sees a face).
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -17,7 +17,7 @@ import { reachy } from '../reachy';
 
 const recipient = reachy ? 'Reachy Mini' : 'your lamp';
 
-function Heard() {
+function Heard({ physical }: { physical: boolean }) {
   const live = useRoomLive(), open = usePaneOpen();
   const [level, setLevel] = useState(0);
   const [voice, setVoice] = useState('');
@@ -36,8 +36,8 @@ function Heard() {
         {voice && <span className="pg-chip" data-state={voice}>{voice}</span>}
       </div>
       <Lines lines={heard} empty="Nothing heard yet." />
-      <Talk />
-      <People />
+      {!physical && <Talk />}
+      {!physical && <People />}
     </>
   );
 }
@@ -142,6 +142,6 @@ function People() {
   );
 }
 
-export function Hear() {
-  return <Pane id="hear" title="Hear"><Heard /></Pane>;
+export function Hear({ physical = false }: { physical?: boolean } = {}) {
+  return <Pane id="hear" title="Hear"><Heard physical={physical} /></Pane>;
 }

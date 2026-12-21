@@ -22,7 +22,7 @@ Four local `pai-bus tap` subscribers keep working during motion. No developer
 bridge is needed. The body checks the name shape. Only named gestures are
 accepted. Pre-cache [Pollen's recordings](https://huggingface.co/datasets/pollen-robotics/reachy-mini-emotions-library)
 in the service user's Hugging Face cache. Without the cache, ordinary poses
-and the `nod` used by `pai hello` still work. With no library, the head
+and the `nod` used by `pai robot use NAME` still work. With no library, the head
 pitches four degrees and returns, taking 0.35 s each way. A rejected
 recording never triggers this fallback. Busy, unknown and over-speed requests are dropped. The v1
 rotation check uses a 20 ms window and an 800°/s ceiling. Recorded gestures

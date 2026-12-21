@@ -1,6 +1,6 @@
-/** The first run of `pai sim`, with a relay key or without: name your lamp and pick a skin, in a pop-up over the page. A browser
+/** The first run of `pai robot start`, with a relay key or without: name your lamp and pick a skin, in a pop-up over the page. A browser
     plays no sound before a click, so Done or Skip is that click: it gets sound, and the lamp says its name. It asks
-    for no camera and no microphone: those stay behind Live. pai sim keeps the answer on disk (sim/lamp), so it is
+    for no camera and no microphone: those stay behind Live. pai robot start keeps the answer on disk (sim/lamp), so it is
     asked once, whichever browser opens. */
 import { look, type Look } from './customize/look.ts';
 import type { Link } from './link.ts';

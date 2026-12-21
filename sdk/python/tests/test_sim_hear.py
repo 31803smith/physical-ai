@@ -1,4 +1,4 @@
-"""pai sim's hearing on a relay key: a fake relay's transcription socket and a fake microphone."""
+"""python -m pai.sim_worker's hearing on a relay key: a fake relay's transcription socket and a fake microphone."""
 
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from pai import cli, env_cli, env_remix, env_submit, testing
+from pai import sim_worker, cli, env_cli, env_remix, env_submit, testing
 
 
 def test_source_requires_a_file_inside_the_environment(tmp_path):
@@ -64,7 +64,7 @@ def test_viewer_listener_and_public_files(tmp_path, monkeypatch):
     monkeypatch.setattr(testing, "lamp_bridge", inspect)
     monkeypatch.setattr(cli, "_sim_trust", lambda: None)
     with pytest.raises(Checked):
-        cli.main(["sim", "--mirror", str(pages), "--port", "0", "--fast"])
+        sim_worker.main(["--mirror", str(pages), "--port", "0", "--fast"])
 
 
 def test_submission_contains_only_expected_program_files(tmp_path):

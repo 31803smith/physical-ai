@@ -4,6 +4,7 @@ skills/* services (sdk/bridge/src/skills.rs)."""
 
 from __future__ import annotations
 
+from conftest import registered
 import base64
 import json
 import os
@@ -255,7 +256,7 @@ def test_each_file_is_read_once_and_what_was_read_is_sent(capsys, kit, bridge, c
     skills.push_skill(folder)
     assert sorted(reads) == ["SKILL.md", "scripts/main.py", "skill.toml"]
     reads.clear()
-    assert run_cli(capsys, "skill", "push", str(folder), "--robot", at)[0] == 0
+    assert run_cli(capsys, "skill", "deploy", str(folder), "--robot", registered(at))[0] == 0
     assert sorted(reads) == ["SKILL.md", "scripts/main.py", "skill.toml"]
     assert kit.files["pep-talk"] == {"SKILL.md": GUIDE.encode(), "scripts/main.py": b"pass\n", "skill.toml": TOML.encode()}
 
@@ -376,32 +377,27 @@ def test_the_calls_use_the_default_connection_or_the_lamp_given(kit, bridge, tmp
 # pai skill.
 
 
-def test_lm_skill_check_prints_the_lamps_line_or_fails_saying_why(capsys, kit, at, tmp_path):
+def test_store_check_does_not_install_or_contact_a_robot(capsys, kit, at, tmp_path):
     folder = str(a_skill(tmp_path / "pep-talk"))
-    assert run_cli(capsys, "skill", "check", folder, "--robot", at) == (0, f"{SAID}\n", "")
-    code, out, _ = run_cli(capsys, "skill", "check", folder, "--json", "--robot", at)
-    assert (code, json.loads(out)) == (0, {"ok": True, "said": SAID})
-    (tmp_path / "pep-talk" / "skill.toml").write_text(TOML + "tol = 3\n")
-    assert run_cli(capsys, "skill", "check", folder, "--robot", at) == (1, "", f"pai: {NOT_READY}\n")
-    code, out, err = run_cli(capsys, "skill", "check", folder, "--json", "--robot", at)
-    assert (code, json.loads(out), err) == (1, {"error": NOT_READY, "exit": 1}, f"pai: {NOT_READY}\n")
+    code, out, _ = run_cli(capsys, "skill", "check", folder, "--json", "--robot", registered(at))
+    assert code == 1 and not json.loads(out)["ok"]
     assert kit.skills == {}
 
 
 def test_lm_skill_push_says_whether_it_is_on_and_what_it_does(capsys, kit, at, tmp_path):
     folder = str(a_skill(tmp_path / "pep-talk"))
     does = "  it moves the robot's body; changes the light; speaks and plays sounds\n"
-    assert run_cli(capsys, "skill", "push", folder, "--robot", at) == (
-        0, f"pushed pep-talk 1.0.0 (on)\n{does}"
-        "  Before calling pep_talk, wait for it to appear in pai call skills/tools.\n", "",
+    assert run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at)) == (
+        0, f"deployed pep-talk 1.0.0 (on)\n{does}"
+        "  Wait until pai service call skills/tools lists pep_talk before calling it.\n", "",
     )
     kit.on, kit.held = False, "waiting for the owner's yes in the app"
-    assert run_cli(capsys, "skill", "push", folder, "--robot", at) == (
-        0, f"pushed pep-talk 1.0.0 (off: waiting for the owner's yes in the app)\n{does}", "",
+    assert run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at)) == (
+        0, f"deployed pep-talk 1.0.0 (off: waiting for the owner's yes in the app)\n{does}", "",
     )
     kit.held, kit.shown = None, []
-    assert run_cli(capsys, "skill", "push", folder, "--robot", at) == (0, "pushed pep-talk 1.0.0 (off)\n", "")
-    code, out, _ = run_cli(capsys, "skill", "push", folder, "--json", "--robot", at)
+    assert run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at)) == (0, "deployed pep-talk 1.0.0 (off)\n", "")
+    code, out, _ = run_cli(capsys, "skill", "deploy", folder, "--json", "--robot", registered(at))
     assert (code, json.loads(out)) == (0, {
         "ok": True,
         "skill": {"name": "pep-talk", "version": "1.0.0", "sha256": SHA, "on": False, "held": None, "asks": [], "shown": []},
@@ -410,17 +406,17 @@ def test_lm_skill_push_says_whether_it_is_on_and_what_it_does(capsys, kit, at, t
 
 def test_lm_skill_push_refused_fails_saying_why(capsys, kit, at, tmp_path):
     dance = str(a_skill(tmp_path / "dance"))
-    assert run_cli(capsys, "skill", "push", dance, "--robot", at) == (1, "", "pai: not installed: dance is a core skill\n")
-    code, out, err = run_cli(capsys, "skill", "push", dance, "--json", "--robot", at)
+    assert run_cli(capsys, "skill", "deploy", dance, "--robot", registered(at)) == (1, "", "pai: not installed: dance is a core skill\n")
+    code, out, err = run_cli(capsys, "skill", "deploy", dance, "--json", "--robot", registered(at))
     assert (code, json.loads(out), err) == (
         1, {"error": "not installed: dance is a core skill", "exit": 1}, "pai: not installed: dance is a core skill\n",
     )
     folder = str(a_skill(tmp_path / "pep-talk", toml=TOML + "tol = 3\n"))
-    assert run_cli(capsys, "skill", "push", folder, "--robot", at) == (1, "", f"pai: {NOT_READY}\n")
+    assert run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at)) == (1, "", f"pai: {NOT_READY}\n")
     kit.failing = "no such socket"
-    assert run_cli(capsys, "skill", "push", folder, "--robot", at) == (1, "", "pai: skills/push failed: no such socket\n")
+    assert run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at)) == (1, "", "pai: skills/push failed: no such socket\n")
     kit.failing, kit.delay = None, 0.5
-    assert run_cli(capsys, "skill", "push", dance, "--timeout", "0.2", "--robot", at) == (
+    assert run_cli(capsys, "skill", "deploy", dance, "--timeout", "0.2", "--robot", registered(at)) == (
         1, "", "pai: skills/push did not answer within 0.2 s\n",
     )
     assert kit.skills == {}
@@ -428,58 +424,58 @@ def test_lm_skill_push_refused_fails_saying_why(capsys, kit, at, tmp_path):
 
 def test_lm_skill_ls_is_a_table_of_the_kits_skills(capsys, kit, at, tmp_path, monkeypatch):
     # Only those pushed from a laptop, said each time, so no one takes the robot for one with no skills.
-    empty = "no skills pushed from a laptop on this robot (its own skills aren't listed here): pai skill push puts one there\n"
-    assert run_cli(capsys, "skill", "ls", "--robot", at) == (0, empty, "")
-    assert run_cli(capsys, "skill", "ls", "--json", "--robot", at) == (0, "[]\n", "")
-    run_cli(capsys, "skill", "push", str(a_skill(tmp_path / "pep-talk")), "--robot", at)
+    empty = "No deployed skills. Run pai skill deploy FOLDER to install one. Built-in skills are omitted.\n"
+    assert run_cli(capsys, "skill", "ls", "--robot", registered(at)) == (0, empty, "")
+    assert run_cli(capsys, "skill", "ls", "--json", "--robot", registered(at)) == (0, "[]\n", "")
+    run_cli(capsys, "skill", "deploy", str(a_skill(tmp_path / "pep-talk")), "--robot", registered(at))
     kit.on = False
-    run_cli(capsys, "skill", "push", str(a_skill(tmp_path / "desk-nudge", toml='version = "0.2.0"\n')), "--robot", at)
+    run_cli(capsys, "skill", "deploy", str(a_skill(tmp_path / "desk-nudge", toml='version = "0.2.0"\n')), "--robot", registered(at))
     kit.skills["desk-nudge"]["pushed_at_unix_ms"] -= 2 * 3600 * 1000  # pushed two hours before
     monkeypatch.setattr(cli, "_now", lambda: PUSHED_MS / 1000 + 180)
-    code, out, _ = run_cli(capsys, "skill", "ls", "--robot", at)
+    code, out, _ = run_cli(capsys, "skill", "ls", "--robot", registered(at))
     assert (code, out.splitlines()) == (0, [
         "name        version  on   function  pushed",
         "pep-talk    1.0.0    yes  pep_talk  3 min ago",
         "desk-nudge  0.2.0    no             2 h ago",
-        "these are the skills pushed from a laptop: the robot's own aren't listed here",
+        "Only deployed skills are listed. Built-in skills are omitted.",
     ])
-    code, out, _ = run_cli(capsys, "skill", "ls", "--json", "--robot", at)
+    code, out, _ = run_cli(capsys, "skill", "ls", "--json", "--robot", registered(at))
     assert (code, json.loads(out)) == (0, list(kit.skills.values()))
     kit.refusing = "the developer kit is off on this robot"
-    code, out, err = run_cli(capsys, "skill", "ls", "--json", "--robot", at)
+    code, out, err = run_cli(capsys, "skill", "ls", "--json", "--robot", registered(at))
     assert (code, json.loads(out), err) == (1, {"error": kit.refusing, "exit": 1}, f"pai: {kit.refusing}\n")
 
 
 def test_lm_skill_ls_says_why_one_the_lamp_does_not_load(capsys, kit, at, tmp_path, monkeypatch):
-    run_cli(capsys, "skill", "push", str(a_skill(tmp_path / "pep-talk")), "--robot", at)
+    run_cli(capsys, "skill", "deploy", str(a_skill(tmp_path / "pep-talk")), "--robot", registered(at))
     taken = "its tool \"pep_talk\" is the installable skill alpha-mac's: a function the model calls is one skill's"
     kit.skills["pep-talk"].update(on=False, loads=taken)
     monkeypatch.setattr(cli, "_now", lambda: PUSHED_MS / 1000 + 180)
-    code, out, _ = run_cli(capsys, "skill", "ls", "--robot", at)
+    code, out, _ = run_cli(capsys, "skill", "ls", "--robot", registered(at))
     assert (code, out.splitlines()) == (0, [
         "name      version  on  function  pushed",
         "pep-talk  1.0.0    no  pep_talk  3 min ago",
         f"pep-talk: not loaded: {taken}",
-        "these are the skills pushed from a laptop: the robot's own aren't listed here",
+        "Only deployed skills are listed. Built-in skills are omitted.",
     ])
 
 
 def test_lm_skill_rm_takes_a_skill_off_the_lamp(capsys, kit, at, tmp_path):
     folder = str(a_skill(tmp_path / "pep-talk"))
-    run_cli(capsys, "skill", "push", folder, "--robot", at)
-    assert run_cli(capsys, "skill", "rm", "pep-talk", "--robot", at) == (0, "removed pep-talk\n", "")
+    run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at))
+    assert run_cli(capsys, "skill", "rm", "pep-talk", "--robot", registered(at)) == (0, "removed pep-talk\n", "")
     assert kit.skills == {}
     said = "no skill pep-talk pushed from the kit on this robot"
-    assert run_cli(capsys, "skill", "rm", "pep-talk", "--robot", at) == (1, "", f"pai: {said}\n")
-    code, out, _ = run_cli(capsys, "skill", "rm", "pep-talk", "--json", "--robot", at)
+    assert run_cli(capsys, "skill", "rm", "pep-talk", "--robot", registered(at)) == (1, "", f"pai: {said}\n")
+    code, out, _ = run_cli(capsys, "skill", "rm", "pep-talk", "--json", "--robot", registered(at))
     assert (code, json.loads(out)) == (1, {"error": said, "exit": 1})
-    run_cli(capsys, "skill", "push", folder, "--robot", at)
-    code, out, _ = run_cli(capsys, "skill", "rm", "pep-talk", "--json", "--robot", at)
+    run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at))
+    code, out, _ = run_cli(capsys, "skill", "rm", "pep-talk", "--json", "--robot", registered(at))
     assert (code, json.loads(out)) == (0, {"ok": True, "said": REMOVED})
 
 
 def test_lm_skill_takes_lamp_and_json_before_or_after_its_verb(capsys, kit, at, monkeypatch):
-    for argv in (["--robot", at, "--json", "skill", "ls"], ["skill", "--robot", at, "--json", "ls"], ["skill", "ls", "--json", "--robot", at]):
+    for argv in (["--robot", registered(at), "--json", "skill", "ls"], ["skill", "--robot", registered(at), "--json", "ls"], ["skill", "ls", "--json", "--robot", registered(at)]):
         assert run_cli(capsys, *argv) == (0, "[]\n", ""), argv
     monkeypatch.setenv("ROBOT", at)  # the robot from the environment, as every command takes it
     assert run_cli(capsys, "skill", "ls")[0] == 0
@@ -495,31 +491,31 @@ def test_lm_skill_usage_is_exit_2_before_anything_connects(capsys, monkeypatch, 
     (linked / "elsewhere.py").symlink_to(tmp_path / "notes.txt")
     nowhere = str(tmp_path / "nowhere")
     for argv, said in (
-        (["skill", "push", nowhere], f"no folder {nowhere!r}: a skill is a folder holding skill.toml and SKILL.md"),
-        (["skill", "check", str(tmp_path / "notes.txt")], "notes.txt' is not a folder: a skill is a folder holding skill.toml"),
-        (["skill", "push", str(a_skill(tmp_path / "Pep_Talk"))], "a skill's name is the folder's, 1 to 64 of a-z, 0-9 and -, not 'Pep_Talk'"),
-        (["skill", "check", str(no_guide)], "a skill's folder holds skill.toml and SKILL.md at its top: no-guide has no SKILL.md"),
-        (["skill", "push", str(linked)], "a skill is plain files: elsewhere.py is a link"),
+        (["skill", "deploy", nowhere], f"no folder {nowhere!r}: a skill is a folder holding skill.toml and SKILL.md"),
+        (["skill", "deploy", str(tmp_path / "notes.txt")], "notes.txt' is not a folder: a skill is a folder holding skill.toml"),
+        (["skill", "deploy", str(a_skill(tmp_path / "Pep_Talk"))], "a skill's name is the folder's, 1 to 64 of a-z, 0-9 and -, not 'Pep_Talk'"),
+        (["skill", "deploy", str(no_guide)], "a skill's folder holds skill.toml and SKILL.md at its top: no-guide has no SKILL.md"),
+        (["skill", "deploy", str(linked)], "a skill is plain files: elsewhere.py is a link"),
         (["skill", "rm", "Pep_Talk"], "a skill's name is 1 to 64 of a-z, 0-9 and -, not 'Pep_Talk'"),
-        (["skill", "rm", "pep-talk"], "which robot? Use --robot NAME, set ROBOT or run pai use NAME"),  # all else was right
+        (["skill", "rm", "pep-talk", "--robot", "missing"], "No robot named missing"),  # all else was right
     ):
         code, out, err = run_cli(capsys, *argv)
         assert (code, out) == (2, ""), argv
         assert err.startswith("pai: ") and said in err and err.count("\n") == 1, (argv, err)
     code, out, _ = run_cli(capsys, "skill", "rm", "Pep_Talk", "--json")
     assert (code, json.loads(out)["exit"]) == (2, 2)
-    for argv in (["skill"], ["skill", "frob"], ["skill", "push"], ["skill", "check", str(linked), "--timeout", "0"]):
+    for argv in (["skill"], ["skill", "frob"], ["skill", "deploy"], ["skill", "deploy", str(linked), "--timeout", "0"]):
         with pytest.raises(SystemExit) as raised:
             cli.main(argv)  # argparse says what's wrong
         assert raised.value.code == 2, argv
-    assert "the following arguments are required: verb" in capsys.readouterr().err
+    assert "Choose a command. Run pai skill --help" in capsys.readouterr().err
 
 
 def test_cli_push_waits_for_callable_registration_without_repeating_the_write(kit, bridge, at, capsys, tmp_path):
     replies = iter([{"tools": []}, {"tools": [{"name": "pep_talk"}]}])
     bridge.add_service("skills/tools", lambda request: next(replies))
     folder = str(a_skill(tmp_path / "pep-talk"))
-    code, out, err = run_cli(capsys, "skill", "push", folder, "--robot", at)
+    code, out, err = run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at))
     assert (code, err) == (0, "")
     assert "Before calling" not in out
     assert [name for name, _ in bridge.calls] == ["skills/push", "skills/tools", "skills/tools"]
@@ -531,7 +527,7 @@ def test_readiness_failure_does_not_undo_a_successful_push(kit, bridge, at, caps
 
     bridge.add_service("skills/tools", failed)
     folder = str(a_skill(tmp_path / "pep-talk"))
-    code, out, err = run_cli(capsys, "skill", "push", folder, "--robot", at)
+    code, out, err = run_cli(capsys, "skill", "deploy", folder, "--robot", registered(at))
     assert (code, err) == (0, "")
-    assert "pushed pep-talk" in out and "Before calling pep_talk" in out
+    assert "deployed pep-talk" in out and "lists pep_talk before calling it" in out
     assert [name for name, _ in bridge.calls] == ["skills/push", "skills/tools"]

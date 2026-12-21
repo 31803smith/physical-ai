@@ -19,17 +19,15 @@ Check `pai --version` in the same environment.
 Run `python scripts/try_sim.py` relative to this skill for the
 [complete example](scripts/desk.py). To test your own Python file,
 run `python scripts/try_sim.py /absolute/path/to/program.py`.
-The runner starts `pai sim`, sets `ROBOT` for the child and cleans up.
+The runner starts the SDK simulator, sets `ROBOT` for the child and cleans up.
 Use `pai.connect()` without a fixed host so the runner can select the target.
 
-For an interactive session run `pai sim` in one terminal. Activate the same
-environment in a second terminal and copy the simulator's printed
-`export ROBOT=127.0.0.1:…` line there. Keep the first terminal open.
+For an interactive session, run `pai robot new lamp desk` once and select it with `pai robot use desk`.
 
 ```sh
-pai doctor
-pai ls --services
-pai echo room/presence --once
+pai robot doctor
+pai service ls
+pai topic sub room/presence --once
 ```
 
 ## Choose the interface
@@ -54,9 +52,9 @@ with pai.connect():
 ```
 
 Use `ROBOT=host:port` for one session. The CLI's `--robot` overrides it.
-`pai use` changes the CLI's saved choice. Python needs `ROBOT` or an explicit
+`pai robot use` changes the CLI's saved choice. Python needs `ROBOT` or an explicit
 host. Use the robot's own trusted network after setup. Check
-`pai doctor` and `pai ls` before assuming a lamp feature exists on another robot.
+`pai robot doctor` and `pai topic ls` before assuming a lamp feature exists on another robot.
 
 Stop on an operator override, privacy refusal or dropped move. Use a temporary
 `with pai.light("warm", 3) as glow:` for feedback and check `glow.shown`.

@@ -36,7 +36,7 @@ export function useSpeech(link: Link | undefined, topic: string, on = true): Lin
   return lines;
 }
 
-/** The simulated lamp's test card (pai sim without a webcam) carries the JPEG comment "simulated camera" up front. */
+/** The simulated lamp's test card (pai robot start without a webcam) carries the JPEG comment "simulated camera" up front. */
 export const isTestPicture = (data: string): boolean => {
   try { return atob(data.slice(0, 64)).includes('simulated camera'); } catch { return false; }
 };

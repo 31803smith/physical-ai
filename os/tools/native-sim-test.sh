@@ -227,7 +227,7 @@ mkdir "$work/other"
 printf '#!/bin/sh\ncase $1 in -s) echo Darwin ;; -m) echo x86_64 ;; esac\n' > "$work/other/uname"
 chmod +x "$work/other/uname"
 said=$(PATH="$work/other:$PATH" fetch good) && fail "a computer with no bundle ran one" "$said"
-[ "$said" = "native-sim: no bundle for Darwin x86_64; Physical Skills need Apple silicon or x86-64 Linux. Use pai sim for SDK lessons only." ] || fail "no bundle for this computer" "$said"
+[ "$said" = "native-sim: no bundle for Darwin x86_64; Physical Skills need Apple silicon or x86-64 Linux. Use pai robot start for SDK lessons only." ] || fail "no bundle for this computer" "$said"
 # `--mujoco` with no world to be had says so and starts the lamp without it; a bare `--mujoco` never reaches pai-sim.
 printf '0.1.10\n' > "$work/fake/tags"; printf '0.1.10\n' > "$work/fake/released"
 printf '#!/bin/sh\necho "options: $*"\n' > "$work/made/$name/lamp-sim"

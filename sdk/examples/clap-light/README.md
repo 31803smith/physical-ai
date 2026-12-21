@@ -18,10 +18,10 @@ Save the code below as `main.py`, then:
 python main.py
 ```
 
-On the full virtual lamp, press **Clap** twice within a second. With `pai sim`, run this in a second terminal with the same `ROBOT`.
+On the full virtual lamp, press **Clap** twice within a second. With the SDK simulator, run this in a second terminal with the same `ROBOT`.
 
 ```sh
-for i in 1 2; do pai pub ears/sudden '{"short":true,"peak_db":-20,"floor_db":-60}'; done
+for i in 1 2; do pai topic pub ears/sudden '{"short":true,"peak_db":-20,"floor_db":-60}'; done
 ```
 
 ## The code
@@ -65,7 +65,7 @@ try:
     pai.subscribe("ears/sudden", sudden)
     try:
         pai.subscribe("ears/level", level, timeout=3)
-    except pai.UnknownTopic:        # a lamp, or pai sim, without the room's level: ears/sudden alone
+    except pai.UnknownTopic:        # a lamp, or the SDK simulator, without the room's level: ears/sudden alone
         print("this lamp has no ears/level: it hears loud claps and knocks only")
     while True:
         at = claps.get()

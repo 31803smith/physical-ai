@@ -1,4 +1,4 @@
-"""The offline skill check `pai app check` runs on an app's skills (pai.store.skillcheck, the SDK's
+"""The offline skill check `pai skill check` runs on an app's skills (pai.store.skillcheck, the SDK's
 `lamp skill check`): the repo's own skills pass it, and each thing the format refuses off the robot
 is refused, with a line that says where. The SDK's tests (os/crates/tasks/script-helper/tests/test_skillcheck.py)
 for the kit, but its command's and its push's, which are the SDK's own."""

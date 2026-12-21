@@ -186,10 +186,10 @@ def test_a_known_row_never_fails_and_an_exit_the_real_lamp_had_too_is_not_broken
 
 def test_the_count_heads_the_report_and_the_ci_jobs_summary(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
-    report(["py01: match", "py08: DIFFERS: exit"], 1, 2, "pai sim")
-    assert capsys.readouterr().out.startswith("py01: match\npy08: DIFFERS: exit\n1 of 2 match (pai sim against the recordings)\n")
+    report(["py01: match", "py08: DIFFERS: exit"], 1, 2, "python -m pai.sim_worker")
+    assert capsys.readouterr().out.startswith("py01: match\npy08: DIFFERS: exit\n1 of 2 match (python -m pai.sim_worker against the recordings)\n")
     assert (tmp_path / "summary.md").read_text() == (
-        "**1 of 2 match** (pai sim against the recordings)\n\n- py08: DIFFERS: exit\n")
+        "**1 of 2 match** (python -m pai.sim_worker against the recordings)\n\n- py08: DIFFERS: exit\n")
 
 
 @pytest.mark.parametrize("kept_value, refused", [({"share": 30}, True), ({"share": 100}, False), (None, False)])
@@ -237,7 +237,7 @@ def test_lm_sims_known_rows_are_not_excused_on_the_container(monkeypatch, tmp_pa
     kept = json.loads((run.HERE / "real" / "py07.json").read_text())
     monkeypatch.setattr(run, "record", lambda *_: {**kept, "exit": 1})
     monkeypatch.setattr(run, "fill_room", lambda: None)
-    monkeypatch.setattr(run, "Simulated", lambda: nullcontext("pai sim"))
+    monkeypatch.setattr(run, "Simulated", lambda: nullcontext("python -m pai.sim_worker"))
     monkeypatch.setattr(sys, "argv", ["run.py", *argv, "py07"])
     assert run.main() == failed
     assert ("(known:" in capsys.readouterr().out) == (not failed)
@@ -250,7 +250,7 @@ def test_a_strict_run_ends_by_naming_each_failed_row_its_program_and_what_differ
     extra = {**kept, "actions": [*kept["actions"], {"t": 9.0, "kind": "publish", "name": "focus/state", "payload": {}}]}
     monkeypatch.setattr(run, "record", lambda *_: extra)
     monkeypatch.setattr(run, "fill_room", lambda: None)
-    monkeypatch.setattr(run, "Simulated", lambda: nullcontext("pai sim"))
+    monkeypatch.setattr(run, "Simulated", lambda: nullcontext("python -m pai.sim_worker"))
     monkeypatch.setattr(sys, "argv", ["run.py", "--strict", "py01"])
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.setenv("GITHUB_ACTIONS", "true") if on_github else monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
@@ -350,8 +350,8 @@ def test_a_programs_own_words_stay_when_the_models_answer_is_in_them():
 
 def test_a_cli_page_is_its_lm_lines_without_finding_a_lamp_or_opening_a_browser():
     lines = source(next(p for p in PROGRAMS if p.id == "cli01")).splitlines()
-    assert lines == ["pai doctor", "pai ls"]
-    assert source(next(p for p in PROGRAMS if p.id == "cli08")) == "pai mirror --no-open\n"
+    assert lines == ["pai robot doctor", "pai topic ls", "pai service ls"]
+    assert source(next(p for p in PROGRAMS if p.id == "cli08")) == "pai env open live --robot kitchen-lamp\n"
 
 
 # These two lessons require a second terminal changing live sensors. Exercise
@@ -370,9 +370,7 @@ def test_every_row_has_its_program_and_every_lesson_a_row_or_interactive_test():
 
 def test_terminal_senses_only_a_pet_triggers_the_nod():
     page = (DEV / SENSES_CLI).read_text()
-    readings, reflex, pet = re.findall(r"^```sh\n(.*?)^```", page, re.M | re.S)
-    assert pet.strip() == "pai sim touch pet"
-    assert pet in (DEV / SENSES_PYTHON).read_text()
+    readings, reflex = re.findall(r"^```sh\n(.*?)^```", page, re.M | re.S)
     bridge = lamp_bridge(fast=True)
     try:
         FakeBody(bridge)
@@ -439,9 +437,9 @@ def test_renamed_command_keeps_only_the_same_arguments(monkeypatch):
     program = next(p for p in PROGRAMS if p.id == "cli01")
     monkeypatch.setattr(run, "source", lambda _: "lm doctor\n")
     old = run.digest(program)
-    monkeypatch.setattr(run, "source", lambda _: "pai doctor\n")
+    monkeypatch.setattr(run, "source", lambda _: "pai robot doctor\n")
     assert run.matches_recording(program, old, run.digest(program))
-    monkeypatch.setattr(run, "source", lambda _: "pai doctor --features\n")
+    monkeypatch.setattr(run, "source", lambda _: "pai robot doctor --features\n")
     assert not run.matches_recording(program, old, run.digest(program))
 
 

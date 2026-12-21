@@ -1,6 +1,6 @@
-"""``pai sim --background``, ``status`` and ``stop``: the simulated robot in a session of its own, so
+"""``python -m pai.sim_worker --background``, ``status`` and ``stop``: the simulated robot in a session of its own, so
 it outlives the terminal (or SSH session) that started it; and a note of each one running in a
-terminal, so ``pai sim status`` names those and ``pai sim stop`` ends them too.
+terminal, so ``python -m pai.sim_worker status`` names those and ``python -m pai.sim_worker stop`` ends them too.
 
 One in the background per user. A running one holds a lock on a file it was given, so "running" means
 that process and no other: a pid left over from before a restart is never signalled."""
@@ -40,10 +40,21 @@ class StartFailed(SimFailed):
         self.reason = reason
 
 
-def folder() -> Path:
-    """Where its lock, address and log are: yours alone."""
+def state_root() -> Path:
     state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
     return Path(state) / "physical-ai"
+
+
+def folder(ident: str | None = None) -> Path:
+    """Scope locks, process information and the active viewer to one virtual robot."""
+    root = state_root()
+    if ident is None:
+        ident = os.environ.get("PAI_ROBOT_ID")
+    if ident:
+        if len(ident) != 32 or any(c not in "0123456789abcdef" for c in ident):
+            raise ValueError("Invalid virtual robot ID")
+        return root / "robots" / ident
+    return root
 
 
 def _exclusive(held: int) -> None:
@@ -60,10 +71,11 @@ def _exclusive(held: int) -> None:
         os.lseek(held, 0, os.SEEK_SET)
 
 
-def _lock(name: str = "sim.lock") -> int | None:
+def _lock(name: str = "sim.lock", *, ident: str | None = None) -> int | None:
     """The lock taken, as an open file; None while a background lamp holds it."""
-    folder().mkdir(mode=0o700, parents=True, exist_ok=True)
-    held = os.open(folder() / name, os.O_RDWR | os.O_CREAT, 0o600)
+    root = folder(ident)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    held = os.open(root / name, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         _exclusive(held)
     except BlockingIOError:
@@ -72,23 +84,23 @@ def _lock(name: str = "sim.lock") -> int | None:
     return held
 
 
-def _said() -> dict | None:
+def _said(ident: str | None = None) -> dict | None:
     try:
-        said = json.loads((folder() / "sim.json").read_text())
+        said = json.loads((folder(ident) / "sim.json").read_text())
     except (OSError, ValueError):
         return None
     return said if isinstance(said, dict) else None
 
 
 def start(options: Sequence[str]) -> tuple[dict, bool]:
-    """``pai sim`` with ``options``, detached: where it is (``lamp``, ``pid``, ``log``), and
+    """``the simulator`` with ``options``, detached: where it is (``lamp``, ``pid``, ``log``), and
     whether this call started it (False: one was running already, left as it was)."""
     if os.name != "nt":
         return _start(options)
     # A Windows child takes its own lock. Serialize starters until it reports ready.
     starter = _lock("start.lock")
     if starter is None:
-        raise SimFailed("a background pai sim is starting: try again in a moment")
+        raise SimFailed("The virtual robot is starting. Try again in a moment.")
     try:
         return _start(options)
     finally:
@@ -100,7 +112,7 @@ def _start(options: Sequence[str]) -> tuple[dict, bool]:
     if held is None:
         said = _said()
         if said is None:
-            raise SimFailed("a background pai sim is starting: try again in a moment")
+            raise SimFailed("The virtual robot is starting. Try again in a moment.")
         return said, False
     from . import sim_voice  # websockets' server: only here
 
@@ -117,7 +129,7 @@ def _start(options: Sequence[str]) -> tuple[dict, bool]:
             else:
                 detached = {"start_new_session": True, "pass_fds": (held,)}
             child = subprocess.Popen(
-                [sys.executable, "-m", "pai", "--json", "sim", *options],
+                [sys.executable, "-m", "pai.sim_worker", "--json", *options],
                 stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
                 env={**sim_voice.child_environ(os.environ, sim_voice.at_a_terminal()),
                      "PYTHONUNBUFFERED": "1", "PAI_SIM_BACKGROUND": "1"},
@@ -163,7 +175,7 @@ def session(lamp: str) -> Iterator[Path | None]:
     if background and os.name == "nt":
         held = _lock()
         if held is None:
-            raise SimFailed("a background pai sim is already running")
+            raise SimFailed("The virtual robot is already running.")
     try:
         with contextlib.nullcontext() if background else foreground(lamp):
             yield stop
@@ -222,17 +234,22 @@ def _in_terminals() -> list[tuple[Path, dict]]:
     return found
 
 
-def running(port: int | None = None) -> list[dict]:
-    """Your simulated robots now: ``lamp``, and ``where`` it runs (``background`` or ``terminal``)."""
-    found = []
-    held = _lock()
+def background_address(ident: str | None = None) -> str:
+    """Look up a virtual robot without changing the caller's process environment."""
+    held = _lock(ident=ident)
     if held is not None:
         os.close(held)
-    else:
-        said = _said()
-        if said is None:
-            raise SimFailed("a background pai sim is starting: try again in a moment")
-        found.append({"robot": str(said.get("robot")), "where": "background"})
+        return ""
+    said = _said(ident)
+    if said is None:
+        raise SimFailed("The virtual robot is starting. Try again in a moment.")
+    return str(said["robot"])
+
+
+def running(port: int | None = None) -> list[dict]:
+    """Your simulated robots now: ``lamp``, and ``where`` it runs (``background`` or ``terminal``)."""
+    address = background_address()
+    found = [{"robot": address, "where": "background"}] if address else []
     found += [{"robot": said["robot"], "where": "terminal"} for _, said in _in_terminals()]
     return [each for each in found if port is None or each["robot"].endswith(f":{port}")]
 
@@ -246,7 +263,7 @@ def stop(port: int | None = None) -> str | None:
     else:
         said = _said()
         if said is None or not isinstance(said.get("pid"), int):
-            raise SimFailed(f"a background pai sim runs, but {folder() / 'sim.json'} does not say which process")
+            raise SimFailed(f"The virtual robot is running, but {folder() / 'sim.json'} does not say which process")
         if port is None or said.get("robot", "").endswith(f":{port}"):
             if os.name == "nt":
                 return _stop_windows(said, folder() / "sim.lock")
@@ -257,7 +274,7 @@ def stop(port: int | None = None) -> str | None:
         return None
     if len(running) > 1:
         where = ", ".join(said["robot"] for _, said in running)
-        raise SimFailed(f"{len(running)} simulated robots run in terminals ({where}): pai sim stop --port N ends one")
+        raise SimFailed(f"{len(running)} simulated robots run in terminals ({where}): stop each one in its terminal")
     note, said = running[0]
     if os.name == "nt":
         return _stop_windows(said, note)

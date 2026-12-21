@@ -21,14 +21,14 @@ def recording(which):
 
     match = re.fullmatch(r"(?:runs/)?(last|[1-9][0-9]*)(?:\.json)?", which)
     if not match:
-        raise ValueError("Choose a run number or last, for example pai env replay 2.")
+        raise ValueError("Use a run number or last. For example, run pai env replay 2.")
     marker = Path(MARKER)
     if marker.is_symlink() or not marker.is_file():
-        raise ValueError("Run pai env replay in the practice folder with .pai-env.json.")
+        raise ValueError("Run pai env replay in the working folder created by pai env open.")
     name = environments.read(marker)["name"]
     path = Path("runs") / (match[1] + ".json")
     if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
-        raise ValueError(f"No local {path}. Run pai env test first or choose another number.")
+        raise ValueError(f"No recording at {path}. Run pai env test first or choose another run number.")
     run = environments.read(path)
     seconds = run.get("elapsed_s")
     if run.get("environment") != name or not isinstance(seconds, (int, float)) or not math.isfinite(seconds) or seconds <= 0:
@@ -37,7 +37,7 @@ def recording(which):
     view = {k: run[k] for k in ("run", "title", "status", "variation", "place", "joints") if k in run}
     kind = run.get("robot_kind", "lamp")
     if kind not in environments.SIMULATED:
-        raise ValueError("Unknown robot in replay.")
+        raise ValueError("This SDK doesn’t recognize the robot model in the recording.")
     view["robot_kind"] = kind
     view["seconds"] = seconds
     keys = ("cast", "poses", "said", "light", "moves", "actions")
@@ -110,6 +110,11 @@ def replay(args):
     from .env_cli import _browse
 
     name, view = recording(args.recording)
+    if getattr(args, "target", None):
+        from . import robot_cli
+        selected = robot_cli.resolve(args.target)
+        if selected.model != view["robot_kind"]:
+            raise ValueError(f"This recording uses {view['robot_kind']}. Run pai env replay without --robot to watch the recorded model.")
     environments.preflight(view["robot_kind"])
     _, folder = environments.resolve(name)
     detached = (dict(creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
@@ -123,7 +128,7 @@ def replay(args):
         child.stdin.close()
         url = child.stdout.readline().decode().strip()
     if not url.startswith("http://127.0.0.1:"):
-        raise ValueError("Could not start replay. Check that the SDK includes the Mirror viewer.")
+        raise ValueError("Could not start replay. Check that the SDK includes the viewer.")
     if args.json:
         print(json.dumps(dict(viewer=url, run=view.get("run"), seconds=view["seconds"])))
     else:

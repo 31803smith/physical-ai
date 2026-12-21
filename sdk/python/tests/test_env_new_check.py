@@ -202,7 +202,10 @@ def test_cold_start_does_not_miss_first_request(folder):
 def test_generate_robot_metadata(folder):
     info = json.loads((folder / "environment.json").read_text())
     assert (info["robot"], info["scored_by"]) == ("lamp", "goals")
-    assert cli.main(["env", "new", "guide-bot", "--kind", "reachy-mini"]) == 0
+    from pai import robots
+    with robots.registry() as db:
+        robots.add(db, "reachy-mini", "desk")
+    assert cli.main(["env", "new", "guide-bot", "--robot", "desk"]) == 0
     info = json.loads((folder.parent / "guide-bot/environment.json").read_text())
     assert info["robot"] == "reachy-mini" and info["scored_by"] == "goals"
-    assert cli.main(["env", "new", "bad-bot", "--kind", "../bad"]) != 0
+    assert cli.main(["env", "new", "bad-bot", "--robot", "../bad"]) != 0

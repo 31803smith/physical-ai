@@ -116,7 +116,7 @@ _default: Lamp | None = None
 
 def connect(host: str | None = None, port: int = DEFAULT_PORT, *, timeout: float = 5.0) -> Lamp:
     """Connect to the bridge on the robot at ``host`` (ws://host:8765), or use ROBOT,
-    the saved robot, then the only running local pai sim, in that order. A program deployed to a
+    the selected robot, in that order. A program deployed to a
     lamp that has not migrated is given its address as LAMP (beside its app's name), read when ROBOT is unset.
 
     The first connection open becomes the default one, which robot.listen(), pai.call() and the

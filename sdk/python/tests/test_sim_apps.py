@@ -1,8 +1,9 @@
-"""pai deploy on the simulated robot: its apps/* services as lamp-bridge gives them
+"""pai program deploy on the simulated robot: its apps/* services as lamp-bridge gives them
 (sdk/bridge/src/apps.rs), each program run for real on this computer, ROBOT the simulated robot's."""
 
 from __future__ import annotations
 
+from conftest import registered
 import base64
 import contextlib
 import os
@@ -17,7 +18,7 @@ import pytest
 
 import pai
 import pai.testing
-from pai import cli
+from pai import sim_worker, cli
 from pai.testing import SimApps, lamp_bridge
 from conftest import STALL
 
@@ -48,7 +49,7 @@ def ctrl_c_on():
 @contextlib.contextmanager
 def simulated_lamp():
     with ctrl_c_on():
-        sim = subprocess.Popen([sys.executable, "-m", "pai", "sim", "--fast"],
+        sim = subprocess.Popen([sys.executable, "-m", "pai.sim_worker", "--fast"],
                                env={**os.environ, "PYTHONPATH": str(SRC), "PYTHONUNBUFFERED": "1"},
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     try:
@@ -70,22 +71,22 @@ def until(ready, timeout: float = 10.0) -> None:
 
 
 def test_lm_sim_runs_what_lm_deploy_sends(tmp_path, capsys):
-    # The start page: "No robot yet? Run pai sim, then deploy to it the same way."
+    # The start page: "No robot yet? Run python -m pai.sim_worker, then deploy to it the same way."
     hello = tmp_path / "hello.py"
     hello.write_text(HELLO)
     with simulated_lamp() as (sim, at):
-        assert cli.main(["deploy", str(hello), "--robot", at]) == 0
+        assert cli.main(["program", "deploy", str(hello), "--robot", registered(at)]) == 0
         assert capsys.readouterr().out.startswith("deployed hello: 1 file, ")
 
         def logs() -> list[str]:
-            assert cli.main(["logs", "hello", "--robot", at]) == 0
+            assert cli.main(["program", "logs", "hello", "--robot", registered(at)]) == 0
             return capsys.readouterr().out.splitlines()
 
         until(lambda: "[bridge] finished (exit 0): not started again until apps/start" in logs())
         said = logs()
         assert said[0] == "[bridge] deployed" and said[1].startswith("[bridge] started, pid ")
         assert "{'outcome': 'spoken'}" in said and "[bridge] exited with code 0" in said
-        assert cli.main(["apps", "--robot", at]) == 0
+        assert cli.main(["program", "ls", "--robot", registered(at)]) == 0
         listed = capsys.readouterr().out.splitlines()
         assert listed[0].split() == ["name", "state", "pid", "restarts", "last", "exit"]
         assert listed[1].split()[:2] == ["hello", "finished"]
@@ -95,7 +96,7 @@ def test_a_program_on_the_simulated_lamp_ends_with_it(tmp_path, capsys):
     loop = tmp_path / "loop.py"
     loop.write_text("import time\nprint('on', flush=True)\nwhile True:\n    time.sleep(0.1)\n")
     with simulated_lamp() as (sim, at):
-        assert cli.main(["deploy", str(loop), "--robot", at]) == 0
+        assert cli.main(["program", "deploy", str(loop), "--robot", registered(at)]) == 0
         capsys.readouterr()
         with pai.connect(at) as conn:
             until(lambda: conn.apps()[0]["state"] == "running")
@@ -147,7 +148,7 @@ def test_the_simulated_lamps_apps_take_what_the_bridge_takes(monkeypatch):
 
 
 def test_a_program_deployed_runs_once_however_soon_it_ends(tmp_path):
-    # The guide's own pai deploy hello.py: the bridge starts a program as it deploys it, and
+    # The guide's own pai program deploy hello.py: the bridge starts a program as it deploys it, and
     # pai.deploy then asked apps/start, which started again one that had already finished.
     bridge = lamp_bridge(fast=True)
     SimApps(bridge)
@@ -189,44 +190,43 @@ def test_a_bridge_that_doesnt_start_on_deploy_is_asked_to(tmp_path, monkeypatch)
 
 
 def test_a_program_on_the_simulated_lamp_hears_the_first_clap_published(capsys):
-    """The Mac 3 builder, 3 Dec: its clap program, listening first, lost the first clap pai pub sent:
-    pai sim had no ears/sudden until that publish made it."""
+    """The Mac 3 builder, 3 Dec: its clap program, listening first, lost the first clap pai topic pub sent:
+    python -m pai.sim_worker had no ears/sudden until that publish made it."""
     clap = '{"peak_db": -20, "floor_db": -60, "loud_ms": 90, "short": true, "ago_ms": 0}'
     with simulated_lamp() as (_, at), pai.connect(at) as desk:
         assert "ears/sudden" in [each["topic"] for each in desk.topics()]
         heard = desk.listen("ears/sudden", timeout=5)
         time.sleep(0.3)  # listening before the clap
-        assert cli.main(["pub", "ears/sudden", clap, "--robot", at]) == 0
+        assert cli.main(["topic", "pub", "ears/sudden", clap, "--robot", registered(at)]) == 0
         assert next(iter(heard))["short"] is True
     assert "is new" not in capsys.readouterr().err
 
 
 def test_see_you_on_the_simulated_lamp_hears_the_first_leave(capsys):
-    """A guide drive, 3 Dec: See you, listening first, lost the first room/stood_up pai pub sent."""
+    """A guide drive, 3 Dec: See you, listening first, lost the first room/stood_up pai topic pub sent."""
     leave = '{"sitting_s": 3000, "side": "right"}'
     with simulated_lamp() as (_, at), pai.connect(at) as desk:
         heard = desk.listen("room/stood_up", timeout=5)
         time.sleep(0.3)  # listening before the leave
-        assert cli.main(["pub", "room/stood_up", leave, "--robot", at]) == 0
+        assert cli.main(["topic", "pub", "room/stood_up", leave, "--robot", registered(at)]) == 0
         assert next(iter(heard))["sitting_s"] == 3000
     assert "is new" not in capsys.readouterr().err
 
 
 def test_lm_mirror_finds_a_page_on_the_simulated_lamp(tmp_path, capsys):
-    """The Mac 3 builder, 3 Dec: pai mirror on pai sim opened "not here", a 404. It serves the kit's
+    """The Mac 3 builder, 3 Dec: pai env open live on python -m pai.sim_worker opened "not here", a 404. It serves the kit's
     own Mirror (0.1.50), or a page saying why not; given a Mirror build, it serves that as the
     bridge does."""
     from urllib.request import urlopen
 
     with simulated_lamp() as (_, at):
-        assert cli.main(["mirror", "--no-open", "--robot", at]) == 0
-        page = urlopen(capsys.readouterr().out.strip(), timeout=5).read().decode()
+        page = urlopen(f"http://{at}/", timeout=5).read().decode()
         assert page == (pai.testing.mirror_pages() / "index.html").read_text()  # Mirror, in 3D
     bridge = lamp_bridge()
     bridge.front_page = cli._SIM_PAGE  # an install with no Mirror: why not, and what to do
     try:
         page = urlopen(f"http://127.0.0.1:{bridge.port}/", timeout=5).read().decode()
-        assert "simulated robot" in page and "pai echo" in page and "--mirror" in page
+        assert "simulated robot" in page and "pai topic sub" in page and "SDK wheel" in page
     finally:
         bridge.close()
     (tmp_path / "assets").mkdir()
@@ -245,7 +245,7 @@ def test_lm_mirror_finds_a_page_on_the_simulated_lamp(tmp_path, capsys):
                 urlopen(at + gone, timeout=5)
     finally:
         bridge.close()
-    assert cli.main(["sim", "--mirror", str(tmp_path / "assets")]) == 2  # no index.html there
+    assert sim_worker.main(["--mirror", str(tmp_path / "assets")]) == 2  # no index.html there
     assert "no Mirror build" in capsys.readouterr().err
 
 
@@ -360,9 +360,9 @@ def test_sim_app_changes_wait_for_an_inflight_stop(tmp_path, monkeypatch, next_a
         bridge.close()
 
 
-# Tests' HOLD on #9519 (3 Dec, 12:21): a program's child that ignores SIGTERM outlived pai stop and the
+# Tests' HOLD on #9519 (3 Dec, 12:21): a program's child that ignores SIGTERM outlived pai program stop and the
 # simulated robot's end, and the program's own exit, as its group was taken for ended once its leader
-# was. The bridge ends all of a group however the app ends (apps.rs, end_group); so does pai sim.
+# was. The bridge ends all of a group however the app ends (apps.rs, end_group); so does python -m pai.sim_worker.
 CHILD = (
     "import os, signal, sys, time\n"
     "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"

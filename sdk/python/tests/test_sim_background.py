@@ -1,4 +1,4 @@
-"""pai sim --background and stop, the fixed port, and the simulated robot's light and doctor."""
+"""pai robot start and stop, the fixed port, and the simulated robot's light and doctor."""
 
 from __future__ import annotations
 
@@ -24,10 +24,14 @@ def robot_line(port):
     return f"export ROBOT=127.0.0.1:{port}\n"
 
 
-def run_cli(tmp_path, *args):
+def worker(tmp_path, *args):
+    return run_cli(tmp_path, *args, module="pai.sim_worker")
+
+
+def run_cli(tmp_path, *args, module="pai"):
     env = {**os.environ, "PYTHONPATH": str(SRC), "XDG_STATE_HOME": str(tmp_path)}
     env.pop("ROBOT", None)
-    return subprocess.run([sys.executable, "-m", "pai", *args], env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run([sys.executable, "-m", module, *args], env=env, capture_output=True, text=True, timeout=60)
 
 
 def free_port() -> int:
@@ -38,26 +42,26 @@ def free_port() -> int:
 
 def test_a_background_sim_outlives_its_command_is_one_only_and_stops(tmp_path):
     port = free_port()
-    started = run_cli(tmp_path, "sim", "--background", "--fast", "--port", str(port))
+    started = worker(tmp_path, "--background", "--fast", "--port", str(port))
     try:
         assert (started.returncode, started.stdout) == (0, robot_line(port)), started.stderr
         with pai.connect(f"127.0.0.1:{port}") as here:  # the command has returned; the robot is up
             assert here.latest("light/state")["on"] is True
-        again = run_cli(tmp_path, "--json", "sim", "--background")
+        again = worker(tmp_path, "--json", "--background")
         assert json.loads(again.stdout)["robot"] == f"127.0.0.1:{port}"
         pid = json.loads(again.stdout)["pid"]
-        assert run_cli(tmp_path, "sim", "status").stdout == "Your virtual lamp is running in the background.\n"
-        said = json.loads(run_cli(tmp_path, "--json", "sim", "status").stdout)
+        assert worker(tmp_path, "status").stdout == "Your virtual lamp is running in the background.\n"
+        said = json.loads(worker(tmp_path, "--json", "status").stdout)
         assert said == {"running": [{"robot": f"127.0.0.1:{port}", "where": "background"}]}
         if sys.platform != "win32":
             assert os.getsid(pid) == pid  # a session of its own: no hang-up reaches it
     finally:
-        stopped = run_cli(tmp_path, "sim", "stop")
+        stopped = worker(tmp_path, "stop")
     assert (stopped.returncode, stopped.stdout) == (0, "Stopping your virtual lamp... done\n")
     with pytest.raises(OSError):
         socket.create_connection(("127.0.0.1", port), timeout=1)
-    assert run_cli(tmp_path, "sim", "stop").stdout == "No virtual lamp is running.\n"
-    assert run_cli(tmp_path, "sim", "status").stdout == "No virtual lamp is running.\n"
+    assert worker(tmp_path, "stop").stdout == "No virtual lamp is running.\n"
+    assert worker(tmp_path, "status").stdout == "No virtual lamp is running.\n"
 
 
 def test_a_background_sim_that_cannot_start_says_why(tmp_path):
@@ -65,10 +69,10 @@ def test_a_background_sim_that_cannot_start_says_why(tmp_path):
         held.bind(("127.0.0.1", 0))
         held.listen()
         port = held.getsockname()[1]
-        refused = run_cli(tmp_path, "sim", "--background", "--port", str(port))
+        refused = worker(tmp_path, "--background", "--port", str(port))
     assert refused.returncode == 1 and not refused.stdout
-    assert refused.stderr == f"pai: Port {port} is in use. Run pai sim without --port to choose a free port.\n"
-    assert run_cli(tmp_path, "sim", "stop").stdout == "No virtual lamp is running.\n"
+    assert refused.stderr == f"pai: Port {port} is in use. Choose an available port and try again.\n"
+    assert worker(tmp_path, "stop").stdout == "No virtual lamp is running.\n"
 
 
 def test_light_command_sets_the_lamps_own_light():
@@ -109,19 +113,19 @@ def test_a_taken_port_says_what_happened_and_which_line_to_use(tmp_path):
             holder.listen()
         except OSError:
             pass  # someone else holds it: taken all the same
-        started = run_cli(tmp_path, "sim", "--background", "--fast")
+        started = worker(tmp_path, "--background", "--fast")
         try:
             port = started.stdout.strip().rstrip("'").rsplit(":", 1)[1]
             assert port != "8765", started.stderr
             assert started.stdout == robot_line(port)
-            assert port not in started.stderr and "pai mirror" in started.stderr
+            assert port not in started.stderr and "pai env open ENVIRONMENT --robot NAME" in started.stderr
         finally:
-            run_cli(tmp_path, "sim", "stop")
+            worker(tmp_path, "stop")
 
 
 def foreground(tmp_path, port: int) -> subprocess.Popen:
     env = {**os.environ, "PYTHONPATH": str(SRC), "XDG_STATE_HOME": str(tmp_path)}
-    run = subprocess.Popen([sys.executable, "-m", "pai", "sim", "--fast", "--port", str(port)], env=env,
+    run = subprocess.Popen([sys.executable, "-m", "pai.sim_worker", "--fast", "--port", str(port)], env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     assert run.stdout.readline() == robot_line(port)
     if sys.platform == "win32":  # the venv launcher PID can differ from the interpreter
@@ -137,15 +141,15 @@ def test_stop_ends_the_lamp_in_a_terminal_and_says_which_when_there_are_two(tmp_
     first, second = free_port(), free_port()
     runs = [foreground(tmp_path, first), foreground(tmp_path, second)]
     try:
-        seen = run_cli(tmp_path, "sim", "status").stdout
-        assert all(f"pai sim stop --port {each}" in seen for each in (first, second))
-        both = run_cli(tmp_path, "sim", "stop")
+        seen = worker(tmp_path, "status").stdout
+        assert all(f"python -m pai.sim_worker stop --port {each}" in seen for each in (first, second))
+        both = worker(tmp_path, "stop")
         assert both.returncode == 1 and "2 simulated robots run in terminals" in both.stderr
-        assert run_cli(tmp_path, "sim", "stop", "--port", str(second)).stdout == "Stopping your virtual lamp... done\n"
+        assert worker(tmp_path, "stop", "--port", str(second)).stdout == "Stopping your virtual lamp... done\n"
         assert runs[1].wait(10) == 0 and runs[0].poll() is None
-        assert run_cli(tmp_path, "sim", "stop").stdout == "Stopping your virtual lamp... done\n"
+        assert worker(tmp_path, "stop").stdout == "Stopping your virtual lamp... done\n"
         assert runs[0].wait(10) == 0
-        assert run_cli(tmp_path, "sim", "stop").stdout == "No virtual lamp is running.\n"
+        assert worker(tmp_path, "stop").stdout == "No virtual lamp is running.\n"
     finally:
         for run in runs:
             if run.poll() is None:
@@ -161,23 +165,25 @@ def test_only_one_live_sim_is_a_default_for_the_cli_and_python(tmp_path, monkeyp
     with pytest.raises(pai.NotConnected, match="which robot"):
         pai.connect()
     port = free_port()
-    started = run_cli(tmp_path, "sim", "--background", "--fast", "--port", str(port))
+    started = worker(tmp_path, "--background", "--fast", "--port", str(port))
     try:
         assert started.returncode == 0, started.stderr
+        address = f"127.0.0.1:{port}"
+        with robots.registry() as db:
+            db["current"] = robots.add(db, "lamp", "bridge", host=address)
         with pai.connect() as here, here.listen("voice/said", timeout=5) as said:
             spoken = run_cli(tmp_path, "say", "Hello, world")
             assert spoken.returncode == 0, spoken.stderr
             assert next(said) == {"text": "Hello, world", "finished": True}
         with sim_background.foreground(f"127.0.0.1:{free_port()}"):
-            with pytest.raises(pai.NotConnected, match="which robot"):
-                pai.connect()
-            assert "which robot" in run_cli(tmp_path, "say", "No guessing").stderr
-        robots.save("saved.local")
+            assert robots.default() == (address, "saved")
+        with robots.registry() as db:
+            db["current"] = robots.add(db, "lamp", "saved", host="saved.local")
         assert robots.default() == ("saved.local", "saved")
         monkeypatch.setenv("ROBOT", "chosen.local")
         assert robots.default() == ("chosen.local", "environment")
     finally:
-        run_cli(tmp_path, "sim", "stop")
+        worker(tmp_path, "stop")
 
 
 def test_sim_room_changes_state_and_delivers_one_contact_and_clap(tmp_path):
@@ -185,13 +191,13 @@ def test_sim_room_changes_state_and_delivers_one_contact_and_clap(tmp_path):
     address = f"127.0.0.1:{port}"
 
     def change(*words):
-        result = run_cli(tmp_path, "sim", *words, "--json")
+        result = worker(tmp_path, *words, "--json")
         assert result.returncode == 0, result.stderr
         return json.loads(result.stdout)
 
-    assert run_cli(tmp_path, "sim", "touch", "pet").returncode != 0
+    assert worker(tmp_path, "touch", "pet").returncode != 0
     try:
-        started = run_cli(tmp_path, "sim", "--background", "--fast", "--port", str(port))
+        started = worker(tmp_path, "--background", "--fast", "--port", str(port))
         assert started.returncode == 0, started.stderr
         with pai.connect(address) as robot:
             fresh = robot.latest("air/state")
@@ -200,7 +206,7 @@ def test_sim_room_changes_state_and_delivers_one_contact_and_clap(tmp_path):
             assert change("air", "stuffy") == {"sense": "air", "value": "stuffy"}
             assert robot.latest("air/state")["co2_ppm"] == 1520
             assert robot.latest("air/state")["feel"] == "stuffy"
-            assert run_cli(tmp_path, "sim", "air", "fog").returncode != 0
+            assert worker(tmp_path, "air", "fog").returncode != 0
             change("air", "fresh", "--port", str(port))
             assert robot.latest("air/state") == fresh
             change("people", "0")
@@ -221,17 +227,17 @@ def test_sim_room_changes_state_and_delivers_one_contact_and_clap(tmp_path):
                 assert sound["short"] and sound["peak_db"] == next(levels)["level_db"] == -18
                 assert next(levels) == quiet
     finally:
-        run_cli(tmp_path, "sim", "stop")
+        worker(tmp_path, "stop")
 
 
 def test_senses_require_a_single_registered_local_simulator(monkeypatch, capsys):
-    from pai import cli, sim_background
+    from pai import sim_worker, cli, sim_background
 
     monkeypatch.setenv("ROBOT", "example.invalid")
     monkeypatch.setattr(sim_background, "running", lambda port: [{"robot": "example.invalid:8765"}])
-    assert cli.main(["sim", "people", "1"]) == 2
+    assert sim_worker.main(["people", "1"]) == 2
     assert "invalid local simulator" in capsys.readouterr().err
     monkeypatch.setattr(sim_background, "running", lambda port: [
         {"robot": "127.0.0.1:8888"}, {"robot": "127.0.0.1:9999"}])
-    assert cli.main(["sim", "hear", "clap"]) == 2
+    assert sim_worker.main(["hear", "clap"]) == 2
     assert "--port" in capsys.readouterr().err

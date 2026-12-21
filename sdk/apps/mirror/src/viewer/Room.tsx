@@ -137,7 +137,8 @@ export function Room({ room, practice = false, link, insets, connectRoom, onLamp
   // The sim: its joints and its light, for as long as the room shows it.
   useEffect(() => {
     if (still || !link) { setState('starting'); return; }
-    const sim = new Link(wsOf(link));
+    const physical = /^wss?:\/\//.test(link);
+    const sim = new Link(physical ? link : wsOf(link));
     sim.onState = (now) => setState(now.phase);
     const loose = roomOf(requestedPlace.current)?.loose;
     const club = loose ? lamp.current : null;
@@ -162,6 +163,8 @@ export function Room({ room, practice = false, link, insets, connectRoom, onLamp
       sim.subscribe('body/limits', (message) => lamp.current?.limits(message as object)),
       sim.subscribe('light/state', (message) => lamp.current?.light(message as object)),
       sim.subscribe('light/drawn', (message) => lamp.current?.light(message as object)),
+    ];
+    if (!physical) stops.push(
       // (the sim's people: who walks in, where they stand, whom they talk to: people.ts)
       sim.subscribe('sim/scene', (message) => {
         scene = message;
@@ -173,11 +176,11 @@ export function Room({ room, practice = false, link, insets, connectRoom, onLamp
         showCast();
         motion?.setSpeed((message as { speed: number })?.speed);
       }),
-    ];
+    );
     // (the lamp's camera: the room as it faces it, from the drawn room, for the sim's camera/jpeg: eye.ts)
     const current = lamp.current;
     const eye: EyePreview | undefined = club || practice ? { busy: false } : undefined;
-    if (current) stops.push(lampEye(sim, current.stage, () => current.office.room === requestedPlace.current && (!practice || current.office.openingDone), eye));
+    if (current && !physical) stops.push(lampEye(sim, current.stage, () => current.office.room === requestedPlace.current && (!practice || current.office.openingDone), eye));
     // (what the room itself reacts to: its music, its bell, its clock)
     const office = lamp.current?.office;
     if (office && club && motion) {

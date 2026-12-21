@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from conftest import registered
 import base64
 import io
 import json
@@ -200,7 +201,7 @@ def test_topics_are_listed_with_the_lamps_own_and_without_a_lamp(bridge):
     answer = said(nobody, "robot_topics", filter="light/")
     assert "wasn't reached" in answer["note"] and any(each["topic"] == "light/state" for each in answer["topics"])
     assert said(nobody, "robot_describe", name="voice/say")["is"] == "service"
-    assert "Check the address and network with pai doctor" in refused(nobody, "robot_read", topic="air/state")
+    assert "Check the connection with pai robot doctor" in refused(nobody, "robot_read", topic="air/state")
 
 
 def test_a_lamp_that_went_away_is_reached_again_by_the_next_call(bridge):
@@ -243,7 +244,7 @@ def request(ident: int, method: str, **params):
 
 def test_stdio_answers_each_request_once_and_nothing_else(bridge):
     replies = lm_mcp(
-        "--robot", f"127.0.0.1:{bridge.port}",
+        "--robot", registered(f"127.0.0.1:{bridge.port}"),
         lines=[
             request(1, "initialize", protocolVersion="2025-06-18", capabilities={}),
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -276,7 +277,7 @@ def test_the_official_client_speaks_with_it(bridge):
     async def talk():
         params = StdioServerParameters(
             command=sys.executable,
-            args=["-m", "pai", "mcp", "--robot", f"127.0.0.1:{bridge.port}", "--allow-actions"],
+            args=["-m", "pai", "mcp", "--robot", registered(f"127.0.0.1:{bridge.port}"), "--allow-actions"],
             env={**os.environ, "PYTHONPATH": str(SRC), "PYTHONDONTWRITEBYTECODE": "1"},
         )
         async with stdio_client(params) as (reading, writing), ClientSession(reading, writing) as session:
@@ -384,7 +385,7 @@ def test_a_gesture_the_body_drops_is_the_tools_error_and_one_it_plays_is_not(bri
 
 def test_try_calls_one_tool_and_lays_its_answer_out(bridge, capsys):
     bridge.add_service("apps/stop", lambda request: {"name": request["name"], "state": "stopped"})
-    at = ["mcp", "--robot", f"127.0.0.1:{bridge.port}"]
+    at = ["mcp", "--robot", registered(f"127.0.0.1:{bridge.port}")]
     assert cli.main([*at, "--try", "apps_stop", '{"name": "gym"}', "--allow-actions"]) == 0
     assert capsys.readouterr().out == '{\n  "name": "gym",\n  "state": "stopped"\n}\n'
     assert cli.main([*at, "--try", "apps_stop", '{"name": "gym"}']) == 1  # the flag still holds

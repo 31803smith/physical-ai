@@ -41,7 +41,7 @@ updater can replace itself during installation. Do not use a Lamp-only build.
   `python3 -m pip wheel -w wheels reachy-mini==1.16.0 numpy scipy`
   from the repository root. Keep this directory and the checkout protected
   from untrusted writes. Supply the release public key independently.
-- For recorded gestures, including `pai hello`'s nod, pre-populate the
+- For recorded gestures, including `pai robot use NAME`'s nod, pre-populate the
   Hugging Face cache at `/opt/pai/robots/reachy-mini/huggingface` with the
   Pollen emotion library, readable by `pai`. The body reads it offline. A
   robot that ran Pollen's apps has it in Pollen's own
@@ -105,7 +105,7 @@ Check `journalctl -u pai-reachy-media` if handover fails.
 
 On Thursday 17 December 2026, the office Reachy Mini Wireless took signed build
 21827, the existing-network setup and the fixes in #11440. Then `pai say`
-spoke and `pai hello` nodded from a laptop. The steps, in order:
+spoke and `pai robot use NAME` nodded from a laptop. The steps, in order:
 
 1. **Room.** The installer needs 2 GiB free. A robot that ran the first
    generation may have less. Clear only regenerable caches: the old HAL's uv
@@ -142,18 +142,18 @@ spoke and `pai hello` nodded from a laptop. The steps, in order:
    `curl -X POST http://127.0.0.1:8000/api/motors/set_mode/enabled`.
 7. **Gestures.** Copy Pollen's emotion library into the body's cache, as
    above, then `sudo systemctl restart pai-body`.
-8. **From a laptop**, naming the same robot in both:
+8. **From a laptop**, replace `reachy.local` with the robot’s host and register its name once.
 
    ```sh
-   pai hello <robot>
-   pai say --robot <robot> "Hello, I am Reachy Mini, now on the new OS."
+   pai robot add reachy reachy.local
+   pai robot use reachy
+   pai say --robot reachy "Hello, I am Reachy Mini, now on the new OS."
    ```
 
    The robot nods, then speaks. Without the name, `pai` may pick a simulator
    or another saved robot. A Mac may keep an agent's Python off the local
    network: forward the bridge's port over SSH
-   (`ssh -N -L 8765:127.0.0.1:8765 <user>@<robot>`) and use `127.0.0.1:8765` as
-   `<robot>` in both commands.
+   (`ssh -N -L 8765:127.0.0.1:8765 <user>@<robot>`) and use `127.0.0.1:8765` in place of `reachy.local` when adding it.
 
 The fixes #11440 carries, measured on that robot:
 

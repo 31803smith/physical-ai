@@ -1,4 +1,4 @@
-"""``pai sim``'s side of Mirror's camera, mic and speaker. The browser owns the devices; the
+"""``the simulator``'s side of Mirror's camera, mic and speaker. The browser owns the devices; the
 relay key stays here. A webcam's frames are published on camera/jpeg by the page itself, and this
 silences the test picture while they come. With a relay, ``sim/listen`` takes a recording.
 

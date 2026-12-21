@@ -7,11 +7,10 @@ import re
 import shutil
 import subprocess
 import sys
-from urllib.request import urlopen
 
 
 def test_first_program(tmp_path):
-    env = dict(os.environ, XDG_STATE_HOME=str(tmp_path), XDG_CONFIG_HOME=str(tmp_path))
+    env = dict(os.environ, PAI_HOME=str(tmp_path / "config"), XDG_STATE_HOME=str(tmp_path), XDG_CONFIG_HOME=str(tmp_path))
     env.pop("ROBOT", None)
     env.pop("PYTHONPATH", None)
 
@@ -23,23 +22,13 @@ def test_first_program(tmp_path):
         return result.stdout.strip()
 
     try:
-        run("pai", "sim", "--background")
-        status = json.loads(run("pai", "--json", "sim", "status"))["running"]
-        assert len(status) == 1 and status[0]["where"] == "background"
-        # The runner has no desktop. Read the page and script a browser would open.
-        page = run("pai", "mirror", "--no-open")
-        assert page == "http://" + status[0]["robot"] + "/"
-        with urlopen(page, timeout=10) as response:
-            assert b"<title>Mirror</title>" in response.read()
-        with urlopen(page + "assets/mirror.js", timeout=10) as response:
-            assert response.read(1)
+        status = json.loads(run("pai", "robot", "start", "lamp", "--json"))
+        assert status["address"].startswith("127.0.0.1:")
+        assert status["virtual"]
+        run("pai", "robot", "use", "lamp")
         run("pai", "say", "Hello, world")
-        hello = run("pai", "hello")
-        assert hello.splitlines()[0] == "Saying hello to your virtual lamp... done"
-        if sys.platform == "win32":
-            assert "$env:ROBOT = '" + status[0]["robot"] + "'" in hello
-        assert "stand-in answer" in run("pai", "fast", "Say good morning")
-        assert "stand-in plan" in run("pai", "slow", "Plan my evening")
+        assert "stand-in answer" in run("pai", "think", "Say good morning")
+        assert "stand-in plan" in run("pai", "think", "--slow", "Plan my evening")
 
         # Exercise the actual examples, including the published npm version on the page.
         guide = (Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
@@ -57,8 +46,8 @@ def test_first_program(tmp_path):
         script.write_text(examples.split("```js\n", 1)[1].split("```", 1)[0], encoding="utf-8")
 
         # Check explicit selection too. Network discovery still needs a real robot.
-        env["ROBOT"] = status[0]["robot"]
-        assert "the bridge answers" in run("pai", "doctor")
+        env["ROBOT"] = status["address"]
+        assert "the bridge answers" in run("pai", "robot", "doctor")
         run("node", str(script))
 
         # The checkout can also find a single simulator with no ROBOT set.
@@ -70,5 +59,5 @@ def test_first_program(tmp_path):
             str(Path(__file__).resolve().parents[1] / "js"))
         run("node", str(shutil.copy(script, local)))
     finally:
-        run("pai", "sim", "stop")
-    assert json.loads(run("pai", "--json", "sim", "status"))["running"] == []
+        run("pai", "robot", "stop", "lamp")
+    assert not json.loads(run("pai", "robot", "info", "lamp", "--json"))["address"]

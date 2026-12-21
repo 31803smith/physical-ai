@@ -1,11 +1,11 @@
 # Developer kit product lifecycle
 
-On macOS and Linux, `sdk/start.sh` installs the CLI and lists nearby robots by name. It leaves selection, gestures and simulator startup to you. Run `pai use lamp-1a2b` with the name on your label, or try `pai sim --background` and `pai mirror`. If the current terminal cannot find the installed CLI or finds another copy first, the installer prints a PATH command on its own line. When discovery finds no robots, the simulator commands follow the empty result directly.
+On macOS and Linux, `sdk/start.sh` installs the CLI and lists nearby robots by name. It leaves selection, gestures and simulator startup to you. Run `pai robot use lamp-1a2b` with the name on your label, or try `pai robot new lamp desk` and `pai env open dj-club --robot desk`. If the current terminal cannot find the installed CLI or finds another copy first, the installer prints a PATH command on its own line. When discovery finds no robots, the simulator commands follow the empty result directly.
 
 After setup the robot serves the public SDK on port 8765 on its own network.
 Any computer on that network can use the SDK and deploy programs without a
-pairing code, approval or an app step. Use a trusted network. Run `pai robots`
-and `pai doctor` from a computer on it. The separate TLS listener on port 7731
+pairing code, approval or an app step. Use a trusted network. Run `pai robot ls`
+and `pai robot doctor` from a computer on it. The separate TLS listener on port 7731
 also starts by default and still requires pairing and grants.
 
 Bridge checks the same local routes as Control before serving HTTP or

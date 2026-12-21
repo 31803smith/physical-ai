@@ -7,11 +7,10 @@ code needed to start.
 ## Open it
 
 ```sh
-pai sim --background
-pai mirror
+pai env open dj-club
 ```
 
-On a real robot, open `http://<robot>:8765/` instead. A short tour runs the
+On a real robot, use `pai env open live --robot kitchen-lamp` with its saved name. A short tour runs the
 first time. **Tour** in Learn plays it again.
 
 ## Click a part
@@ -43,7 +42,7 @@ In the simulator, the first Learn screen has **Try in the simulator**:
 
 Your program sees these as real events, so you can test a program that
 reacts to a clap or to someone arriving without making any noise yourself.
-From a terminal: `pai sim hear clap`, `pai sim people 1`, `pai sim air stuffy`.
+From a terminal: `pai service call sim/sense '{"sense":"hear","value":"clap"}'`, `pai service call sim/sense '{"sense":"people","value":"1"}'`, `pai service call sim/sense '{"sense":"air","value":"stuffy"}'`.
 
 ## See how it works
 

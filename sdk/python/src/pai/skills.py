@@ -37,9 +37,9 @@ _MOST_FILES = 512
 _MOST_BYTES = 1024 * 1024
 _NEEDED = ("skill.toml", "SKILL.md")
 _A_SKILL = "a skill is a folder holding skill.toml and SKILL.md"
-# What each skills/* call says on the simulated robot (pai sim), which runs none.
+# What each skills/* call says on the simulated robot (the simulator), which runs none.
 NOT_ON_THE_SIMULATED_LAMP = (
-    "the simulated robot doesn't run Physical Skills: push them to a robot, as pai skill push FOLDER --robot NAME"
+    "This virtual robot cannot run skills. Use pai skill deploy FOLDER --robot NAME with a real robot."
 )
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the guide's programs through the recorder, and compare with the real lamp's recordings.
 
-    python run.py                      each program on its own `pai sim`, compared with real/<id>.json
+    python run.py                      each program on its own `python -m pai.sim_worker`, compared with real/<id>.json
     python run.py --virtual HOST:8765  each program on a virtual lamp already running (the container)
     python run.py --lamp HOST:8765     the same on a real lamp, written into real/  (it moves and speaks)
     python run.py py03 py06            only these
@@ -54,7 +54,7 @@ def source(program: Program) -> str:
     return found.group(1)
 
 
-ACTING = ("pub", "call", "move")  # the pai commands that make an action the recorder keeps; the others only read
+ACTING = ("topic pub", "service call", "move")  # the pai commands that make an action the recorder keeps; the others only read
 
 
 def commands_in_gaps(program: Program) -> tuple[int, ...]:
@@ -62,8 +62,8 @@ def commands_in_gaps(program: Program) -> tuple[int, ...]:
     action included), so a gap can be allowed what each command costs to reach a real lamp over a network."""
     if not program.cli:
         return ()
-    lines = [line.split()[1] for line in source(program).splitlines() if line.startswith("pai ")]
-    acting = [i for i, verb in enumerate(lines) if verb in ACTING]
+    lines = [line.removeprefix("pai ") for line in source(program).splitlines() if line.startswith("pai ")]
+    acting = [i for i, verb in enumerate(lines) if any(verb == action or verb.startswith(action + " ") for action in ACTING)]
     return tuple(b - a for a, b in zip(acting, acting[1:]))
 
 
@@ -80,7 +80,16 @@ def matches_recording(program: Program, recorded: str, current: str) -> bool:
     if recorded == current:
         return True
     text = source(program)
+    # Reconstruct the recorded spelling only. Any changed argument still invalidates the recording.
+    for new, old in (("topic pub", "pub"), ("topic sub", "echo"), ("topic hz", "hz"),
+                     ("topic ls", "ls"), ("service call", "call"), ("program deploy", "deploy"),
+                     ("program ls", "apps"), ("program logs", "logs"), ("robot doctor", "doctor"),
+                     ("think --slow", "slow"), ("think", "fast"), ("robot start", "sim")):
+        text = re.sub(r"\bpai " + re.escape(new) + r"(?=\W|$)", "pai " + old, text)
+    text = text.replace("# a lamp, or the SDK simulator, without the room's level", "# a lamp, or pai sim, without the room's level")
     if program.cli:
+        text = text.replace("pai ls\npai service ls\n", "pai ls\n")
+        text = text.replace("pai env open live --robot kitchen-lamp\n", "pai mirror --no-open\n")
         earlier = re.sub(r"^pai ", "lm ", text, flags=re.M)
     else:
         earlier = re.sub(r"\bpai(?= (?:sim|pub|deploy|apps|logs|echo|doctor|call|ls)\b)", "lm", text)
@@ -95,11 +104,11 @@ def matches_recording(program: Program, recorded: str, current: str) -> bool:
 
 
 class Simulated:
-    """`pai sim` on a free port, in a process of its own, as a reader starts it."""
+    """`python -m pai.sim_worker` on a free port, in a process of its own, as a reader starts it."""
 
     def __enter__(self) -> str:
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "pai.cli", "--json", "sim"], stdout=subprocess.PIPE, text=True)
+            [sys.executable, "-m", "pai.sim_worker", "--json"], stdout=subprocess.PIPE, text=True)
         line = self.process.stdout.readline()
         return json.loads(line)["robot"]
 
@@ -331,8 +340,15 @@ def record(program: Program, address: str, real: bool = False) -> dict[str, Any]
             # A real lamp's programs may print what it heard: nothing of theirs is kept.
             sink = subprocess.DEVNULL if real else output
             if program.cli:
-                code: Any = [launch([sys.executable, "-m", "pai.cli", *shlex.split(line)[1:]],
+                env["PAI_HOME"] = folder
+                item = dict(model="lamp", host=env["ROBOT"])
+                Path(folder, "robots.json").write_text(json.dumps(dict(current="kitchen-lamp", robots={"kitchen-lamp": item})))
+                code: Any = [launch([sys.executable, "-m", "pai.cli", *shlex.split(line)[1:],
+                                    *(["--no-open"] if line.startswith("pai env open live ") else [])],
                                     folder, env, program.timeout, sink) for line in source(program).splitlines()]
+                # The original list covered both sets in one process.
+                if program.id == "cli01" and len(code) == 3:
+                    code = [code[0], code[1] or code[2]]
             else:
                 script = Path(folder) / "program.py"
                 script.write_text(source(program))
@@ -390,7 +406,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("ids", nargs="*", help="program ids (default: all)")
     parser.add_argument("--lamp", help="a real lamp, HOST:PORT: record it into real/")
-    parser.add_argument("--virtual", help="a virtual lamp already running, HOST:PORT (the container), instead of pai sim")
+    parser.add_argument("--virtual", help="a virtual lamp already running, HOST:PORT (the container), instead of python -m pai.sim_worker")
     parser.add_argument("--out", type=Path, help="keep this run's recordings here")
     parser.add_argument("--strict", action="store_true", help="a row that differs fails the run, not only a broken one")
     parser.add_argument("--real", type=Path, default=REAL, help="the references (default: real/)")
@@ -402,8 +418,8 @@ def main() -> int:
     matched, failed, rows = 0, 0, []
     failing: list[tuple[Program, str]] = []
     printed: dict[str, list[str]] = {}
-    side = f"the virtual lamp at {args.virtual}" if args.virtual else "pai sim"
-    expected = {} if args.virtual else KNOWN  # pai sim's gaps; the container is held to every row
+    side = f"the virtual lamp at {args.virtual}" if args.virtual else "python -m pai.sim_worker"
+    expected = {} if args.virtual else KNOWN  # python -m pai.sim_worker's gaps; the container is held to every row
     before = own_light(args.lamp) if args.lamp else None
     try:
         for program in chosen:
@@ -473,7 +489,7 @@ def main() -> int:
         print("\n".join(rows))
     else:
         report(rows, matched, len(chosen), side)
-        print(f"left out (Physical Skills, which pai sim does not run): {', '.join(SKILLS_LEFT_OUT)}")
+        print(f"left out (Physical Skills, which python -m pai.sim_worker does not run): {', '.join(SKILLS_LEFT_OUT)}")
         print("sensing is scripted: this compares what each program does with it, not the lamp's own senses")
         name_failures(failing, printed)
     return 1 if failed else 0

@@ -30,7 +30,7 @@ spec.loader.exec_module(O)
 # child, so the reader never meets a value written under the old name.
 SAME_RELEASE = {
     "NS_": "pai-tasks hands it to its own namespace wrapper; the updater rewrites an old wrapper's spellings",
-    "SIM_BACKGROUND": "`pai sim --background` sets it for its own child",
+    "SIM_BACKGROUND": "the SDK sets it for a background virtual robot",
 }
 # One file's read whose old spelling belongs to another program.
 KNOWN = {

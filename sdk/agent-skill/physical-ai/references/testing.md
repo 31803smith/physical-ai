@@ -1,20 +1,20 @@
 # Test the virtual lamp
 
-Use the same active environment in each terminal. For manual tests run
-`pai sim` in the first and copy its printed export into the others.
-`pai mirror` opens the view. Ctrl-C in the first terminal ends that sim.
+Use the same active environment in each terminal. Run `pai robot new lamp desk`
+and `pai robot use desk` to start and select a virtual lamp. Verify the target
+with `pai robot info desk`. Stop it with `pai robot stop desk` after testing.
 
 Run the [return example](patterns.md) in a second terminal. After
 `Listening` appears, send these samples from a third, **only on the sim**.
 
 ```sh
-pai pub room/presence '{"someone":false,"nobody_s":90}'
-pai pub room/presence '{"someone":true,"nobody_s":0,"by":"face"}'
+pai topic pub room/presence '{"someone":false,"nobody_s":90}'
+pai topic pub room/presence '{"someone":true,"nobody_s":0,"by":"face"}'
 ```
 
 Expect one `Shown True` on an idle virtual lamp. To test an event
-instead, start `pai echo ears/sudden --once` before sending
-`pai pub ears/sudden '{"short":true,"peak_db":-20,"floor_db":-60}'`.
+instead, start `pai topic sub ears/sudden --once` before sending
+`pai topic pub ears/sudden '{"short":true,"peak_db":-20,"floor_db":-60}'`.
 
 ## Repeatable runs
 

@@ -54,7 +54,7 @@ def test_the_module_moves_its_default_lamp_with_the_defaults(bridge):
     # Confirmed by default, as pai move is (the RC1 developer's run, 3 Dec): played, or why not.
     FakeBody(bridge).known_to(pai.connect("127.0.0.1", bridge.port))
     # Tuples are frames too; 30 degrees of the shoulder and elbow, 341 counts, within the 350 a robot's body
-    # takes (45, 512 counts, it refuses: pai sim's body now does too).
+    # takes (45, 512 counts, it refuses: python -m pai.sim_worker's body now does too).
     frames = [(0, 0, 0, 0, 0), (0, 0, 0, 30, -30), (0, 0, 0, 30, -30), (0, 0, 0, 0, 0)]
     assert pai.move(frames) == {"name": "move", "state": "over"}
     leant = [0, 0, 0, 341, -341]

@@ -1,4 +1,4 @@
-"""A fake lamp for the six multi-step examples: the kit's own fake bridge (pai.testing.FakeBridge, the one pai sim
+"""A fake lamp for the six multi-step examples: the kit's own fake bridge (pai.testing.FakeBridge, the one python -m pai.sim_worker
 serves, from the physical-ai-sdk installed) with the topics and services a robot's bridge serves, in the shapes a
 V2 lamp sends, a product lamp's body/limits (pai.testing.LIMITS: a real robot's, its head lifting 13 degrees
 and dipping 1), and a body that holds a request to the rules body.md gives:
@@ -11,7 +11,7 @@ and dipping 1), and a body that holds a request to the rules body.md gives:
   while the conversation's own play on ("Who may ask over whom").
 
 It says began / over / dropped on body/gesture. An exact say leaves voice/state resting, as a robot does.
-Each takes a robot's time, as pai sim's parts do: the body's own gestures pai.testing.GESTURE_SECONDS, a move
+Each takes a robot's time, as python -m pai.sim_worker's parts do: the body's own gestures pai.testing.GESTURE_SECONDS, a move
 its frames, a say SAY_SECONDS and SAY_SECONDS_A_CHARACTER a character; none with ``fast``.
 The ears say the room's level every 100 ms (ears/level), its quiet as -55 dBFS; a test can have the next tenths
 be loud ones (a clap's one, talk's many, the robot's own voice). A test drives the room (presence, activity,
@@ -34,7 +34,7 @@ STORE = "0123456789abcdef0123456789abcdef"
 # A sent move's reach in counts (pitch, roll, yaw, shoulder, elbow) and top speeds in counts a second.
 REACH = (200, 200, 250, 350, 350)
 SPEEDS = (900, 1300, 1000, 800, 800)
-CLIPS = GESTURE_SECONDS  # the body's own gestures, as long as pai sim plays them: nod 3.1 s, ...
+CLIPS = GESTURE_SECONDS  # the body's own gestures, as long as python -m pai.sim_worker plays them: nod 3.1 s, ...
 PRIORITIES = ("person", "safety", "conversation", "skill", "idle")
 MOOD_FIELDS = {"gesture", "mood", "level", "move", "source", "priority"}
 TALKING = ("listening", "thinking", "speaking")
@@ -342,7 +342,7 @@ class FakeLamp(FakeBridge):
         self.says.append(text)
         self.said_at.append(time.monotonic())
         self.emit("voice/said", {"text": text, "final": True})
-        time.sleep(0 if self.fast else SAY_SECONDS + SAY_SECONDS_A_CHARACTER * len(text))  # as pai sim says it
+        time.sleep(0 if self.fast else SAY_SECONDS + SAY_SECONDS_A_CHARACTER * len(text))  # as python -m pai.sim_worker says it
         return {"outcome": "spoken"}
 
     def _think_fast(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -352,7 +352,7 @@ class FakeLamp(FakeBridge):
         return {"text": self.think_fast_text}
 
     def _think_slow(self, request: dict[str, Any]) -> dict[str, Any]:
-        # The bridge's think/slow as pai sim's agent takes it: {task, say?}, say true or false (#9418).
+        # The bridge's think/slow as python -m pai.sim_worker's agent takes it: {task, say?}, say true or false (#9418).
         if not isinstance(request, dict) or not isinstance(request.get("task"), str) or not set(request) <= {"task", "say"}:
             raise RuntimeError("expected {task: string, say?: bool}")
         if not isinstance(request.get("say", False), bool):

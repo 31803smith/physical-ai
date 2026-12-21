@@ -23,19 +23,18 @@ def copy(tmp_path, monkeypatch):
     return moved
 
 
-def register(path, trust=True):
-    return env_new.register_copy(Namespace(target=None, folder=path, trust=trust, json=False))
+def register(path):
+    return env_new.register_copy(path)
 
 
 def test_trust_registration(copy):
     with pytest.raises(ValueError, match="--trust"):
         env_cli._open(Namespace(name=copy.name))
-    with pytest.raises(ValueError, match="--trust"):
-        register(copy, False)
+    assert cli.main(["env", "open", str(copy)]) != 0
     (copy / "examples/good.py").write_text("raise Exception('must not run during import')")
-    assert register(copy) == 0
+    assert register(copy) == copy.name
     assert environments.created(copy.name) == copy.resolve()
-    assert register(copy) == 0
+    assert register(copy) == copy.name
     other = copy.parent.parent / copy.name
     shutil.copytree(copy, other)
     with pytest.raises(ValueError, match="another environment"):

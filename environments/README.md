@@ -1,47 +1,45 @@
 # Robot environments
 
-Try [FILAMENT](dj-club/), a club where the lamp plays six records and takes
-requests from the dance floor. Use Python 3.12 and Chrome. In a fresh
-virtual environment with the release that includes these rooms, run
+Try [FILAMENT](dj-club/) as a DJ. In a fresh Python 3.12 virtual environment,
+install the SDK and start a virtual lamp named `desk`. Have Chrome ready.
 
 ```sh
 python -m pip install -U physical-ai-sdk
+hash -r
+pai robot new lamp desk
 pai env ls
-pai env open dj-club
+pai env open dj-club --robot desk
 cd dj-club
-pai env test
+pai env test --speed 4
+pai env replay
 ```
 
 Enable sound in the viewer. Read `PROBLEM.md` and `TOPICS.md`, edit
-`main.py`, and run `pai env test --speed 4` for a faster pass. Inspect
-`runs/last.json` or run `pai env replay` to see how the set went.
-The local crowd is for practice. Official runs use a different crowd
-and play in real time.
+`main.py` and inspect `runs/last.json`. Test at normal speed with `pai env test`.
+Use `pai robot ls` to reuse a name on your next visit.
 
-**Submit for a score.** In a folder marked `[scored]`, review the files you’ll
-upload, then run `pai login --site` and `pai env submit`. Local practice
-needs no account. Practice-only rooms evaluate goals on your computer.
+**Submit for a score.** In a scored environment, run `pai env submit --dry-run`
+and review the files. Remove private data, then run `pai login` and `pai env submit`.
+Official runs play in real time with a different crowd. Local practice needs no account.
 
-**Fork FILAMENT.** Stop the simulator and return to the parent directory.
-Use an unused name for the copy.
+**Fork FILAMENT.** Return to the parent directory and choose an unused name.
 
 ```sh
-pai sim stop
 cd ..
-pai env new moon-radio --from dj-club
+pai env fork dj-club moon-radio
 pai env check environments/moon-radio --require-render --require-score --speed 4
-pai env open moon-radio
+pai env open moon-radio --robot desk
 ```
 
 Edit the room in `environments/moon-radio/` and the player in `moon-radio/main.py`.
-For a fresh scene, run `pai env new desk-bell`. Each new source folder includes
-`AGENTS.md` with examples and the available parts.
+For a fresh scene, run `pai env new desk-bell --robot desk`. Each source folder
+includes `AGENTS.md` with examples and the available parts. See the
+[authoring guide](../sdk/guide/create-environment.md).
 
 ## Practice locally
 
 Run `pai env open dj-club` again from the parent directory to reconnect without replacing your
-edits. Use `--no-open` for a printed link. A separate background simulator
-must finish first. Test runs your local Python program with your permissions
+edits. Use `--no-open` for a printed link. Test runs your local Python program with your permissions
 and sets `ROBOT` to the local simulator. Review unfamiliar code before testing.
 Use `pai env test --speed 2` for a quicker look. Simulated speech and moves
 follow playback speed. Speaker audio and Python's `time.sleep` use real time.
@@ -52,7 +50,7 @@ follow playback speed. Speaker audio and Python's `time.sleep` use real time.
 2. In `environments/parcel-window/`, edit `scene.json` for people and places, `room/parcel-window.ts` for 3D objects and `challenge.json` for the problem, steps and goals.
 3. After changing kit geometry, run `pai env check environments/parcel-window --write-physics`. Edit `starter/main.py`, `examples/good.py` and `examples/weak.py`, then run `pai env check environments/parcel-window --require-score` from the root.
 4. Run `pai env open parcel-window` and inspect the room in Chrome.
-5. Run `cd parcel-window && pai env test` to watch the starter. Try `pai env test --variation 1` if you added a second case, then `pai sim stop`.
+5. Run `cd parcel-window && pai env test` to watch the starter. Try `pai env test --variation 1` if you added a second case.
 
 ## One directory per environment
 
@@ -64,12 +62,11 @@ get them from this repository and save a copy of your own `main.py` first.
 They run in the viewer with access to the simulator. The checker runs Python
 examples with your local permissions.
 
-Use `pai env new my-desk --kind reachy-mini` for a single robot.
-To support multiple bodies, list them under `robots`. Interactive open offers
-a picker. Scripts reuse the last choice or the first supported entry.
-`pai env check` checks each declared body. Pass `--kind` for one body or
-before writing an opening picture or physics. A `reachy-mini` mount in
-`physics.json` overrides the lamp mount for that body.
+To build for Reachy Mini, [install the model support](../sdk/python/README.md#local-practice-with-reachy-mini), run `pai robot new reachy-mini pip` once, then
+`pai env new my-desk --robot pip`. The source lists supported model IDs
+under `robots`. Check all models by default, or use `pai env check environments/my-desk --robot pip`
+to check one. Choose one robot when writing a picture or physics for a shared room.
+A `reachy-mini` mount in `physics.json` overrides the lamp mount for that body.
 
 Use [photo-booth](photo-booth/) as the reference. Put one directory under
 `environments/` at the repository root. Its name uses lowercase letters,
@@ -80,7 +77,7 @@ digits and single hyphens between words. Use UTF-8 throughout.
 | [environment.json](photo-booth/environment.json) | `name` matches the folder, `title` labels it, `teaser` describes the task, `author` credits its creator and `version` is a semantic version. |
 | `environment.json` → `robots` | Nonempty ordered list of unique robot IDs, e.g. `["lamp", "reachy-mini"]`. This takes precedence over the legacy `robot` string. With neither field the SDK assumes `lamp`. |
 | `environment.json` → `scored_by` | Use `"judge"` for official scoring against a rubric or `"goals"` for local practice goals. The format leaves room for future rules such as fastest time. |
-| [scene.json](photo-booth/scene.json) | Complete `pai sim` scene with `scene` set to 1, matching `name`, a `title`, the full `place` and an array of public `moments` (usually empty). Include all people, spots and place overrides here. |
+| [scene.json](photo-booth/scene.json) | Complete simulator scene with `scene` set to 1, matching `name`, a `title`, the full `place` and an array of public `moments` (usually empty). Include all people, spots and place overrides here. |
 | [challenge.json](photo-booth/challenge.json) | One job with `room` equal to the slug, `starter` set to `starter/`, default `facts` and an ordered `practice` array. Each entry contains a problem, a simulator moment and public scoring criteria (`name`, `say`, `points`) or local practice goals. |
 | [room/](photo-booth/room/) | `<name>.ts` exports `build(ctx)` using the viewer's shared `./index` types and `./kit`. Keep art alongside it and prefix asset names with the slug. Use `/mirror/rooms/<filename>` in the viewer. |
 | [physics.json](dj-club/physics.json) | For rooms with `"physics": "mujoco"`, defines the lamp mount, fixed bodies and loose objects in metres. Match loose body IDs to meshes. |

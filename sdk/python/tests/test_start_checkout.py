@@ -15,8 +15,8 @@ START = DEV / "start.sh"
 RELEASE = "physical-ai-sdk=="
 DONE = "Installing the PhysicalAI CLI... done\n\n"
 PATH_HINT = "To use pai in this terminal, first run:\n  "
-SIM = "Start a virtual one:\n  pai sim --background\n  pai mirror\n"
-NEXT = "No robot on this network.\n\n" + SIM
+SIM = "Start a virtual one:\n  pai robot start lamp\n  pai env ls\n"
+NEXT = "No registered robots.\n\n" + SIM
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="start.sh is a Mac and Linux script")
 
 
@@ -71,7 +71,7 @@ exit "${ROBOTS_STATUS:-0}"
             assert not calls.exists()
             assert "✗ Installation failed." in done.stderr and "Try:" in done.stderr
         else:
-            assert calls.read_text().splitlines() == ["robots --json"]
+            assert calls.read_text().splitlines() == ["robot ls --json"]
             assert done.stderr == ""
         install = next(line for line in log.read_text().splitlines() if line.startswith("tool install"))
         return out, install
@@ -167,13 +167,13 @@ def test_only_names_then_connect_and_virtual_commands(run, labels):
     rows = [{"name": label + ".local", "address": "192.0.2.1", "kind": "lamp"} for label in labels]
     out, _ = run(str(START), ROBOTS=json.dumps(rows))
     if len(labels) == 1:
-        found = "Found lamp-1a2b on your network.\n"
+        found = "Found lamp-1a2b.\n"
         target = "lamp-1a2b"
     else:
-        found = "Found 4 robots on your network:\n\n" + "".join(f"  {label}\n" for label in labels)
+        found = "Found 4 robots:\n\n" + "".join(f"  {label}\n" for label in labels)
         target = "lamp-xxxx"
     assert out == (DONE + found +
-                   f"\nConnect to yours (its name is on the label):\n  pai use {target}\n\nNo robot? " + SIM)
+                   f"\nSelect a registered robot:\n  pai robot use {target}\n\n" + SIM.replace("Start a virtual one", "Start the virtual lamp"))
 
 
 @pytest.mark.parametrize("extra", [{}, {"NO_COLOR": ""}])
@@ -182,7 +182,7 @@ def test_only_bold_names_and_commands_on_a_terminal_unless_disabled(run, extra):
     if extra:
         assert "\033" not in out
     else:
-        for word in ("lamp-1a2b", "pai use lamp-1a2b", "pai sim --background", "pai mirror"):
+        for word in ("lamp-1a2b", "pai robot use lamp-1a2b", "pai robot start lamp", "pai env ls"):
             assert f"\033[1m{word}\033[0m" in out
 
 
@@ -194,7 +194,7 @@ def test_address_fallback_and_terminal_controls_are_never_printed(run):
 @pytest.mark.parametrize("extra", [{"ROBOTS": "broken"}, {"ROBOTS_STATUS": "3"}])
 def test_discovery_failure_does_not_claim_an_empty_network(run, extra):
     out, _ = run(str(START), **extra)
-    assert out == DONE + "✗ Could not list robots.\n  Try: pai robots\n\n" + SIM
+    assert out == DONE + "✗ Could not list robots.\n  Try: pai robot ls\n\n" + SIM
 
 
 @pytest.mark.parametrize("same", [False, True])

@@ -13,14 +13,14 @@ license = "Apache-2.0"
 readme = "README.md"
 # websockets: 15.0 is the first whose sync client takes proxy=None (the lamp is on this network);
 # 17.x needs Python 3.11. Tested on 15.0.1 and 16.1.1. Its sync server also serves the tests' fake
-# bridge. tomli: pai app check reads a skill's skill.toml, with Python's own tomllib from 3.11.
+# bridge. tomli: pai skill check reads a skill's skill.toml, with Python's own tomllib from 3.11.
 dependencies = ["mujoco==3.3.7; python_version < '3.14'", "Pillow>=10.1", "websockets>=15,<17", "tomli>=2; python_version < '3.11'"]
 
 [project.optional-dependencies]
 reachy = [
     "reachy-mini-rust-kinematics==1.0.3; python_version >= '3.11' and python_version < '3.14'",
 ]
-# pai app check holds a skill.toml to the skill format's schema with it, as the SDK's lampos[check];
+# pai skill check holds a skill.toml to the skill format's schema with it, as the SDK's lampos[check];
 # without it the check says so and refuses (a push to the Store needs the whole check).
 check = ["jsonschema>=4.20"]
 # mcp: pai mcp writes out its own stdio side; a test holds it to the MCP package's client.

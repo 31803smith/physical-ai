@@ -8,7 +8,7 @@ offers and closes the connection without moving the robot.
 ## Before you start
 
 [Set up the simulator or a real robot](../README.md#set-up-your-robot).
-Keep that terminal open. Run `pai doctor` to confirm which robot will answer.
+Keep that terminal open. Run `pai robot doctor` to confirm which robot will answer.
 
 ## Your first program
 

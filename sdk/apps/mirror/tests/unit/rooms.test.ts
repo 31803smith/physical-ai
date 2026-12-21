@@ -1,5 +1,5 @@
 // Each of these pack rooms is a simulator place with its picture and art on disk, so
-// `pai sim scene <id>` and Mirror's gallery always agree and no room loads a missing file.
+// `python -m pai.sim_worker scene <id>` and Mirror's gallery always agree and no room loads a missing file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';

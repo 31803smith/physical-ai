@@ -12,7 +12,7 @@ Finish [Publish](04-publish.md).
 
 - **With a robot:** stand it fully (100% in the app), space clear. Start the program, leave for half a
   minute, then come back within the minute.
-- **With `pai sim`:** start the program and wait for its first message. In a second terminal with the same `ROBOT`, publish each transition after the listener starts.
+- **With the SDK simulator:** start the program and wait for its first message. In a second terminal with the same `ROBOT`, publish each transition after the listener starts.
 
 ## React once
 
@@ -51,14 +51,14 @@ pai.run(main)  # Ctrl-C stops it quietly
 
 ## Send the simulated events
 
-With `pai sim`, wait for `Waiting for empty, then occupied` in the program terminal.
+With the SDK simulator, wait for `Waiting for empty, then occupied` in the program terminal.
 Leave the program and simulator running. In a second terminal, set the same `ROBOT`
 and run both commands within 60 seconds. This stands in for the simulator's missing sensor;
 never publish `room/presence` on a real robot.
 
 ```sh
-pai pub room/presence '{"someone":false,"nobody_s":90}'
-pai pub room/presence '{"someone":true,"nobody_s":0}'
+pai topic pub room/presence '{"someone":false,"nobody_s":90}'
+pai topic pub room/presence '{"someone":true,"nobody_s":0}'
 ```
 
 ## Check

@@ -40,7 +40,7 @@ def test_missing_folder_and_syntax(project, capsys):
     assert len(error) == 1 and "main.py line 1" in error[0]
     (project / ".pai-env.json").unlink()
     assert cli.main(["env", "test"]) != 0
-    assert "Change to the folder" in capsys.readouterr().err
+    assert "Run pai env test in the working folder" in capsys.readouterr().err
 
 
 def test_empty_offline_catalog(project, monkeypatch, capsys):
@@ -84,7 +84,7 @@ def test_program_errors(project, monkeypatch, source, match):
 
 
 @pytest.mark.parametrize("status,method,why", [
-    (401, "POST", "pai login --site"),
+    (401, "POST", "pai login"),
     (401, "GET", "open the run link"),
     (503, "POST", "before submitting again"),
     (TimeoutError, "POST", "took too long"),
@@ -113,10 +113,11 @@ def interrupt(*args, **kwargs):
     raise KeyboardInterrupt
 
 
-@pytest.mark.parametrize("args", ["env ls", "env open sample", "env test", "env submit", "login --site", "logout --site"])
+@pytest.mark.parametrize("args", ["env ls", "env open sample", "env test", "env submit", "login", "logout"])
 def test_interrupts(project, monkeypatch, capsys, args):
-    monkeypatch.setattr(cli, "_explicit_target", interrupt)
-    assert cli.main(args.split()) == 130
+    parsed = cli._parser().parse_args(args.split())
+    parsed.run = interrupt
+    assert cli._dispatch(parsed) == 130
     assert len(capsys.readouterr().err.splitlines()) == 1
 
 

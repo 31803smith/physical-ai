@@ -1,6 +1,6 @@
 import { reachy } from '../reachy';
 // See: what the robot's camera sees (camera/jpeg, a base64 JPEG), read only while the pane is open. In a sim room that is
-// the lamp's own view of the drawn room (eye.ts); the sim's test card (pai sim without a camera) is never shown: until
+// the lamp's own view of the drawn room (eye.ts); the sim's test card (pai robot start without a camera) is never shown: until
 // the lamp's view comes, a quiet line (the lead's first-timer pass, 18 Dec).
 
 import { useEffect, useState } from 'react';

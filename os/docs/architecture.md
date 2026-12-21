@@ -717,7 +717,7 @@ flowchart LR
 | **stable** | The feed product lamps update from: GitHub's `lampos-stable` release, mirrored to the company's CDN. |
 | **round** | One pass of lamp-update: read the feed, fetch, wait for quiet, switch, watch, then keep or put back. Every 15 minutes. |
 | **Connect SDK** | The app's switch that closes or reopens the lamp's two developer listeners, pai-bridge and pai-control, together. |
-| **the PhysicalAI CLI** | `pai`, the developer's command line: it finds lamps, checks them (`pai doctor`) and runs programs on them ([develop.md](develop.md)). |
+| **the PhysicalAI CLI** | `pai`, the developer's command line: it finds lamps, checks them (`pai robot doctor`) and runs programs on them ([develop.md](develop.md)). |
 | **Phonon** | Speech made on the lamp, by pai-phonon, instead of by a speech provider: off until the person chooses it ([phonon.md](phonon.md)). |
 | **the virtual lamp, pai-sim** | A lamp that runs on a computer: `pai-sim` runs the real pai-body on a simulated servo bus, the ring, the voice and the volume, and the real pai-control, so the SDKs and pai-mcp see a lamp ([simulator-lamp.md](simulator-lamp.md)). |
 

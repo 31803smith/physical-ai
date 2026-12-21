@@ -168,17 +168,17 @@ in place, on its own card, with the first generation kept able to come back.
    `pai-setup-done.path` but does not start it. Voice, ears, name, bridge,
    health, tasks and the publisher should be active, and eyes and body
    inactive.
-8. **From a laptop**, naming the same robot in both:
+8. **From a laptop**, replace `intern.local` with the robot’s host and register its name once.
 
    ```sh
-   pai hello <intern>
-   pai say --robot <intern> "Hello, I am Intern, now on the new OS."
+   pai robot add intern intern.local
+   pai robot use intern
+   pai say --robot intern "Hello, I am Intern, now on the new OS."
    ```
 
    Without the name, `pai` may pick a simulator or another saved robot. A Mac
    may keep an agent's Python off the local network: forward the bridge's
-   port over SSH (`ssh -N -L 8765:127.0.0.1:8765 <user>@<intern>`) and use
-   `127.0.0.1:8765` as `<intern>` in both commands.
+   port over SSH (`ssh -N -L 8765:127.0.0.1:8765 <user>@<intern>`) and use `127.0.0.1:8765` in place of `intern.local` when adding it.
 
 What it showed:
 
@@ -188,7 +188,7 @@ What it showed:
 - **`pai say`.** The first try returned `outcome: dropped`, `why:
   user_interrupted`: room sound counted as someone talking over it. The retry
   a few seconds later, with the same target, returned `outcome: spoken`.
-- **`pai hello <intern>`** fails with "body/mood failed: no such socket".
+- **`pai robot use <intern>`** fails with "body/mood failed: no such socket".
   The bridge lists `body/mood` and `body/gaze` with no body part running, so
   the CLI tries to nod instead of saying the robot cannot (fix: #11450).
 - **Name hears itself.** Each start of `pai-voice` plays the first greeting

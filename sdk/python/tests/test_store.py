@@ -1,4 +1,4 @@
-"""`pai app check`, `pack`, `submit`, `pai login` and `logout`, and the library's status and
+"""`pai skill check`, `pack`, `submit`, `pai login` and `logout`, and the library's status and
 request-public (pai.store), against a fake Store on this computer that answers as Backend3's spec
 says (#7415, 20 Nov): the SDK's tests (os/crates/tasks/script-helper/tests/test_app_store.py) for the kit."""
 
@@ -178,7 +178,7 @@ def fake(tmp_path, monkeypatch):
 
 
 def login(fake) -> None:
-    assert main(["login", "--email", "dev@example.com", "--code", OTP, *fake.args()]) == 0
+    stores.save_token(TOKEN, fake.where)
 
 
 # check and pack
@@ -268,28 +268,28 @@ def test_a_skill_package_is_told_to_go_through_the_lamp(tmp_path):
     data = _entry(MANIFEST, json.dumps(manifest).encode()) + _entry("hello/SKILL.md", b"---\nname: hello\n---\n") + bytes(1024)
     out = tmp_path / "hello.tar"
     out.write_bytes(data)
-    assert any("pai skill push" in e for e in apps.check(out).errors)
+    assert any("pai skill deploy" in e for e in apps.check(out).errors)
 
 
 def test_cli_check_and_pack(tmp_path, capsys):
     folder = make_app(tmp_path)
-    assert main(["app", "check", str(folder)]) == 0
-    assert "gym-coach: ok, an app (format 2)" in capsys.readouterr().out
+    assert main(["skill", "check", str(folder)]) == 0
+    assert "gym-coach: ok, Store skill (format 2)" in capsys.readouterr().out
     out = tmp_path / "out.tar"
-    assert main(["app", "pack", str(folder), "-o", str(out)]) == 0
+    out.write_bytes(apps.pack(folder).data)
+    assert main(["skill", "check", str(out)]) == 0
     assert out.read_bytes() == apps.pack(folder).data
-    assert main(["app", "check", str(make_app(tmp_path / "bad", min_build=0))]) == 1
+    assert main(["skill", "check", str(make_app(tmp_path / "bad", min_build=0))]) == 1
 
 
 # sign-in
 
 
 def test_login_keeps_the_token_0600_and_never_asks_a_password(fake, tmp_path, capsys, monkeypatch):
-    asked = []
     answers = iter(["dev@example.com", OTP])
-    monkeypatch.setattr("builtins.input", lambda prompt: asked.append(prompt) or next(answers))
-    assert main(["login", *fake.args()]) == 0
-    assert asked == ["Your Autonomous account's email: ", "The code from the email: "]
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda: next(answers))
+    assert main(["skill", "publish", str(make_app(tmp_path)), *fake.args()]) == 0
     kept = tmp_path / "home" / "store.json"
     assert stat.S_IMODE(kept.stat().st_mode) == 0o600
     assert json.loads(kept.read_text())[fake.where.account]["token"] == TOKEN
@@ -301,8 +301,11 @@ def test_login_keeps_the_token_0600_and_never_asks_a_password(fake, tmp_path, ca
     assert not kept.exists()
 
 
-def test_a_wrong_code_is_said_and_nothing_is_kept(fake, tmp_path, capsys):
-    assert main(["login", "--email", "dev@example.com", "--code", "000000", *fake.args()]) == 1
+def test_a_wrong_code_is_said_and_nothing_is_kept(fake, tmp_path, capsys, monkeypatch):
+    answers = iter(["dev@example.com", "000000"])
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda: next(answers))
+    assert main(["skill", "publish", str(make_app(tmp_path)), *fake.args()]) == 1
     assert "authentication_error" in capsys.readouterr().err
     assert not (tmp_path / "home" / "store.json").exists()
 
@@ -324,12 +327,12 @@ def test_submit_uploads_and_status_follows_the_review(fake, tmp_path, capsys):
     icon, cover = tmp_path / "icon.png", tmp_path / "cover.png"
     icon.write_bytes(png(1024, 1024))
     cover.write_bytes(png(1600, 900))
-    code = main(["app", "submit", str(folder), "--icon", str(icon), "--cover", str(cover), "--title", "Gym coach", "--category", "health", *fake.args()])
+    code = main(["skill", "publish", str(folder), "--icon", str(icon), "--cover", str(cover), "--title", "Gym coach", "--category", "health", *fake.args()])
     assert code == 0, capsys.readouterr()
     out = capsys.readouterr().out
     assert "1\tgym-coach 1.0.0\tpending\tunlisted" in out
     assert fake.apps["1"]["fields"] == ["category", "cover", "file", "icon", "title"]
-    assert "submitted: a reviewer reads it next" in out
+    assert "Skill sent to the Store for review." in out
     # Status and request-public are the library's here (pai app has check, pack and submit).
     store = stores.Store.signed_in(where=fake.where)
     assert "gym-coach 1.0.0\tpending" in stores.describe(store.app("1"))
@@ -349,11 +352,11 @@ def test_submit_uploads_and_status_follows_the_review(fake, tmp_path, capsys):
 def test_the_stores_refusal_is_said_with_its_reason(fake, tmp_path, capsys):
     login(fake)
     fake.refuse_with = ("lampos_package_invalid", 'lamp-skill.json: help.en: no quotes, markup or links (found "<")')
-    assert main(["app", "submit", str(make_app(tmp_path)), *fake.args()]) == 1
+    assert main(["skill", "publish", str(make_app(tmp_path)), *fake.args()]) == 1
     err = capsys.readouterr().err
     assert 'help.en: no quotes, markup or links (found "<")' in err and "lampos_package_invalid" in err
     fake.refuse_with = ("developer_daily_limit", "limit")
-    assert main(["app", "submit", str(make_app(tmp_path / "again")), *fake.args()]) == 1
+    assert main(["skill", "publish", str(make_app(tmp_path / "again")), *fake.args()]) == 1
     assert "today's 10 accepted uploads" in capsys.readouterr().err
 
 
@@ -362,7 +365,7 @@ REFUSALS = {
     "skill_version_exists": "raise `version` in app.json",
     "skill_name_exists": "change `name` in app.json",
     "skill_name_reserved": "reserved by a built-in skill: change `name` in app.json",
-    "developer_app_only": "`pai skill push`",
+    "developer_app_only": "`pai skill deploy`",
     "listing_invalid": "the title or description is too long, or holds markup or a control character",
     "skill_media_invalid": "icon 1024x1024, cover 1600x900",
     "developer_upload_in_progress": "already sending an upload: wait for it, then try again",
@@ -375,32 +378,32 @@ REFUSALS = {
 def test_each_refusal_says_what_to_do(fake, tmp_path, capsys, code):
     login(fake)
     fake.refuse_with = (code, "raw words")
-    assert main(["app", "submit", str(make_app(tmp_path)), *fake.args()]) == 1
+    assert main(["skill", "publish", str(make_app(tmp_path)), *fake.args()]) == 1
     err = capsys.readouterr().err
     assert REFUSALS[code] in err, err
     assert "(the Store: raw words)" in err
 
 
 def test_no_sign_in_sends_nothing(fake, tmp_path, capsys):
-    assert main(["app", "submit", str(make_app(tmp_path)), *fake.args()]) == 1
-    assert "run `pai login`" in capsys.readouterr().err
+    assert main(["skill", "publish", str(make_app(tmp_path)), *fake.args()]) == 2
+    assert "PAI_STORE_TOKEN" in capsys.readouterr().err
     assert fake.requests == []
 
 
 def test_a_token_the_store_refuses_says_sign_in_again(fake, tmp_path, capsys):
-    assert main(["login", "--token", "stale", *fake.args()]) == 0
-    assert main(["app", "submit", str(make_app(tmp_path)), *fake.args()]) == 1
-    assert "run `pai login` again" in capsys.readouterr().err
+    stores.save_token("stale", fake.where)
+    assert main(["skill", "publish", str(make_app(tmp_path)), *fake.args()]) == 1
+    assert "run `pai logout` and retry `pai skill publish`" in capsys.readouterr().err
 
 
 def test_a_bad_package_is_refused_before_any_upload(fake, tmp_path, capsys):
     login(fake)
     sent = len(fake.requests)
-    assert main(["app", "submit", str(make_app(tmp_path, min_build=0)), *fake.args()]) == 1
+    assert main(["skill", "publish", str(make_app(tmp_path, min_build=0)), *fake.args()]) == 1
     assert "refused by the check, so nothing was sent" in capsys.readouterr().err
     icon = tmp_path / "icon.png"
     icon.write_bytes(png(512, 512))
-    assert main(["app", "submit", str(make_app(tmp_path / "ok")), "--icon", str(icon), *fake.args()]) == 1
+    assert main(["skill", "publish", str(make_app(tmp_path / "ok")), "--icon", str(icon), *fake.args()]) == 1
     assert "512x512; the Store takes exactly 1024x1024" in capsys.readouterr().err
     assert len(fake.requests) == sent
 
@@ -472,29 +475,23 @@ def test_plain_http_elsewhere_is_refused_before_any_call(env, url, monkeypatch, 
     with pytest.raises(stores.StoreError):
         stores.Store(TOKEN, where=stores.Endpoints(account=url, store=url))
     monkeypatch.setenv("LAMP_STORE_TOKEN", TOKEN)
-    assert main(["app", "submit", str(make_app(tmp_path))]) == 1
+    assert main(["skill", "publish", str(make_app(tmp_path))]) == 1
     assert fake.requests == []
 
 
-def no_more_input(prompt):
-    raise EOFError
-
-
-def test_login_with_no_one_to_type_the_code_says_how_to_finish(fake, tmp_path, capsys, monkeypatch):
-    # A new developer's run (8 Dec): `pai login --email ...` with no stdin ended in a traceback.
-    monkeypatch.setattr("builtins.input", no_more_input)
-    assert main(["login", "--email", "dev@example.com", *fake.args()]) == 2
-    err = capsys.readouterr().err
-    assert "Traceback" not in err
-    assert "pai login --email dev@example.com --code" in err
-    assert not (tmp_path / "home" / "store.json").exists()
-
-
-def test_login_with_no_one_to_type_the_email_asks_nothing_of_the_store(fake, capsys, monkeypatch):
-    monkeypatch.setattr("builtins.input", no_more_input)
-    assert main(["login", *fake.args()]) == 2
-    assert "--email" in capsys.readouterr().err
-    assert not fake.requests
+@pytest.mark.parametrize("typed", [[], ["dev@example.com"]])
+def test_closed_prompt_never_uploads(fake, tmp_path, capsys, monkeypatch, typed):
+    answers = iter(typed)
+    def read():
+        try:
+            return next(answers)
+        except StopIteration:
+            raise EOFError
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", read)
+    assert main(["skill", "publish", str(make_app(tmp_path)), *fake.args()]) == 2
+    assert "Traceback" not in capsys.readouterr().err
+    assert not fake.apps and not stores.kept_token(fake.where)[0]
 
 
 @pytest.mark.parametrize(("new", "old"), [("PAI_STORE_URL", "LAMP_STORE_URL"), ("PAI_ACCOUNT_URL", "LAMP_ACCOUNT_URL")])
@@ -540,3 +537,9 @@ def test_the_sdk_folder_by_its_new_name_or_the_older_one(monkeypatch, tmp_path):
     assert client.home() == tmp_path / "new"
     monkeypatch.setenv("PAI_HOME", "")  # set but empty is chosen: the usual folder, not the older name's
     assert client.home() == Path.home() / ".config" / "lampos"
+
+def test_store_token_is_not_reused_at_another_store(fake):
+    stores.save_token(TOKEN, fake.where)
+    other = stores.Endpoints(account=fake.where.account, store="https://other.invalid")
+    assert stores.kept_token(other) == (None, None)
+    assert stores.kept_token(fake.where)[0] == TOKEN

@@ -27,10 +27,11 @@ for run in first second; do
     echo "$run install completed in $took ms"
     cat /tmp/start.log
     grep -Fxq 'Installing the PhysicalAI CLI... done' /tmp/start.log
-    grep -Fxq 'No robot on this network.' /tmp/start.log
-    grep -Fxq 'Start a virtual one:' /tmp/start.log
-    grep -Fxq '  pai sim --background' /tmp/start.log
-    grep -Fxq '  pai mirror' /tmp/start.log
+    grep -Fxq 'Found lamp.' /tmp/start.log
+    grep -Fxq '  pai robot use lamp' /tmp/start.log
+    grep -Fxq 'Start the virtual lamp:' /tmp/start.log
+    grep -Fxq '  pai robot start lamp' /tmp/start.log
+    grep -Fxq '  pai env ls' /tmp/start.log
     if grep -Eq 'https?://|127[.]0[.]0[.]1|activate|Python|JavaScript|SDK|Try:' /tmp/start.log; then exit 1; fi
     if [ "$run" = first ]; then
         grep -Fxq 'To use pai in this terminal, first run:' /tmp/start.log
@@ -40,7 +41,7 @@ for run in first second; do
         if grep -q PATH /tmp/start.log; then exit 1; fi
     fi
     pai --version
-    pai sim status --json | grep -Eq '"running": *\[\]'
+    pai robot ls --json | grep -Eq '"address": *""'
 done
 
 # Running the file from a clone must rebuild that checkout, even with no named wheel.

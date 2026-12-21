@@ -3,7 +3,7 @@
 You write Python that drives a desk lamp with a body (five joints), a light ring, a voice,
 senses and two brains. Programs reach it through its bridge (WebSocket, port 8765), from a
 laptop or deployed on the lamp. The examples use `physical-ai-sdk` 0.1.113rc9 on
-`pai sim`. The guide for people is [README.md](README.md).
+the SDK simulator. The guide for people is [README.md](README.md).
 
 ## Choose an agent integration
 
@@ -25,20 +25,20 @@ pip install physical-ai-sdk==0.1.113rc9
 On another system, use its Python 3.10 or newer to make the venv.
 You get `import pai` and the `pai` command. Activate this venv in each terminal you use.
 
-- **A lamp:** `export ROBOT=lamp-1a2b.local` (use its label and join the same trusted network), then `pai doctor`.
-- **No lamp:** with the venv active, start `pai sim` in the background and use its printed address:
+Use `pai robot ls` to see names. For local work, create a virtual lamp once.
 
 ```sh
-pai sim > sim.out 2>&1 &
-echo $! > sim.pid
-sleep 2
-eval "$(head -1 sim.out)"
-pai doctor
+pai robot new lamp desk
+pai robot use desk
+pai robot doctor
+pai topic ls
+pai service ls
 ```
 
-Stop only that sim with `kill "$(cat sim.pid)"` when you are done.
-People can use [the README's two-terminal way](README.md#set-up-5-minutes).
-`pai doctor` exits 0 when the way to the lamp works. `pai ls` lists its topics and services.
+Check the target with `pai robot info desk` before sending commands. Stop only
+the robot you started with `pai robot stop desk`. For a physical device, use
+a trusted network. Get permission before connecting or moving it. Selection
+with `pai robot use NAME` asks it to nod.
 
 ## A program
 
@@ -79,7 +79,7 @@ except (pai.LampError, ValueError) as error:
 | `pai.think_fast(prompt, system=None, persona=True, say=False)` | Text from the chat model, in the lamp's character. `persona=False` for a plain model call. `say=True` also speaks the answer before returning. |
 | `pai.think_slow(task, on_step=None, timeout=600, on_state=None, wait=True, say=False)` | The agent's answer, a `str` (or `None`), in seconds to minutes. `wait=False` returns a task with `.status()` and `.answer()`. Silent by default; `say=True` opts into task news when the room is quiet and someone is there. |
 | `pai.run(main)` | Runs `main()` and exits with what it returns (`None`: 0). |
-| `pai.deploy(path, always=False)` | As `pai deploy`. `pai.deployed()` is the app's name when running on the lamp, else `None`. |
+| `pai.deploy(path, always=False)` | As `pai program deploy`. `pai.deployed()` is the app's name when running on the lamp, else `None`. |
 
 Any call to the lamp can also raise `pai.Timeout` or `pai.NotConnected`; `think_fast` and
 `think_slow` raise `pai.ServiceError` when the model or the agent fails.
@@ -93,7 +93,7 @@ seen while `someone` was false, and read fields with `.get()`. Every topic and s
 with its fields: [reference/topics.md](reference/topics.md), [reference/services.md](reference/services.md).
 The same names are in the library from 0.1.54: `import pai.api`, then
 `pai.api.topics.room_presence.latest()` or `pai.api.services.voice_say.call({"text": "Hi"})`;
-`pai sim` has every topic, with the reference's example where it keeps one.
+The SDK simulator has every topic, with the reference's example where it keeps one.
 
 ## Rules
 
@@ -132,8 +132,8 @@ pai.move([[0, 0, 0, 0, 0], [3, 0, 15, 0, 0], [0, 0, 0, 0, 0], [3, 0, -15, 0, 0],
 | `pai.ServiceError: the body dropped …` | Asleep, busy, a hand holds it, something of higher priority (talk) | Report it and go on. Never resend in a loop, and never raise the priority to get past it. |
 | `pai.ServiceError: not sure whether … played` | The body's word was lost | Treat it as unknown; don't resend. |
 | `pai.Timeout` | No word in time | The lamp may still be doing it. A longer timeout doesn't change a refusal. |
-| `pai.UnknownTopic`, `pai.UnknownService` | This lamp (or `pai sim`) hasn't it | Check `pai.topics()`, or catch it and do without. |
-| `pai.NotConnected` | No lamp, or the connection lost | `pai doctor`. |
+| `pai.UnknownTopic`, `pai.UnknownService` | This lamp (or the SDK simulator) hasn't it | Check `pai.topics()`, or catch it and do without. |
+| `pai.NotConnected` | No lamp, or the connection lost | `pai robot doctor`. |
 | A warning: `past its reach … goes only as far as it reaches` | A frame beyond a joint | Make the pose smaller. Some lamps refuse it with `ValueError`. |
 
 All but `ValueError` and `TypeError` are a `pai.LampError`. Ask as a skill
@@ -142,18 +142,18 @@ All but `ValueError` and `TypeError` are a `pai.LampError`. Ask as a skill
 doesn't cancel accepted motion, speech or tasks. The slow helper has no cancel call. Text from
 `think_fast` and `think_slow` is a model's: untrusted, and no proof that anything was done.
 
-## Test on `pai sim`
+## Test on the SDK simulator
 
 The simulated lamp has the same names and answers in a lamp's time (a nod takes 3 s;
 `pai.say` takes about as long as saying the line, 4 s for a short sentence).
-Run `pai mirror` to see the simulated lamp in 3D. It also shows the words from `pai say`.
+Run `pai env open dj-club --robot desk` to see the simulated lamp in 3D. It also shows the words from `pai say`.
 Where the browser supports it, **Read aloud** speaks them too. No hardware moves.
 
 - It has `room/presence`, `room/stood_up`, `ears/sudden`, `voice/heard`, `body/limits`,
   `light/drawn`, `voice/say`, `body/mood`, think fast and think slow, and deploy. It has no real
   camera or microphone (`camera/jpeg` is a test picture, `ears/level` a quiet room until you publish
   your own) and no Physical Skills. It does not model a busy or sleeping body.
-  Use `pai sim --drop` to test refused moves.
+  Use a fake bridge to test refused moves.
 - Answers are made up: `think_fast` always returns `This is a stand-in answer: no model runs on
   the simulated lamp.`; `think_slow` gives three steps, then a fixed made-up plan (`Here is a stand-in plan, …`).
 - Someone is always at the desk until you say otherwise: the sim repeats the last
@@ -163,13 +163,13 @@ Where the browser supports it, **Read aloud** speaks them too. No hardware moves
   one, and send after that line shows:
 
 ```sh
-pai pub room/presence '{"someone": false, "nobody_s": 90}'
-pai pub room/presence '{"someone": true, "nobody_s": 0, "by": "face"}'
-pai pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
+pai topic pub room/presence '{"someone": false, "nobody_s": 90}'
+pai topic pub room/presence '{"someone": true, "nobody_s": 0, "by": "face"}'
+pai topic pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
 ```
 
 - Send a program's output to a file with `python -u`, or its prints stay buffered until it ends.
-- In pytest, with no `pai sim` running (`fast=True` answers at once):
+- In pytest, without the SDK simulator running (`fast=True` answers at once):
 
 ```python
 import pai
@@ -189,26 +189,26 @@ def test_nod():
         bridge.close()
 ```
 
-A pass on `pai sim` proves the calls and the logic, not sensing, motion or timing on a lamp.
+A pass on the SDK simulator proves the calls and the logic, not sensing, motion or timing on a lamp.
 
 ## Deploy
 
 Save [the CLI guide's `heartbeat.py`](guide/cli.md#deploy--put-a-program-on-the-lamp), then run:
 
 ```sh
-pai deploy heartbeat.py     # a file, or a folder with main.py; 5 MiB at most; it starts at once
-pai apps                    # each program's state
-pai logs heartbeat          # its last 200 lines; -f follows
-pai stop heartbeat          # pai start heartbeat, pai rm heartbeat
+pai program deploy heartbeat.py     # a file, or a folder with main.py; 5 MiB at most; it starts at once
+pai program ls                    # each program's state
+pai program logs heartbeat          # its last 200 lines; -f follows
+pai program stop heartbeat          # pai program start heartbeat, pai program rm heartbeat
 ```
 
 Its name is the file's or folder's (`heartbeat.py`: `heartbeat`); `--name` changes it. It runs on the
 lamp with `ROBOT` set, so `pai.connect()` needs no host. Deployed programs get Python's standard
 library and `pai`. Packages installed on your laptop are not copied. Use `urllib.request` for web APIs.
 Exit 0 is `finished`; a failure restarts it after 1 s, 2, 4, up to 30.
-`pai deploy --always` restarts after any exit, for
+`pai program deploy --always` restarts after any exit, for
 a program that should run all day. A deploy under the same name replaces the program. On
-`pai sim`, the same commands run it on your laptop. `pai` exits 0 done, 1 failed, 2 usage, 3 can't
+the SDK simulator, the same commands run it on your laptop. `pai` exits 0 done, 1 failed, 2 usage, 3 can't
 reach the lamp; `--json` gives JSON Lines.
 
 ## More

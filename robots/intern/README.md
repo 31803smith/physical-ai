@@ -35,7 +35,7 @@ same network:
   onboard one. Both use the robot's existing ALSA names unchanged.
 - Voice drives the tip light over SPI during turns. The log shows it; the
   pixel count (16 on Intern, 32 in the encoder) is still open.
-- `pai hello <intern>` connects but fails with "body/mood failed: no such
+- `pai robot use <intern>` connects but fails with "body/mood failed: no such
   socket": the bridge lists body services on a robot with no body, so the CLI
   tries to nod (fix: #11450).
 

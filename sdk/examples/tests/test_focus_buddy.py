@@ -74,7 +74,7 @@ def test_its_stretch_gives_way_when_someone_starts_talking(fake, run):
 def test_a_round_asked_from_the_laptop(fake, run):
     program = run("focus-buddy", constants=SHORT)
     time.sleep(3)
-    with pai.connect(fake.address) as laptop:  # as a developer's pai pub focus/start '{"minutes": 0.1}' does
+    with pai.connect(fake.address) as laptop:  # as a developer's pai topic pub focus/start '{"minutes": 0.1}' does
         laptop.publish("focus/start", {"minutes": 0.1})
         program.wait_for(lambda: "focus" in phases(fake), timeout=5, what="a round started")
         program.wait_for(lambda: moves(fake, "focus-buddy"), timeout=12, what="its stretch, nobody needed")

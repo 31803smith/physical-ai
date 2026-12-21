@@ -40,7 +40,7 @@ Step: <agent progress text>
 Final: <final answer>
 ```
 
-Progress depends on the agent. Some send only `Final:`. With `pai sim`, expect three progress steps and a fixed sample plan.
+Progress depends on the agent. Some send only `Final:`. With the SDK simulator, expect three progress steps and a fixed sample plan.
 Add `say=True` to have the robot say it, at a quiet moment with someone there.
 Ctrl-C or the timeout ends your wait, not the agent's task.
 

@@ -142,7 +142,7 @@ def scenarios(items):
     return [f"--variation {i}  {item['title']}" for i, item in enumerate(items)]
 
 
-def guide(title, items, notes="", *, kind="lamp"):
+def guide(title, items, notes="", *, kind="lamp", club=False):
     scored = any(item.get("rubric") for item in items)
     lines = [f"# {title}", "", "## Practice variations", ""]
     lines.extend(f"- `pai env test --variation {i}` · {item['title']}" for i, item in enumerate(items))
@@ -152,6 +152,11 @@ def guide(title, items, notes="", *, kind="lamp"):
         criteria = rubric or item.get("goals", [])
         if criteria:
             lines.extend(["", "### What the judge looks for" if rubric else "### Practice goals", ""])
+            if club and rubric and kind == "reachy-mini":
+                lines.extend(["The original judging text below refers to the lamp. Reachy Mini has no ring or arm. "
+                              "Use head motion, body turns and antenna accents to keep time. "
+                              "For controls, follow `AGENTS.md` and `body/capabilities` even if the live "
+                              "`sim/facts` table describes lamp joints.", ""])
             lines.extend(f"- {row['say']}" for row in criteria if row.get("say"))
     lines.extend(["", "## Optional model setup", "",
                   "With no personal key or relay, `pai.think_fast` and `pai.think_slow` return sample answers.",
@@ -159,19 +164,17 @@ def guide(title, items, notes="", *, kind="lamp"):
                   "[DeepSeek API key](https://platform.deepseek.com/api_keys) before opening the environment.",
                   "This sends prompts to DeepSeek Flash and uses your paid API balance. Keep keys out of program files.",
                   "Without a personal key the simulator uses an existing relay if configured.",
-                  "After changing keys, run `pai sim stop` and reopen the environment."])
-    if scored and kind == "lamp":
+                  "After changing keys, find the virtual robot’s name with `pai robot ls`. Run `pai robot stop NAME` and reopen the environment."])
+    if scored:
         lines.extend(["", "Local practice has no call limit.", "Official runs use the site's configured model and credentials. Fast and slow share a budget",
                       "of **3 calls per test** by default. A test can set a different limit. Extra calls are refused.",
                       "The budget resets when playback starts."])
     if notes.strip():
         lines.extend(["", notes.strip()])
     lines.extend(["", "## Commands", "", "Run `pai env test` for local practice. Choose a variation with one of the commands above.", ""])
-    if scored and kind != "lamp":
-        lines.append("Reachy Mini is available for local practice only. Keep this run in your working folder.")
-    elif scored:
+    if scored:
         lines.append("Official runs play in real time. Use `pai.sleep` instead of `time.sleep` so pauses match during fast practice.\n")
-        lines.append("Review files with `pai env submit --dry-run` and remove secrets. Run `pai login --site`, then `pai env submit` for an official score at https://robot.autonomous.ai. Only set `PAI_SITE_URL` to test with a local server.")
+        lines.append("Review files with `pai env submit --dry-run` and remove secrets. Run `pai login`, then `pai env submit` for an official score at https://robot.autonomous.ai. Only set `PAI_SITE_URL` to test with a local server.")
     else:
         lines.append("Practice only. Compare your results with the local goals.")
     return "\n".join(lines) + "\n"
@@ -181,8 +184,14 @@ def write_guide(folder, marker, title, items, *, kind="lamp"):
     source = folder / "NOTES.md"
     notes = source.read_text(encoding="utf-8") if source.is_file() and not source.is_symlink() else ""
     if folder.name == "dj-club":
+        from .env_robot_guide import club_problem
         notes = notes.replace("The practice crowd reacts to the music you play.", CLUB_CROWD_NOTE)
-    text = guide(title, items, notes, kind=kind)
+        omit = "Lamp" if kind == "reachy-mini" else "Reachy Mini"
+        sections = notes.split("\n## ")
+        notes = "\n## ".join(section for section in sections if not section.startswith(omit + " · "))
+        if kind == "reachy-mini":
+            items = [dict(item, problem=club_problem(item.get("problem", ""), kind)) for item in items]
+    text = guide(title, items, notes, kind=kind, club=folder.name == "dj-club")
     digest = hashlib.sha256(text.encode()).hexdigest()
     brief = marker.with_name("PROBLEM.md")
     if brief.is_symlink():

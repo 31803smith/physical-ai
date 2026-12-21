@@ -15,7 +15,7 @@ pub const PIXELS: usize = 32;
 const SOURCE: &str = "ring";
 
 /// What the lamp shows when nothing asks: on, warm, at its lowest, as a new lamp's ring starts (pai-voice `ring_light::first`,
-/// the app's "default") and as `pai sim`'s rests. Off is something a person asks for (`light/command`).
+/// the app's "default") and as `pai robot start`'s rests. Off is something a person asks for (`light/command`).
 fn rest() -> Light {
     Light {
         on: true,

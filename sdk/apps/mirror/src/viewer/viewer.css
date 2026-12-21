@@ -91,10 +91,12 @@ button:disabled { opacity: .55; cursor: default; }
 .viewer-panes .pg-people-now { width: 100%; color: var(--ink-2); }
 .viewer-panes .pg-pane button:disabled { cursor: default; }
 
-.robot-credit {
-  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
-  font: 12px var(--sans); padding: 0 8px; color: var(--ink); background: var(--glass);
-  border-radius: 14px; flex: none;
+.viewer-about { margin: auto; max-width: calc(100vw - 32px); padding: 22px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 18px; font: 14px/1.5 var(--sans); }
+.viewer-about::backdrop { background: rgba(0,0,0,.55); }
+.viewer-about form { float: right; margin: -10px -10px 0 0; }
+.viewer-about h2 { margin: 0 0 16px; }
+.viewer-about a { color: var(--info); }
+@media (max-width: 600px) {
+  .viewer-bar { gap: 4px; left: 6px; right: 6px; }
+  .viewer-bar h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px; }
 }
-.robot-credit a { color: inherit; padding: 0 7px; display: inline-flex; align-items: center; min-height: 44px; }
-.lr-stage > .robot-credit { position: absolute; z-index: 1; left: 8px; top: 8px; max-width: calc(100% - 16px); }

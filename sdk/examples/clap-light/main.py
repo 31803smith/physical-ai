@@ -36,7 +36,7 @@ try:
     pai.subscribe("ears/sudden", sudden)
     try:
         pai.subscribe("ears/level", level, timeout=3)
-    except pai.UnknownTopic:        # a lamp, or pai sim, without the room's level: ears/sudden alone
+    except pai.UnknownTopic:        # a lamp, or the SDK simulator, without the room's level: ears/sudden alone
         print("this lamp has no ears/level: it hears loud claps and knocks only")
     while True:
         at = claps.get()

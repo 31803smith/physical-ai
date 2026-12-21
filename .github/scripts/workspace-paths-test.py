@@ -36,7 +36,7 @@ class Paths(unittest.TestCase):
         for line in ("/opt/" + OLD + "/bin", "/etc/" + OLD + "/body",
                      "/var/lib/" + OLD + "/state", "/dev/null", "dev/tests/conformance/run_1",
                      "lamp-voice.service", "lampos-lamp-voice-123", "lampctl2",
-                     "import lampos", "cargo test -p lamp-bridge", "ROBOT=robot pai doctor"):
+                     "import lampos", "cargo test -p lamp-bridge", "ROBOT=robot pai robot doctor"):
             with self.subTest(current=line):
                 self.assertFalse(stale(line))
 

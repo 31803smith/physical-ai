@@ -71,7 +71,7 @@ export function snippets({ name, request }: Demo) {
   const js = request ? `console.log(await robot.call(${arg}, ${body}));`
     : `for await (const message of robot.listen(${arg}, { seconds: 10 })) {\n    console.log(message);\n    break;\n  }`;
   return {
-    CLI: request ? `pai call ${quote(name)} ${quote(body)}` : `pai echo --once --timeout 10 -- ${quote(name)}`,
+    CLI: request ? `pai service call ${quote(name)} ${quote(body)}` : `pai topic sub --once --timeout 10 -- ${quote(name)}`,
     Python: `import pai\n\nwith pai.connect():\n    ${py}`,
     JavaScript: `import * as pai from "@autonomous-ai/physical-ai";\n\nconst robot = await pai.connect();\ntry {\n  ${js}\n} finally {\n  robot.close();\n}`,
   };

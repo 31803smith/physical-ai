@@ -2,14 +2,14 @@
 
 1. Compare `pai --version` with `python -m pai --version`. Use the same
    virtual environment for both terminals and the program.
-2. Confirm the target. `pai --robot HOST:PORT doctor` overrides `ROBOT`,
+2. Confirm the target. `pai robot doctor --robot NAME` overrides `ROBOT`,
    which overrides the CLI's saved selection. Python only uses an explicit
    host or `ROBOT`. A long-lived process needs a new connection after a change.
 3. For a simulation, copy the current process's exported address. Avoid
    guessing 8765. For hardware, check the robot's label, network and Connect
-   SDK setting with the owner. Use `pai robots` for requested discovery.
-   `pai hello` can move a named robot. Diagnose with `pai doctor` first.
-4. Compare `pai ls` and `pai ls --services` with the expected profile.
+   SDK setting with the owner. Use `pai robot ls` for requested discovery.
+   `pai robot use NAME` can move a named robot. Diagnose with `pai robot doctor` first.
+4. Compare `pai topic ls` and `pai service ls` with the expected profile.
    Check the first missing message, advertised tool or refusal before
    changing timing. See [outcomes](outcomes.md).
 

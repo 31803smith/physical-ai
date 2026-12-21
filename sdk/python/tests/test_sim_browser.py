@@ -1,4 +1,4 @@
-"""pai sim's side of Mirror's camera, mic and speaker."""
+"""python -m pai.sim_worker's side of Mirror's camera, mic and speaker."""
 
 import base64
 import io

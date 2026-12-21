@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import ipaddress
+import json
+import uuid
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import re
 import socket
 import tempfile
+import time
 from typing import Any
 from urllib.parse import urlsplit
 
 from . import client
-from .errors import NotConnected
+from .errors import LampError, NotConnected
 
 _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.I | re.ASCII)
 
@@ -21,66 +25,141 @@ def environment() -> str:
     return os.environ.get("ROBOT", "").strip()
 
 
-def simulator() -> str:
-    """The simulated robot running on this computer (pai sim, in the background or a terminal), when
-    exactly one does: what pai uses with no ROBOT and no saved robot. "" when none runs, or several."""
-    from . import sim_background
-    try:
-        found = sim_background.running()
-    except (sim_background.SimFailed, OSError):
-        return ""
-    robots = list(dict.fromkeys(each["robot"] for each in found))
-    if len(robots) == 1:
-        match = re.fullmatch(r"127\.0\.0\.1:([0-9]{1,5})", robots[0])
-        if match and 0 < int(match[1]) <= 65535:
-            return robots[0]
-    return ""
-
-
-def default() -> tuple[str, str]:
-    """The robot to use and where it came from: ROBOT ("environment"), the saved one ("saved", pai use)
-    or the one simulator running here ("simulator"); ("", "") when there is none."""
-    for value, source in ((environment, "environment"), (selected, "saved"), (simulator, "simulator")):
-        target = value()
-        if target:
-            return target, source
-    return "", ""
+MODELS = ("lamp", "reachy-mini")
 
 
 def _file() -> Path:
-    home = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
-    return Path(home) / "pai" / "robot"
+    from .store.client import home
+    return home() / "robots.json"
 
 
-def selected() -> str:
+def valid(name):
+    if not isinstance(name, str) or not _LABEL.fullmatch(name):
+        raise ValueError("Use a robot name of up to 63 letters, digits and internal hyphens.")
+    return name
+
+
+def add(db, model, name=None, host=None):
+    items = db["robots"]
+    if name is None:
+        name = model
+        index = 1
+        while name in items:
+            index += 1
+            name = f"{model}-{index}"
+    if valid(name) in items:
+        raise ValueError(f"Robot {name} already exists. Choose another name.")
+    items[name] = {"model": model, **({"host": host} if host else {"id": uuid.uuid4().hex})}
+    return name
+
+
+def _legacy_target():
+    """rc9 saved one lamp address, independent of the Store and site credentials."""
+    root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    path = root / "pai" / "robot"
     try:
-        target = _file().read_text(encoding="utf-8").strip()
+        address = path.read_text(encoding="utf-8").strip()
     except FileNotFoundError:
         return ""
-    except OSError as error:
-        raise ValueError(f"cannot read the selected robot: {error}") from error
-    if not target:
-        raise ValueError("empty robot selection; run pai use --clear")
-    return target
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"Cannot read the previous robot selection at {path}.") from error
+    if not address or any(c.isspace() for c in address):
+        raise ValueError(f"Check the previous robot selection at {path} before choosing a robot.")
+    return address
 
 
-def save(target: str | None) -> None:
+def read():
     path = _file()
     try:
-        if target is None:
-            path.unlink(missing_ok=True)
-            return
+        db = json.loads(path.read_text(encoding="utf-8"))
+        items = db["robots"]
+        if not isinstance(items, dict) or db["current"] not in items:
+            raise ValueError
+        ids = set()
+        for name, item in items.items():
+            valid(name)
+            if item["model"] not in MODELS:
+                raise ValueError
+            if "id" in item:
+                key = item["id"]
+                if "host" in item or not re.fullmatch("[a-f0-9]{32}", key) or key in ids:
+                    raise ValueError
+                ids.add(key)
+            elif not isinstance(item["host"], str) or not item["host"]:
+                raise ValueError
+        return db
+    except FileNotFoundError:
+        return None
+    except (OSError, KeyError, ValueError, TypeError) as error:
+        raise ValueError(f"Cannot read robot names. Check {path}.") from error
+
+
+@contextmanager
+def registry():
+    """Serialize selection and lifecycle changes, including on Windows."""
+    from . import sim_background
+    path = _file()
+    try:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8") as out:
-            temporary = Path(out.name)
-            try:
-                out.write(target + "\n")
-                out.close()
-                temporary.replace(path)
-            finally:
-                temporary.unlink(missing_ok=True)
-    except OSError as error:
-        raise ValueError(f"cannot save robot selection: {error}") from error
+        with path.with_suffix(".lock").open("a+b") as lock:
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    sim_background._exclusive(lock.fileno())
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise ValueError("Another robot command is running. Try again shortly.") from None
+                    time.sleep(0.05)
+            old = read()
+            before = json.dumps(old)
+            db = old or {"robots": {}}
+            if not old:
+                db["current"] = add(db, "lamp")
+                address = _legacy_target()
+                if address:
+                    label = address.partition(":")[0].removesuffix(".local")
+                    if not _LABEL.fullmatch(label) or label in db["robots"]:
+                        label = "previous-lamp"
+                    db["current"] = add(db, "lamp", label, host=address)
+            yield db
+            if before != json.dumps(db):
+                with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8") as out:
+                    temp = Path(out.name)
+                try:
+                    temp.write_text(json.dumps(db) + "\n", encoding="utf-8")
+                    temp.replace(path)
+                finally:
+                    temp.unlink(missing_ok=True)
+    except LampError:
+        # Connection and gesture errors can also inherit OSError.
+        raise
+    except (OSError, sim_background.SimFailed) as error:
+        raise ValueError(f"Could not manage robots in {path.parent}: {error}") from error
+
+
+def simulator(ident=None):
+    from . import sim_background
+    return sim_background.background_address(ident)
+
+
+def selected():
+    db = read()
+    if not db:
+        return _legacy_target()
+    item = db["robots"][db["current"]]
+    if "host" in item:
+        return item["host"]
+    return simulator(item["id"])
+
+
+def default() -> tuple[str, str]:
+    """Python programs receive the runtime address in ROBOT, or use the selected robot."""
+    if address := environment():
+        return address, "environment"
+    if address := selected():
+        return address, "saved"
+    return "", ""
 
 
 def local(target: str) -> str:
@@ -104,10 +183,11 @@ def identify(target: str) -> str:
         info = connection.server_info
         if info.get("name") not in ("lamp-bridge", client.SIMULATED_BRIDGE):
             raise NotConnected(f"{target} did not identify itself as a robot bridge")
-        return kind(info)
+        model = kind(info)
+        return "lamp" if model == "unknown" and info["name"] == "lamp-bridge" else model
 
 
-def choose(name: str) -> tuple[str, str]:
+def probe(name: str) -> tuple[str, str]:
     target = local(name)
     if not target or any(c.isspace() or c in "/?#@" for c in target):
         raise ValueError("use a robot name or address with an optional port")
@@ -125,5 +205,6 @@ def choose(name: str) -> tuple[str, str]:
         if len({entry[4][0] for entry in entries}) > 1:
             raise ValueError(f"{host} has multiple addresses; select one explicitly")
     profile = identify(target)
-    save(target)
+    if profile not in MODELS:
+        raise ValueError(f"Unsupported robot model {profile} at {target}.")
     return target, profile

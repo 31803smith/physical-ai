@@ -27,7 +27,7 @@ Open **▶ Moments** and pick a moment. Picking only opens its card:
 new run because the simulator sets speed at launch. Pause and resume keep
 room time. Fold with − while playing, or choose **None: just the room** to
 stop. T hides the interface without stopping playback. A run started from
-a terminal (`pai sim play build-light`) opens here too.
+a terminal (`pai service call sim/play '{"moment":"build-light"}'`) opens here too.
 
 ## Writing a moment for the player
 

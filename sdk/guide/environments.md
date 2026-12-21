@@ -1,11 +1,35 @@
 # Practice in a local environment
 
-Run `pai env ls` for the catalog that ships with your SDK. Choose a name, then
-run `pai env open photo-booth` from a directory where you want a new folder.
-Read `photo-booth/PROBLEM.md`, edit `main.py` there and run `pai env test`
-inside that folder. This runs your program with your local permissions.
-Use `--variation 1` to select the second scenario where available, or
-`--speed 4` for faster practice. Stop the simulator with `pai sim stop`.
+From a fresh project directory, pick a name from `pai robot ls` or create a
+virtual lamp named `desk`. Run the first line only once. Opening an environment
+without a suitable robot can create a compatible virtual one for you.
+
+```sh
+pai robot new lamp desk
+pai env ls
+pai env open dj-club --robot desk
+cd dj-club
+pai env test --speed 4
+pai env replay
+```
+
+Enable sound in the viewer. Read `PROBLEM.md` for the challenge, `TOPICS.md`
+for messages and `AGENTS.md` for the programming loop. Edit `main.py` to change
+the opening track. Check the first `music/play` in `runs/last.json`, then rerun
+at normal speed with `pai env test`. Python runs with your permissions.
+For rooms with a second scenario, select it with `pai env test --variation 1`.
+
+**Submit a scored run.** Check the files with `pai env submit --dry-run`.
+Remove private data. Run `pai login`, then `pai env submit`. Official runs
+play in real time. A room with local goals is practice only.
+
+**Switch robots.** [Install Reachy Mini support](../python/README.md#local-practice-with-reachy-mini). Run `cd ..` and `pai robot new reachy-mini pip`. Reopen with
+`pai env open dj-club --robot pip` to test the same program on Pip.
+Reachy Mini needs Python 3.11 to 3.13. The lamp works on 3.10 to 3.13,
+or 3.14 without physics. FILAMENT uses physics. Stop your virtual robots
+with `pai robot stop pip` and `pai robot stop desk`.
+
+## Environment files
 
 Listing works offline. The first open fetches the selected starter, public
 practice data and room assets from the SDK's pinned Git revision. The SDK
@@ -15,8 +39,4 @@ Reopening preserves your program and edited guide. An editable checkout uses
 its own root `environments/`. Developers can set `PAI_ENVIRONMENTS` to an
 absolute directory to try another set of local folders.
 
-Each environment names a robot by its folder ID under `robots/`. Use
-`pai env ls --kind lamp` to filter the catalog. The SDK lists all robot
-types and currently simulates `lamp`. The JSON listing includes `robot`
-and `scored_by`. The latter identifies the scoring rule, currently `judge`
-for official scoring or `goals` for local practice.
+Use [Create an environment](create-environment.md) to make your own or fork FILAMENT.

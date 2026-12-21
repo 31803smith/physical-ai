@@ -4,7 +4,7 @@
 after a release (to its code, its dependencies, the websockets the lamp's bridge builds in beside it,
 or the Mirror pages the wheel carries) takes the next version's development number, as
 0.1.113rc9.dev0 after 0.1.113rc8, here and in pyproject.toml, so `pip install --upgrade` brings the
-next release over it, and `pai doctor` can tell an older copy from the lamp's own. Later changes keep
+next release over it, and `pai robot doctor` can tell an older copy from the lamp's own. Later changes keep
 it. tests/test_version.py keeps the last release's version and the digest of its files, and fails,
 naming the development version, when they change without it.
 """

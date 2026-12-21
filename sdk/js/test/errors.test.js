@@ -129,8 +129,8 @@ test("ws:// and http:// forms of an address are taken once, not doubled", async 
   }
 });
 
-test("a refused connection says what to check and to run pai doctor", async () => {
-  await assert.rejects(pai.connect("127.0.0.1:1", { timeout: 2 }), /pai doctor/);
+test("a refused connection says what to check and to run pai robot doctor", async () => {
+  await assert.rejects(pai.connect("127.0.0.1:1", { timeout: 2 }), /pai robot doctor/);
 });
 
 test("a timeout of 0, a negative or NaN is a RangeError, not a Node warning", async () => {

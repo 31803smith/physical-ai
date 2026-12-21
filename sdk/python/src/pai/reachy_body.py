@@ -58,7 +58,7 @@ def install(bridge, player):
                     if name == 1:
                         sim_files.load(request, player.places)
                     elif not isinstance(name, str) or name not in player.places:
-                        raise ValueError("Unknown scene. Choose from pai sim scene.")
+                        raise ValueError("Unknown scene. Run pai env ls to see available environments.")
                     active.detach()
                     active = None
                 return original(request)

@@ -1,5 +1,5 @@
 # Knock for a thought: ask for purple first, then say one line from think fast.
-# Uses ears/sudden, pai.light, pai.think_fast and pai.say. On pai sim: pai pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
+# Uses ears/sudden, pai.light, pai.think_fast and pai.say. On pai robot start: pai topic pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
 # Run: ROBOT=lamp-xxxx.local python knock_thought.py
 import queue
 import time

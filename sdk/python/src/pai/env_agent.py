@@ -8,17 +8,12 @@ import re
 import tempfile
 from pathlib import Path
 
-from .client import COLOURS, GESTURES
-
-
-from .env_robot_guide import robot_note
+from .env_robot_guide import club_sample, robot_note
 
 
 def instructions(scored, *, kind="lamp"):
-    finish = ("Review files with `pai env submit --dry-run` and remove secrets. Run `pai login --site`, then `pai env submit` for an official score at https://robot.autonomous.ai. Only set `PAI_SITE_URL` to test with a local server."
+    finish = ("Review files with `pai env submit --dry-run` and remove secrets. Run `pai login`, then `pai env submit` for an official score at https://robot.autonomous.ai. Only set `PAI_SITE_URL` to test with a local server."
               if scored else "Keep the best run locally. This environment is practice only.")
-    if scored and kind == "reachy-mini":
-        finish = "Keep this Reachy Mini run local until the site supports this robot."
     text = f"""# Working in this folder
 
 {robot_note(kind)}
@@ -159,6 +154,8 @@ def topics(folder, items, sensors, *, kind="lamp"):
     for item in items:
         declared.update(item.get("topics", []))
         facts = item.get("facts", job.get("facts", {}))
+        if folder.name == "dj-club":
+            facts = club_sample(facts)
         incoming.setdefault("sim/facts", facts)
         for table in facts.values():
             if isinstance(table, dict):

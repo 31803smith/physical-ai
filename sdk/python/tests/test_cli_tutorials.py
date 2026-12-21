@@ -51,7 +51,7 @@ def commands(page):
 def tutorial_bridge(monkeypatch):
     bridge = lamp_bridge(metadata={"library": "physical-ai-sdk", "library_version": pai.__version__}, rescan=0.05)
     FakeBody(bridge, limits=LIMITS_WITH_REACH)
-    FakeAgent(bridge)  # pai sim's agent: its states, three progress steps, then its answer
+    FakeAgent(bridge)  # python -m pai.sim_worker's agent: its states, three progress steps, then its answer
     bridge.kept["room/presence"] = {"someone": False, "nobody_s": 4410}
     bridge.add_topic("light/state", "lamp_msgs/Light", kept={"on": False, "colour": "warm", "level": 1}, kind="latest")
     bridge.add_topic("demo/team_event", "json", kind="event")
@@ -60,7 +60,7 @@ def tutorial_bridge(monkeypatch):
     bridge.add_topic("camera/jpeg", "pai_msgs/CompressedImage", kind="event")
     bridge.add_topic("mic1/audio", "pai_msgs/Audio", kind="event")
     # Lesson 5: the colour asked, the person's own put back, then off; as e82d answered (3 Dec), and
-    # off in the executive's own words (crates/actions light.rs OFF), as pai sim says it.
+    # off in the executive's own words (crates/actions light.rs OFF), as python -m pai.sim_worker says it.
     said = {
         ("light_colour", "blue"): "My light is blue now.",
         ("light_colour", "warm"): "My light is warm white now.",
@@ -85,10 +85,16 @@ def tutorial_bridge(monkeypatch):
     worker = threading.Thread(target=joints, daemon=True)
     worker.start()
     monkeypatch.setenv("ROBOT", f"127.0.0.1:{bridge.port}")
-    # Discovery uses only the loopback fixture, never the test runner's LAN.
-    monkeypatch.setattr(cli, "_lamps_here", lambda: [("lamp-1a2b.local", f"127.0.0.1:{bridge.port}")])
+    from pai import env_live, robots
+    with robots.registry() as db:
+        robots.add(db, "lamp", "kitchen-lamp", host=f"127.0.0.1:{bridge.port}")
     opened = []
-    monkeypatch.setattr(cli.webbrowser, "open", lambda page: opened.append(page))
+    def live(args):
+        assert args.target == "kitchen-lamp"
+        opened.append(args.name)
+        print("Viewer: http://127.0.0.1/")
+        return 0
+    monkeypatch.setattr(env_live, "open_live", live)
     try:
         yield bridge, opened
     finally:
@@ -111,8 +117,14 @@ def test_cli_lesson(name, tutorial_bridge, capsys):
     checker = doctest.OutputChecker()
     for argv, expected in steps:
         assert argv[0] == "pai"
+        if argv[1:3] in (["robot", "new"], ["robot", "use"]):
+            # Lifecycle and nod use a separate isolated bridge in test_robots.
+            cli._parser().parse_args(argv[1:])
+            continue
+        if argv[1:3] == ["robot", "doctor"]:
+            argv.extend(["--robot", "kitchen-lamp"])
         # Subscribe before publishing the event; test that a listener actually sees it.
-        if argv[1:3] == ["pub", "demo/team_event"]:
+        if argv[1:4] == ["topic", "pub", "demo/team_event"]:
             with (
                 pai.connect(f"127.0.0.1:{bridge.port}") as listener,
                 listener.listen("demo/team_event", timeout=2) as events,
@@ -127,19 +139,21 @@ def test_cli_lesson(name, tutorial_bridge, capsys):
         assert not err, f"{argv}: {err}"
         out = out.replace(f"127.0.0.1:{bridge.port}", f"{ADDRESS}:8765")
         out = re.sub(r"^step \d+: .*\n", "", out, flags=re.M)  # a robot, real or simulated, sends no steps
-        if argv[1] == "robots":
-            assert "lamp-1a2b" in out
-        elif argv[1] == "mirror" and not expected:
+        if argv[1:3] == ["robot", "ls"]:
+            assert "kitchen-lamp" in out
+        elif argv[1:4] == ["env", "open", "live"]:
             assert "http://" in out
-        elif argv[1] == "doctor":
-            assert "Explore topics and services:\n  pai ls" in out
-        elif argv[1] == "ls":
-            assert all(part in out for part in ("Topics:", "Services:", "room/presence", "body/joint_states", "voice/say", "body/mood"))
-        elif argv[1] == "hz":
+        elif argv[1:3] == ["robot", "doctor"]:
+            assert "pai topic ls" in out and "pai service ls" in out
+        elif argv[1:3] == ["topic", "ls"]:
+            assert "room/presence" in out and "body/joint_states" in out
+        elif argv[1:3] == ["service", "ls"]:
+            assert "voice/say" in out and "body/mood" in out
+        elif argv[1:3] == ["topic", "hz"]:
             assert re.search(r"average rate: \d+\.\d{2} a second \(window: \d+\)", out)
-        else:  # pai slow too: the page shows the whole run, states and answer
+        else:  # pai think --slow too: the page shows the whole run, states and answer
             assert checker.check_output(expected, out, 0), f"{argv}\nexpected: {expected!r}\nactual: {out!r}"
-    assert len(opened) == sum(argv[1] == "mirror" and "--no-open" not in argv for argv, _ in steps)
+    assert len(opened) == sum(argv[1:4] == ["env", "open", "live"] and "--no-open" not in argv for argv, _ in steps)
 
 
 def test_the_topics_lesson_list_is_what_the_reference_says():

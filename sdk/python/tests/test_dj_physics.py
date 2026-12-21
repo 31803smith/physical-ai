@@ -271,3 +271,26 @@ def test_physical_move_reports_only_the_actuator_limit(club, caplog, column, joi
     assert f"frame 1 asks {joint}" in text and limit in text and "wasn't sent" in text
     assert "only as far" not in caplog.text
     assert not bridge.body._motion
+
+
+def test_post_practice_nod_finishes_without_advancing_the_record(club):
+    player, bridge, clock, scene, name = club
+    player.local_practice = True
+    player.play(dict(moment=name, speed=4))
+    player.duration = .5
+    finished = player.advance(.125)
+    assert not finished["playing"]
+    events = []
+    bridge.on_emit.append(lambda t, v: events.append(v) if t == "body/gesture" else None)
+    for _ in range(2):
+        bridge.body._begin("nod", {"gesture": "nod"})
+        for _ in range(90):
+            state = player.advance(player.last + .05)
+            for key in ("run", "elapsed_s", "goals", "playing"):
+                assert state[key] == finished[key]
+        assert not player.physics.pending
+        assert events[-1] == {"name": "nod", "state": "over"}
+        idle = player.physics.tick
+        player.advance(player.last + 10)
+        assert player.physics.tick == idle
+    assert [e["state"] for e in events] == ["began", "over"] * 2

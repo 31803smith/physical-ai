@@ -23,7 +23,7 @@ test('a Python program earns all three Build light goals in Mirror', async ({ pa
   const home = mkdtempSync(join(tmpdir(), 'mirror-moments-'));
   savedLamp(home);
   const env = { ...process.env, XDG_CONFIG_HOME: home, XDG_STATE_HOME: home, PYTHONPATH: sdk };
-  const sim = spawn(python, ['-m', 'pai', 'sim', '--json', '--port', '0', '--mirror', 'dist'],
+  const sim = spawn(python, ['-m', 'pai.sim_worker', '--json', '--port', '0', '--mirror', 'dist'],
     { env, stdio: ['ignore', 'pipe', 'inherit'] });
   let program: ChildProcess | undefined;
   try {
@@ -113,7 +113,7 @@ test('a failed room and its retry keep Mirror, Moments and the simulator togethe
 test('Focus timer scores the same three goals on its result card and recorded clip', async ({page}) => {
   const home = mkdtempSync(join(tmpdir(), 'mirror-focus-'));
   const env = {...process.env, XDG_CONFIG_HOME: home, XDG_STATE_HOME: home, PYTHONPATH: sdk};
-  const sim = spawn(python, ['-m', 'pai', 'sim', '--json', '--port', '0', '--mirror', 'dist'],
+  const sim = spawn(python, ['-m', 'pai.sim_worker', '--json', '--port', '0', '--mirror', 'dist'],
     {env, stdio: ['ignore', 'pipe', 'inherit']});
   try {
     const first = await createInterface({input: sim.stdout!})[Symbol.asyncIterator]().next();

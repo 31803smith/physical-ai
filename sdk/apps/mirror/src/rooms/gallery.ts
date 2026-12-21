@@ -1,6 +1,6 @@
 import {warm} from './transition.ts';
 // The room gallery: one big picture per room in src/rooms/index.ts, between the morning office and Live. In the
-// simulator a choice goes through the sim/scene service too, so the simulated senses and `pai sim scene <id>`
+// simulator a choice goes through the sim/scene service too, so the simulated senses and `python -m pai.sim_worker scene <id>`
 // change with it, and a room chosen from the terminal is followed here. Without a simulator a choice only changes
 // what Mirror draws.
 import type { Link } from '../link.ts';

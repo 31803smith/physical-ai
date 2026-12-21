@@ -1576,7 +1576,7 @@ UNPLUG_TOPICS: dict[str, dict] = {
         "who": ("the voice's ring writer", "the unplug skill")},
 }
 
-# About how many topics a lamp lists (`pai ls`): 131 on the rc1 run, 3 Dec. It
+# About how many topics a lamp lists (`pai topic ls`): 131 on the rc1 run, 3 Dec. It
 # changes with what runs on the lamp (a program's own topics, a part that is
 # off), so it is said as "about".
 ROBOT_LISTS_ABOUT = 130
@@ -1692,7 +1692,7 @@ def render(rust: Rust, found: list[dict], meanings: dict[str, str], who: dict, s
         "and for each deployed program `apps/<name>/log` (`{stream, line, ts}`, see [services.md](services.md#"
         + anchor("apps/deploy") + ")).",
         "",
-        "**Made by programs**, not by the lamp: `pai ls` on a lamp can also list topics a program made, such as "
+        "**Made by programs**, not by the lamp: `pai topic ls` on a lamp can also list topics a program made, such as "
         "the kit's tutorials and examples (`tutorial/hello/run_…`, `demo/…`) or a showcase app's (`focus/state`). "
         "They belong to that program and are not in this reference.",
         "",
@@ -2401,7 +2401,7 @@ def render_readme(examples: dict, count: int, services: dict) -> str:
         "# The lamp developer reference",
         "",
         f"- [topics.md](topics.md): every topic the lamp's sources name ({count}; a lamp lists about "
-        f"{ROBOT_LISTS_ABOUT}, `pai ls`, as what runs on it adds its own and some are off on a product lamp), grouped "
+        f"{ROBOT_LISTS_ABOUT}, `pai topic ls`, as what runs on it adds its own and some are off on a product lamp), grouped "
         "by body, senses, people and the room, voice, light, "
         "brain, privacy and system, each with its type, kind, rate, fields (type, unit, meaning), who publishes and "
         "who listens, and an example: what a lamp really sent for its machine topics, a made-up one that says so "

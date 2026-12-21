@@ -80,7 +80,7 @@ def model_path(*, fetch=False):
     if root.exists() or root.is_symlink():
         raise ValueError(f"Reachy Mini model verification failed. Move {root} aside and try again.")
     if not fetch:
-        raise ValueError("No verified Reachy Mini model. Open the environment with --kind reachy-mini first.")
+        raise ValueError("No verified Reachy Mini model. Run pai robot ls and open the environment with --robot NAME using a Reachy Mini robot.")
     try:
         root.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=root.parent) as tmp:

@@ -1,7 +1,6 @@
 """Create a small playable environment without downloading a reference."""
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import shutil
@@ -62,22 +61,16 @@ with pai.connect(), pai.listen("desk/bell") as rings:
 
 def register(subparsers):
     env_room.register(subparsers)
-    registration = subparsers.add_parser("import", help="register a trusted copy of a local environment",
-        description="Register a source folder in place. Opening it loads its JavaScript. "
-                    "Check runs Python examples with your permissions. Inspect both before trusting a copy.")
-    registration.add_argument("folder", type=Path)
-    registration.add_argument("--trust", action="store_true", help="trust this folder's code and future edits")
-    registration.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
-    registration.set_defaults(run=register_copy)
-    cmd = subparsers.add_parser("new", help="create an environment source folder",
-                                 description="Run pai env new my-place to create environments/my-place/. To fork (remix) FILAMENT, run pai env new my-club --from dj-club.")
-    cmd.add_argument("name", help="new environment ID, such as my-place")
-    cmd.add_argument("--from", dest="source", help="fork (remix) dj-club or one of your local environments")
-    cmd.add_argument("--kind", default="lamp", help="robot kind (default: lamp)")
-    cmd.add_argument("--author", default="Local author", help="name to credit (default: Local author)")
-    cmd.add_argument("--directory", type=Path, help="parent folder (default: environments/)")
-    cmd.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the created source folder as JSON")
-    cmd.set_defaults(run=run)
+    for action in ("new", "fork"):
+        cmd = subparsers.add_parser(action, help="create an environment source folder")
+        if action == "fork":
+            cmd.add_argument("source", help="environment ID to copy")
+        else:
+            cmd.set_defaults(source=None)
+        cmd.add_argument("name", help="new environment ID, such as my-place")
+        cmd.add_argument("--author", default="Local author", help="name to credit")
+        cmd.add_argument("--directory", type=Path, help="parent folder (default: environments/)")
+        cmd.set_defaults(run=run)
 
 
 def _card(path):
@@ -148,17 +141,14 @@ def bundled(name):
     return any(key.startswith(name + "/room/") for key in environments.read(pages / "room-sources.json"))
 
 
-def register_copy(args):
+def register_copy(folder):
     from . import env_check
-    if args.target or not args.trust:
-        raise ValueError("Inspect the room JavaScript and Python examples first. "
-                         "Use pai env import <source-folder> --trust only for a trusted local folder.")
-    if args.folder.is_symlink() or not args.folder.is_dir():
+    if folder.is_symlink() or not folder.is_dir():
         raise ValueError("Choose a real environment source directory.")
-    folder = args.folder.resolve()
+    folder = folder.resolve()
     name = folder.name
     if not valid_id(name) or name in {"dj-club", "this-computer"} or bundled(name):
-        raise ValueError("Choose a local environment with its own name. Bundled rooms cannot be replaced.")
+        raise ValueError("Choose a new environment ID. Bundled environments cannot be replaced.")
     entry = environments.catalog()["entries"].get(name)
     existing = environments.created(name)
     if ((existing is not None and existing != folder) or
@@ -170,17 +160,24 @@ def register_copy(args):
         environments.remember(folder)
     except (OSError, SyntaxError, KeyError, TypeError) as error:
         raise ValueError(f"Cannot register {folder}: {error}") from error
-    print(json.dumps(dict(name=name, folder=str(folder))) if args.json else
-          f"Registered {folder} in place. Run pai env open {name} from your working directory.")
-    return 0
+    return name
 
 
 def run(args):
-    if args.target or not valid_id(args.name) or not args.author.strip():
-        raise ValueError("Use a local name like desk-bell and a nonempty author.")
-    if not valid_id(args.kind):
-        raise ValueError("Use a robot kind such as lamp or reachy-mini.")
+    from . import robot_cli
+    if not valid_id(args.name) or args.name == "live" or not args.author.strip():
+        raise ValueError("Use an environment ID such as desk-bell and provide an author name.")
+    models = None
+    if args.source:
+        retry = f"pai env fork {args.source} {args.name}"
+        models = environments.robot_kinds(environments.resolve(args.source, retry=retry)[0])
+    selected = robot_cli.resolve(args.target, models=models)
+    args.kind = selected.model
     parent = args.directory or Path("environments")
+    location = parent.resolve()
+    for ancestor in (location, *location.parents):
+        if (ancestor / ".pai-env.json").is_file():
+            raise ValueError(f"Choose a directory outside the working folder {ancestor}. Run from its parent or use --directory PATH.")
     target = parent / args.name
     if os.path.lexists(target):
         raise ValueError(f"{target} already exists. Choose another name.")
@@ -197,7 +194,7 @@ def run(args):
                 copy_public(args.source, folder)
             from .env_author_guide import guide
             club = environments.read(folder / "environment.json").get("music") == "club"
-            instructions = guide(args.name, args.source, club=club, kind=args.kind)
+            instructions = guide(args.name, args.source, club=club, kind=args.kind, robot=selected.name)
             (folder / "AGENTS.md").write_text(instructions, encoding="utf-8")
             (folder / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
             folder.rename(target)

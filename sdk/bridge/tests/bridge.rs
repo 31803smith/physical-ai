@@ -720,7 +720,7 @@ async fn a_topic_on_the_bus_before_stays_when_its_client_goes() {
 }
 
 /// A topic a program made and declared `latest` is its state: its channel
-/// and kept value stay once its last publisher goes (a tester's `pai pub
+/// and kept value stay once its last publisher goes (a tester's `pai topic pub
 /// --latest` value was gone 12 s after). One declared `event` still goes,
 /// as an undeclared one does.
 #[tokio::test]

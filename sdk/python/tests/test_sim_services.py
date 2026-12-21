@@ -34,7 +34,7 @@ REFUSED = sorted(set(SERVICES) - set(ANSWERED))
 @pytest.fixture
 def sim():
     bridge = lamp_bridge()
-    for part in (FakeBody, FakeRing, FakeAgent, SimApps, seed_catalog, SimServices):  # as pai sim
+    for part in (FakeBody, FakeRing, FakeAgent, SimApps, seed_catalog, SimServices):  # as python -m pai.sim_worker
         part(bridge)
     yield bridge
     bridge.close()
@@ -43,7 +43,7 @@ def sim():
 def run_cli(bridge, name: str, request: dict) -> subprocess.CompletedProcess:
     env = {**os.environ, "ROBOT": f"127.0.0.1:{bridge.port}"}
     return subprocess.run(
-        [sys.executable, "-m", "pai", "call", name, json.dumps(request)],
+        [sys.executable, "-m", "pai", "service", "call", name, json.dumps(request)],
         capture_output=True, text=True, env=env, timeout=30,
     )
 
@@ -89,9 +89,9 @@ def test_a_refusal_by_design(sim, name: str) -> None:
 def test_a_pushed_skill_is_listed_and_removed(sim) -> None:
     with pai.connect(f"127.0.0.1:{sim.port}") as conn:
         reply = conn.call("skills/push", SKILL)
-        assert "stores this skill but cannot run it" in reply["said"]
+        assert "The virtual robot saved the skill. To run it, deploy it to a real robot." in reply["said"]
         refusal = conn.call("skills/call", {"name": "pep_talk"})
-        assert refusal["ok"] is False and "full virtual lamp" in refusal["error"]
+        assert refusal["ok"] is False and "cannot run deployed skills" in refusal["error"]
         assert [s["name"] for s in conn.call("skills/list", {})["skills"]] == ["pep-talk"]
         removed = conn.call("skills/remove", {"name": "pep-talk"})
         assert removed["ok"] and "a running pai-skills" in removed["said"]

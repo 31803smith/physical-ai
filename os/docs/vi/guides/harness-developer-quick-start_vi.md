@@ -15,7 +15,7 @@ Harness và SDK là hai cánh cửa khác nhau: SDK nói chuyện với đèn t�
 
 SDK và đèn giả đã merge. Sau khi thiết lập, `pai-control` mặc định lắng nghe trên cổng 7731 và vẫn yêu cầu ghép đôi cho các ví dụ này.
 
-Với SDK công khai, chạy `pai robots` và `pai doctor` từ máy tính cùng mạng với đèn. Cầu nối ở cổng 8765 không yêu cầu ghép đôi hay xác nhận. Chủ đèn có thể tắt hoặc mở lại cả hai cổng bằng **Connect SDK** trong ứng dụng.
+Với SDK công khai, chạy `pai robot ls` và `pai robot doctor` từ máy tính cùng mạng với đèn. Cầu nối ở cổng 8765 không yêu cầu ghép đôi hay xác nhận. Chủ đèn có thể tắt hoặc mở lại cả hai cổng bằng **Connect SDK** trong ứng dụng.
 
 ## Chạy thử (khoảng 5 phút)
 

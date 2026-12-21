@@ -7,7 +7,7 @@
 //! - who is there: the bus's `eyes/who`, which the kit's bridge asks (#10152), and `RUN/pai-eyes/who.sock`, which an older bridge's
 //!   `robot/socket` reached (this one no longer does), answer as eyes that know nobody (the virtual lamp's is `pai-sim kit-who`). Not while
 //!   `--faces=who` recognises: this lamp then keeps faces, and the kit's door, which asks no pairing, is not led to them.
-//! - the camera: with none asked for, `pai sim`'s still test picture ([`test_card`]), which pai-sim's stand-in eyes say on `camera/image` while
+//! - the camera: with none asked for, `pai robot start`'s still test picture ([`test_card`]), which pai-sim's stand-in eyes say on `camera/image` while
 //!   the kit asks for the camera (eyes.rs `Frames::with_card`), so the kit's `camera/jpeg` shows it, and every other reader of the lamp's camera
 //!   (pai-control's snapshot and stream, the voice's look) gets it too while the kit watches. The host's camera is not opened.
 use serde_json::{Value, json};
@@ -25,13 +25,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// What `pai sim` answers think fast.
+/// What `pai robot start` answers think fast.
 const TEXT: &str = "Time for a short walk.";
 /// And think slow: as long as a lamp's plan, so what a program does with it takes as long.
 const ANSWER: &str = "Here is a stand-in plan, as no agent runs here. Tomorrow looks sunny, 24 C. This evening, first take a short walk while it is still light. Then cook something simple and eat it away from your desk. Last, read for twenty minutes with the lamp dimmed warm, and go to bed early.";
 /// A lamp's think fast, as recorded; a refusal is at once.
 const FAST: Duration = Duration::from_millis(800);
-/// `pai sim`'s test picture, read from the kit's own file so that there is one copy.
+/// `pai robot start`'s test picture, read from the kit's own file so that there is one copy.
 const SENSES: &str = include_str!("../../../../sdk/python/src/pai/sim_senses.py");
 /// The newest tasks kept.
 const KEPT: u64 = 64;

@@ -2,7 +2,7 @@
 
 [Set up your robot](../../README.md#set-up-your-robot) and set `ROBOT`. Run one program at a time from
 `sdk/examples/`. On a real lamp, stand it at 100% and clear the space around it first.
-On `pai sim`, [play the room yourself](../guide/concepts.md#play-the-room-yourself) for light and face tracking.
+On the SDK simulator, [play the room yourself](../guide/concepts.md#play-the-room-yourself) for light and face tracking.
 Use Ctrl-C to stop a program. When piping output, use `python -u` to see each line as it arrives.
 
 | Level | Program | Run | What to expect |
@@ -36,10 +36,10 @@ has its own instructions.
   `demo/replay/`, never on the original topics. Watch them in Mirror.
 - **Silence:** the face follower and room-loudness program stop when their input goes silent.
 
-Try Knock for a thought on `pai sim`. With the program running, send a knock from another terminal (venv on, same `ROBOT`):
+Try Knock for a thought on the SDK simulator. With the program running, send a knock from another terminal (venv on, same `ROBOT`):
 
 ```sh
-pai pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
+pai topic pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
 ```
 
 Other sharp sounds can count as knocks. The light gives way to the lamp's conversation.

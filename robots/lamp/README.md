@@ -30,12 +30,13 @@ without pairing. Turn off **Connect SDK** in the app to close access.
 
 1. Add the lamp in the Autonomous app and connect it to Wi-Fi.
 2. [Install the CLI](../../README.md#set-up-your-robot) on a computer on the same network.
-3. Run `pai robots` and replace the example name below with your lamp's name.
+3. Run `pai robot ls` and replace the example name below with your lamp's name.
 
 ```sh
-export ROBOT=lamp-1a2b.local
-pai doctor
-pai ls --topics
+pai robot add kitchen-lamp lamp-1a2b.local
+pai robot use kitchen-lamp
+pai robot doctor
+pai topic ls
 ```
 
 ## For developers

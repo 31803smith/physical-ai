@@ -6,10 +6,11 @@ Use Python 3.10 or later on the computer running OpenClaw. From the repository r
 python3 -m venv ~/lampos-venv
 . ~/lampos-venv/bin/activate
 python -m pip install ./sdk/python ./sdk/mcp
-pai sim
+pai robot new lamp desk
+pai robot info desk
 ```
 
-Leave the simulator running. In OpenClaw’s configuration, replace the example executable path with the absolute path to your environment.
+Leave the simulator running. Replace `127.0.0.1:8765` below with the address from `pai robot info desk`. In OpenClaw’s configuration, replace the example executable path with the absolute path to your environment.
 
 ```json
 {
@@ -33,5 +34,5 @@ The bridge uses the address above without pairing. A paired lamp on port 7731 is
 Copy `sdk/agent-skill/physical-ai/` into OpenClaw's skills folder
 (`<config folder>/workspace/skills/`). This optional
 [agent skill](https://github.com/autonomous-ai/physical-ai/tree/main/sdk/agent-skill)
-teaches the separate developer kit (`import pai`, `ROBOT`, `pai sim`).
+teaches the separate developer kit (`import pai`, `ROBOT`, the SDK simulator).
 It does not configure the MCP connection above. Loading it into OpenClaw is untested.

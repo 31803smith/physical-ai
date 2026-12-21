@@ -24,7 +24,7 @@ def workspace(tmp_path, monkeypatch):
 def test_queue_before_start(workspace):
     if not (Path(os.environ["PAI_ENVIRONMENTS"]) / "dj-club").is_dir():
         pytest.skip("FILAMENT catalog integration")
-    assert cli.main(["env", "new", "dance", "--from", "dj-club"]) == 0
+    assert cli.main(["env", "fork", "dj-club", "dance"]) == 0
     job = json.loads((workspace / "dance/challenge.json").read_text(encoding="utf-8"))
     scene = json.loads((workspace / "dance/scene.json").read_text(encoding="utf-8"))
     nadia = next(person for person in scene["place"]["people"] if person["id"] == "nadia")

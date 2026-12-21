@@ -14,7 +14,7 @@ def main():
     with pai.connect() as robot:
         # A local forwarded port can point at a physical robot.
         if robot.server_info.get("name") != "simulated lamp-bridge":
-            raise SystemExit("This example needs pai sim")
+            raise SystemExit("This example needs pai robot start")
         presence = pai.latest("room/presence")
         print("Presence", presence)
         if not presence or not presence.get("someone"):

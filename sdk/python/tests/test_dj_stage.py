@@ -19,7 +19,7 @@ def test_slow_stage(first):
 def test_missing_stage_is_actionable():
     sim = Mock()
     sim.latest.return_value = None
-    with pytest.raises(LampError, match="sim/stage.*10 seconds.*pai sim stop.*pai env open dj-club"):
+    with pytest.raises(LampError, match="sim/stage.*10 seconds.*pai robot stop.*pai env open dj-club"):
         env_cli._stage(sim, "dj-club")
     assert sim.latest.call_count == 2
     sim.call.assert_not_called()

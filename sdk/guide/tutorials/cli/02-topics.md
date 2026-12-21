@@ -8,7 +8,7 @@ An **event** topic keeps nothing: listen before it happens.
 Read one presence report:
 
 ```sh
-pai echo room/presence --once --timeout 2 --json
+pai topic sub room/presence --once --timeout 2 --json
 ```
 
 It prints:
@@ -17,14 +17,14 @@ It prints:
 {"someone": false, "nobody_s": 4410}
 ```
 
-With `pai sim`, `"someone": true, "by": "face"` is sample data. It tells you nothing about your camera.
+With the SDK simulator, `"someone": true, "by": "face"` is sample data. It tells you nothing about your camera.
 
-To watch every report, run `pai echo room/presence`. Ctrl-C stops it.
+To watch every report, run `pai topic sub room/presence`. Ctrl-C stops it.
 
 Measure how often the joints report, each second for 3 seconds:
 
 ```sh
-pai hz body/joint_states --seconds 3
+pai topic hz body/joint_states --seconds 3
 ```
 
 It prints:
@@ -74,7 +74,7 @@ Every topic, with its fields and an example: [topics.md](../../../reference/topi
 The microphone, processed: one reading of the room's sound level.
 
 ```sh
-pai echo ears/level --once
+pai topic sub ears/level --once
 ```
 
 It prints:
@@ -89,7 +89,7 @@ own_voice: false
 The camera: how many frames come each second.
 
 ```sh
-pai hz camera/jpeg --seconds 3
+pai topic hz camera/jpeg --seconds 3
 ```
 
 It prints:
@@ -101,11 +101,11 @@ average rate: 2.00 a second (window: 6)
 ```
 
 The microphone raw, then the words it heard (say "Good morning" to it). Both stay quiet on
-`pai sim` for now: use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker).
+the SDK simulator for now: use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker).
 
 ```sh
-pai hz mic1/audio --seconds 3
-pai echo voice/heard --once --timeout 30
+pai topic hz mic1/audio --seconds 3
+pai topic sub voice/heard --once --timeout 30
 ```
 
 It prints:

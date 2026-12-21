@@ -35,9 +35,9 @@ export ROBOT=lamp-1a2b.local
 ```
 
 **With the simulator**, follow [Set up](../README.md#1-set-up) to install
-`physical-ai-sdk` for Python. Run `pai sim --background` and check the connection with
-`pai doctor`. With `pai` on your path, Node uses the only local simulator on macOS or
-Linux if you have no `ROBOT` or saved choice. Run `pai mirror` to see the robot in 3D.
+`physical-ai-sdk` for Python. Run `pai robot new lamp desk` and check the connection with
+`pai robot doctor`. With `pai` on your path, Node uses the only local simulator on macOS or
+Linux if you have no `ROBOT` or saved choice. Run `pai env open dj-club --robot desk` to see the robot in 3D.
 Mirror shows the words from `pai say` and offers **Read aloud** in supported browsers.
 
 ## Your first program
@@ -116,15 +116,15 @@ with the same Python environment and `ROBOT` address. Look for one nod in
 the simulator terminal after the second reading. Stop the listener with Ctrl-C.
 
 ```sh
-pai pub room/presence '{"someone": false, "nobody_s": 90}'
-pai pub room/presence '{"someone": true, "nobody_s": 0}'
+pai topic pub room/presence '{"someone": false, "nobody_s": 90}'
+pai topic pub room/presence '{"someone": true, "nobody_s": 0}'
 ```
 
 ## In a browser page
 
 Browsers need an explicit host. Save the following as `page.html` beside
 `node_modules`. Replace `lamp-1a2b.local`
-with your robot’s address or just the host and port from `pai sim`, such as
+with your robot’s address or just the host and port from the SDK simulator, such as
 `127.0.0.1:8765`.
 
 ```html
@@ -266,5 +266,5 @@ writes `api.js`, `api.d.ts` and `catalog.json` from the same sources as the Pyth
 
 From `sdk/js` in a source checkout, run `npm test` using a Python environment with the matching
 kit installed. Set `PAI_PYTHON` to its interpreter if it is not `python3`.
-The suite starts `python -m pai sim --fast` on a free port, checks the catalog,
+The suite starts `python -m pai.sim_worker --fast` on a free port, checks the catalog,
 and tests messages between Python and JavaScript.

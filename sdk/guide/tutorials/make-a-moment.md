@@ -5,7 +5,7 @@ should reach. Mirror turns it into a card, a live checklist and a result
 with hints, for any robot.
 
 1. **Start from a room.** Make `my-moments.json` with `"in"` naming a room
-   from `pai sim scene`. Your moments join that room.
+   from `pai service call sim/scene '{}'` on a virtual robot. Your moments join that room.
 
    ```json
    {
@@ -55,7 +55,7 @@ with hints, for any robot.
    per line (scene strings cannot hold line breaks or links). Use the exact
    topics your goals check.
 
-5. **Load and play it.** Run `pai sim scene my-moments.json`, open
+5. **Load and play it.** Run `pai service call sim/scene "$(cat my-moments.json)"`, open
    **▶ Moments** in Mirror and choose **Coffee break**. Run your starter,
    press **▶ Try my program** and read the result. Only the moments that come
    with the PhysicalAI SDK have **Watch the example**.

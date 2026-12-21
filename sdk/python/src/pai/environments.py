@@ -1,6 +1,7 @@
 """Discover checkout environments or materialize a wheel's pinned public data."""
 from __future__ import annotations
 
+import difflib
 import hashlib
 import importlib.util
 import json
@@ -26,12 +27,12 @@ def read(path: Path) -> dict:
 
 
 def _registrations():
-    from .sim_background import folder
-    return folder() / "created-environments"
+    from .sim_background import state_root
+    return state_root() / "created-environments"
 
 
 def remember(folder: Path):
-    """Only new and explicit import register a directory. A matching name in cwd is never enough."""
+    """Only new, fork and explicit trust register a directory. A matching name in cwd is never enough."""
     root = _registrations()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     folder = folder.resolve()
@@ -106,7 +107,7 @@ def require_simulator(info, kind=None):
     if kind is None:
         kind = next((k for k in kinds if k in SIMULATED), kinds[0])
     if kind not in kinds:
-        raise ValueError(f"{info['name']} does not support {kind}. Choose --kind from {', '.join(kinds)}.")
+        raise ValueError(f"{info['name']} does not support {kind}. Choose a robot with --robot NAME. Supported models: {', '.join(kinds)}.")
     if kind not in SIMULATED:
         raise ValueError(f"{info['name']} needs {kind}. This SDK cannot simulate {kind} yet.")
     return kind
@@ -139,7 +140,7 @@ def require_physics(info):
         version = f"{sys.version_info[0]}.{sys.version_info[1]}"
         raise ValueError(f"{title} needs physics (MuJoCo), which has no build for Python {version} yet. "
                          "Use Python 3.10 to 3.13.")
-    raise ValueError(f"{title} needs physics (MuJoCo). Install mujoco==3.3.7 and restart pai sim.")
+    raise ValueError(f"{title} needs physics (MuJoCo). Install mujoco==3.3.7 and restart the virtual robot.")
 
 
 def _fetch(url: str, path: Path, digest: str):
@@ -165,9 +166,12 @@ def _fetch(url: str, path: Path, digest: str):
         part.replace(path)
 
 
-def resolve(name: str):
+def resolve(name: str, *, retry=None):
     index = catalog()
     if not isinstance(name, str) or not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", name) or name not in index["entries"]:
+        matches = difflib.get_close_matches(name, index["entries"], n=1, cutoff=0.75) if isinstance(name, str) else []
+        if matches:
+            raise ValueError(f"Unknown environment {name!r}. Did you mean {matches[0]}?")
         raise ValueError(f"Unknown environment {name!r}. See pai env ls.")
     entry = index["entries"][name]
     info = listing(entry)
@@ -185,7 +189,7 @@ def resolve(name: str):
         try:
             _fetch(f"{RAW}/{revision}/environments/{name}/{quote(rel)}", folder / rel, digest)
         except OSError as error:
-            raise ValueError(f"Could not download {name}. Check your connection and cache folder, then retry pai env open {name}.") from error
+            raise ValueError(f"Could not download {name}. Check your connection and cache folder, then retry {retry or f'pai env open {name}'}.") from error
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(fetch, entry["files"].items()))
@@ -214,6 +218,10 @@ def practice(folder: Path, name: str, variation: int, *, kind=None):
         raise ValueError(f"Expected a complete scene for {name}")
     choices = variations(job)
     if not 0 <= variation < len(choices):
+        if len(choices) == 1:
+            raise ValueError("This environment has one practice variation. Omit --variation.")
+        if not choices:
+            raise ValueError("This environment has no practice variations.")
         raise ValueError(f"Choose a practice variation from 0 to {len(choices) - 1}")
     base_name, item = choices[variation]
     keys = ("title", "level", "story", "promise", "time", "start", "steps", "goals", "topics", "sealed")

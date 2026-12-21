@@ -5,28 +5,13 @@
 Mirror shows the robot live in your browser: body, camera, microphone, topics and services.
 It uses the same bridge as `pai` and Python.
 
-```sh
-pai mirror
-```
-
-It prints:
-
-```text
-http://192.168.1.42:8765/
-```
-
-A printed URL confirms the address. Check that a browser window opened and the page
-loaded. In a terminal without a desktop, print the address without trying to open a browser:
+For a real robot, use a name from `pai robot ls`. Here the robot is named `kitchen-lamp`.
 
 ```sh
-pai mirror --no-open
+pai env open live --robot kitchen-lamp
 ```
 
-It prints:
-
-```text
-http://192.168.1.42:8765/
-```
+For local practice, run `pai env open dj-club`. Use `--no-open` for a link.
 
 Open the printed URL in a browser that can reach the robot. A loopback address
 such as `127.0.0.1` works on the simulator’s computer. Open **Topics** and find `demo/team` from lesson 4,

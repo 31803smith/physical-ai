@@ -1,4 +1,4 @@
-"""pai sim's think on a relay key, against a fake relay on this computer."""
+"""python -m pai.sim_worker's think on a relay key, against a fake relay on this computer."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Any, Iterator
 import pytest
 
 import pai
-from pai import cli, sim_background, sim_relay, testing
+from pai import sim_worker, cli, sim_background, sim_relay, testing
 
 KEY = "test-key-not-real"
 
@@ -224,8 +224,8 @@ def test_a_deployed_program_is_not_given_the_key(monkeypatch):
 
 @pytest.mark.parametrize(("relay_is", "line"), [
     (200, None),
-    (401, "pai: the relay refused your key (401). Check PAI_RELAY_KEY, then pai sim stop and start it again"),
-    (403, "pai: the relay refused your key (403). Check PAI_RELAY_KEY, then pai sim stop and start it again"),
+    (401, "pai: the relay refused your key (401). Check PAI_RELAY_KEY, then restart the virtual robot"),
+    (403, "pai: the relay refused your key (403). Check PAI_RELAY_KEY, then restart the virtual robot"),
     (502, "pai: the relay answered 502, so thinking and the relay's voice may not work now"),
     ("not there", "pai: the relay did not answer, so thinking and the relay's voice may not work now"),
     ("silent", "pai: the relay did not answer, so thinking and the relay's voice may not work now"),
@@ -245,7 +245,7 @@ def test_a_background_start_says_when_the_key_is_no_good(fake, monkeypatch, caps
     monkeypatch.setattr(sim_relay, "find", lambda: found)
     monkeypatch.setattr(sim_background, "start", lambda options: ({"robot": "127.0.0.1:1"}, True))
     with listener:
-        assert cli.main(["sim", "--background"]) == 0
+        assert sim_worker.main(["--background"]) == 0
     said = capsys.readouterr()
     about = [each for each in said.err.splitlines() if "the relay" in each and "relay key set" not in each]
     assert about == ([line] if line else [])

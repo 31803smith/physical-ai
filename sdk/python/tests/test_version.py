@@ -33,7 +33,7 @@ RELEASED = ("0.1.113rc9", "9894af11fdc19fc5")
 def build_files() -> list[Path]:
     """What a build is made of: the library's own files (but _version.py, which names the build),
     its pyproject.toml and setup.py, the websockets the robot's bridge builds in beside it, and
-    Mirror's pages, which the wheel carries for pai sim."""
+    Mirror's pages, which the wheel carries for python -m pai.sim_worker."""
     found = [HERE / "pyproject.toml", HERE / "setup.py", HERE / "README.md"]
     for folder in (HERE / "src" / "pai", HERE / "vendor", HERE.parent / "scenes", HERE.parent / "apps" / "mirror" / "dist"):
         found += [

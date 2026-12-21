@@ -1,4 +1,4 @@
-/** The robot's name and skin, between the Customize panel, which draws them, and whoever keeps them (`pai sim`, on
+/** The robot's name and skin, between the Customize panel, which draws them, and whoever keeps them (`pai robot start`, on
     disk). No imports: either side may come first. */
 export type Look = { name: string; skin: string };
 export type Skins = { id: string; name: string; swatch(): HTMLElement }[];

@@ -1,7 +1,6 @@
 """Local environment commands. Only an explicit test runs the working program."""
 from __future__ import annotations
 
-import argparse
 import contextlib
 import json
 import os
@@ -45,27 +44,23 @@ def register(commands):
     parser = commands.add_parser("env", help="create environments, practice locally and submit programs",
                                  description="Run pai env ls to find an environment ID. Try FILAMENT with pai env open dj-club. To build your own environment, start with pai env new --help.")
     parser.epilog = f"{DISTRIBUTION} {__version__}"
-    parser.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print machine-readable JSON")
     subs = parser.add_subparsers(dest="action", required=True)
     for name, help_text in (("ls", "list available environments"), ("open", "open the viewer and create or reuse a working folder"),
                             ("replay", "watch a saved practice run without running main.py"),
                             ("test", "run this folder's main.py in the simulator")):
         usage = {
-            "ls": "List environment IDs, robot types and scoring options. Run pai env ls --kind lamp to see lamp environments.",
+            "ls": "List environment IDs, robot models and scoring options. Use --robot NAME to filter by a registered robot.",
             "open": "Run pai env open dj-club to open FILAMENT and create dj-club/ here. Reopening keeps your edits to main.py.",
-            "test": "Run pai env test in the working folder to practice at normal speed. For a faster run, use pai env test --speed 4.",
+            "test": "Run pai env test in the working folder to practice at normal speed. For a faster run, use pai env test --speed 4. With --json each line is a JSON event. Program output goes to stderr.",
             "replay": "In the working folder, run pai env replay to watch your latest practice or pai env replay 1 to watch your first. The simulator can stay open.",
         }
         sub = subs.add_parser(name, help=help_text, description=usage[name])
         sub.set_defaults(run=run)
-        sub.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
-                         help="print one JSON object per event" if name == "test" else "print the result as JSON")
         if name == "ls":
             sub.add_argument("--all", action="store_true", help="include all environments in the catalog")
-            sub.add_argument("--kind", help="filter by robot ID, for example lamp")
         if name == "open":
-            sub.add_argument("name", help="environment ID from pai env ls")
-            sub.add_argument("--kind", help="robot ID, e.g. lamp or reachy-mini. Omit to choose interactively.")
+            sub.add_argument("name", help="environment ID, live for a real robot, or a source folder with --trust")
+            sub.add_argument("--trust", action="store_true", help="register this folder and trust future edits. Inspect the JavaScript and Python first.")
         if name == "replay":
             sub.add_argument("recording", nargs="?", default="last", help="run number or last (default)")
         if name in ("open", "replay"):
@@ -79,16 +74,16 @@ def register(commands):
 
 
 def run(args):
-    if args.target:
-        raise ValueError("pai env uses only the local simulator")
+    from . import robot_cli
     if args.action == "ls":
         entries = [data.listing(row) for row in data.catalog()["entries"].values()]
         if not entries:
             raise ValueError("No environments found. Set PAI_ENVIRONMENTS to the absolute path of your environments folder.")
         if not args.all:
             entries = [entry for entry in entries if entry["name"] not in HIDDEN_ENVIRONMENTS]
-        if args.kind:
-            entries = [entry for entry in entries if args.kind in entry["robots"]]
+        if args.target:
+            model = robot_cli.resolve(args.target).model
+            entries = [entry for entry in entries if model in entry["robots"]]
         if args.json:
             print(json.dumps(entries))
         else:
@@ -99,6 +94,11 @@ def run(args):
     from . import sim_background
     try:
         if args.action == "open":
+            if args.name == "live" and not args.trust:
+                from . import env_live
+                return env_live.open_live(args)
+            if args.trust:
+                args.name = env_new.register_copy(Path(args.name))
             _open(args)
         elif args.action == "replay":
             from .env_replay import replay
@@ -113,7 +113,7 @@ def run(args):
 def _source(folder, rel, *, directory=False, optional=False):
     path = folder / rel
     if not path.is_relative_to(folder) or path.is_symlink() or path.resolve() != path:
-        raise ValueError(f"Expected a regular, unlinked environment input: {rel}")
+        raise ValueError(f"Use a regular file for {rel}. Symbolic links are not supported.")
     if optional and not path.exists():
         return None
     if not (path.is_dir() if directory else path.is_file()):
@@ -155,7 +155,7 @@ def _viewer(folder: Path, name: str, *, target=None, trusted=False):
     if target is None:
         target = sim_background.folder().resolve() / "environment-viewer"
     if target.is_symlink():
-        raise ValueError("Expected a regular viewer directory")
+        raise ValueError("The viewer needs a local directory without symbolic links.")
     target.parent.mkdir(parents=True, exist_ok=True)
     # Never merge a selection with the last room. Prepare outside the web root.
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
@@ -193,7 +193,7 @@ def _connect(robot):
     return sim
 
 
-def _stage(sim, name):
+def _stage(sim, name, robot_name="NAME"):
     # Opening more than one viewer can delay the retained stage snapshot.
     # Retry only this read, before preparing the scene or running user code.
     for timeout in (2, 8):
@@ -205,62 +205,41 @@ def _stage(sim, name):
             return state
     raise LampError(
         "The simulator did not report its stage (sim/stage) within 10 seconds. "
-        "Close extra viewer tabs and retry. If it persists, run pai sim stop, "
+        f"Close extra viewer tabs and retry. If the problem continues, run pai robot stop {robot_name}, "
         f"then pai env open {name} from the parent of the working folder."
     )
 
 
-def _thinking(sim):
+def _thinking(sim, robot_name="NAME"):
     # The running simulator may have been started from a different shell.
     if "sim/env_thinking" not in sim.services():
-        return "Unknown mode. Run pai sim stop and reopen to update the simulator."
+        return f"Model status unavailable. Run pai robot stop {robot_name} and reopen the environment."
     mode = sim.call("sim/env_thinking", {})["mode"]
     if mode == "deepseek":
-        return "think_fast and think_slow send prompts to DeepSeek using your key. API charges apply."
+        return "Thinking calls send prompts to DeepSeek using your key. API charges apply."
     if mode == "relay":
         return "think_fast and think_slow use the configured relay."
     if mode == "invalid":
-        return "Invalid PAI_DEEPSEEK_API_KEY. Thinking calls return sample answers. Correct the key, run pai sim stop and reopen."
+        return f"Invalid PAI_DEEPSEEK_API_KEY. Thinking calls return sample answers. Correct the key, run pai robot stop {robot_name} and reopen."
     return "Local practice is ready. Thinking calls return sample answers."
-
-
-def _choose_kind(info, requested, previous, interactive):
-    if requested is not None:
-        return data.require_simulator(info, requested)
-    choices = [k for k in data.robot_kinds(info) if k in data.SIMULATED]
-    default = previous if previous in choices else data.require_simulator(info)
-    if not interactive or len(choices) == 1:
-        return default
-    print(f"Choose a robot for {info['title']}", file=sys.stderr)
-    for i, kind in enumerate(choices, 1):
-        print(f"  {i}. {kind}", file=sys.stderr)
-    print(f"Number or robot ID [{default}]: ", end="", file=sys.stderr, flush=True)
-    line = sys.stdin.readline()
-    if not line:
-        raise ValueError("No selection. Run pai env open again with --kind.")
-    answer = line.strip() or default
-    for i, kind in enumerate(choices, 1):
-        if answer in (str(i), kind):
-            return kind
-    raise ValueError(f"Choose a robot by number or ID: {', '.join(choices)}.")
 
 
 def _open(args):
     from . import sim_background
     name = args.name
     if Path(MARKER).is_file():
-        raise ValueError(f"Already in a project. Run pai env test here or cd .. before pai env open {name}.")
+        raise ValueError(f"You’re in a working folder. Run pai env test here, or run cd .. before pai env open {name}.")
     try:
         info, folder = data.resolve(name)
     except ValueError as exc:
-        if str(exc).startswith("Unknown environment"):
+        if str(exc).startswith("Unknown environment") and "Did you mean" not in str(exc):
             raise ValueError(f"{exc} For a moved or copied project, inspect it and run "
-                             "pai env import <source-folder> --trust only if you trust the code.") from exc
+                             "pai env open SOURCE_FOLDER --trust only if you trust the code.") from exc
         raise
     local = data.created(name) == folder.resolve()
     if not local and not env_new.bundled(name):
-        raise ValueError(f"{name} has no registered room. Inspect {folder} first. "
-                         "If you trust its code, run pai env import <source-folder> --trust and reopen.")
+        raise ValueError(f"{name} has no registered environment source. Inspect {folder} first. "
+                         "If you trust its code, run pai env open SOURCE_FOLDER --trust and reopen.")
     items = [item for _, item in data.variations(data.read(folder / "challenge.json"))]
     scored = info.get("scored", any(item.get("rubric") for item in items))
     data.require_physics(info)
@@ -269,65 +248,57 @@ def _open(args):
     marker = dest / MARKER
     if dest.is_symlink() or (dest.exists() and (not marker.is_file() or marker.is_symlink()
                                                 or data.read(marker).get("name") != name)):
-        raise ValueError(f"{dest} already exists. Run pai env open from another directory.")
-    previous = data.read(marker).get("kind") if reopening else None
-    kind = _choose_kind(info, args.kind, previous, not args.json and sys.stdin is not None and sys.stdin.isatty())
+        raise ValueError(f"{dest} already exists. Run pai env open {name} from a different folder.")
+    from . import robot_cli
+    selected = robot_cli.resolve(args.target, models=data.robot_kinds(info), virtual=True, create=True)
+    kind = data.require_simulator(info, selected.model)
     data.preflight(kind)
     scene, moment, facts, problem = data.practice(folder, name, 0, kind=kind)
+    from .env_robot_guide import club_problem, club_sample
+    if name == "dj-club":
+        problem = club_problem(problem, kind)
     folder = folder.resolve()
     _source(folder, "starter", directory=True)
     starters = [_source(folder, "starter/main.py"), _source(folder, "starter/facts.json", optional=True)]
     if local:
         from . import env_render
         env_render.ensure_opening(folder, scene, moment, facts)
-    viewer = sim_background.folder().resolve() / "environment-viewer"
-    if viewer.is_symlink() or (viewer / "index.html").is_symlink():
-        raise ValueError("Expected an unlinked viewer directory and index")
-    viewer.mkdir(parents=True, exist_ok=True)
-    # The simulator checks for an index at startup. Only switch viewers after
-    # it accepts the scene, so a failed open leaves the active preview alone.
-    if not (viewer / "index.html").exists():
-        (viewer / "index.html").touch()
-    # Keep stale browser tabs from reconnecting to a new session on 8765.
-    # An existing background session keeps its original address.
-    said, started = sim_background.start(["--mirror", str(viewer), "--port", "0"])
-    robot = said["robot"]
-    if not started and said.get("mirror") != str(viewer):
-        raise ValueError("Another simulator is running. Run pai sim stop, then retry pai env open.")
-    try:
-        with _connect(robot) as sim:
-            if _stage(sim, name)["playing"]:
-                raise ValueError("A practice run is still playing. Finish it before opening another environment.")
-            thinking = _thinking(sim)
-            sim.call("sim/scene", scene)
-            sensors = env_agent.sensors(sim)
-        _viewer(folder, name)
-        if not reopening:
-            dest.mkdir()
-            for source in starters:
-                if source is not None:
-                    shutil.copyfile(source, dest / source.name)
-        digest = env_output.write_guide(folder, marker, info["title"], items, kind=kind)
-        guides = env_agent.write_guides(folder, marker, items, sensors, kind=kind)
-        marker.write_text(json.dumps(dict(name=name, version=info["version"], robot=robot, kind=kind,
-                                          guide_sha256=digest, guides=guides)) + "\n", encoding="utf-8")
-    except BaseException:
-        if started:
-            sim_background.stop(int(robot.split(":")[1]))
-        raise
+    robot = robot_cli.resolve(selected.name, models=[kind], virtual=True, start=True).address
+    robot_id = os.environ["PAI_ROBOT_ID"]
+    with _connect(robot) as sim:
+        if _stage(sim, name, selected.name)["playing"]:
+            raise ValueError("Wait for practice to finish before opening another environment.")
+        thinking = _thinking(sim, selected.name)
+        sim.call("sim/scene", scene)
+        sensors = env_agent.sensors(sim)
+    _viewer(folder, name)
+    if not reopening:
+        dest.mkdir()
+        for source in starters:
+            if source is None:
+                continue
+            if name == "dj-club" and source.name == "facts.json":
+                sample = club_sample(data.read(source))
+                (dest / source.name).write_text(json.dumps(sample, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            else:
+                shutil.copyfile(source, dest / source.name)
+    digest = env_output.write_guide(folder, marker, info["title"], items, kind=kind)
+    guides = env_agent.write_guides(folder, marker, items, sensors, kind=kind)
+    marker.write_text(json.dumps(dict(name=name, version=info["version"], robot=robot, robot_name=selected.name, kind=kind,
+                                      robot_id=robot_id, guide_sha256=digest, guides=guides)) + "\n", encoding="utf-8")
     url = f"http://{robot}/?environment={name}&kind={kind}"
     if args.json:
-        print(json.dumps(dict(folder=str(dest), viewer=url, robot=robot, kind=kind, teaser=info["teaser"], problem=problem, thinking=thinking,
-                              practice_only=not scored or kind != "lamp", scenarios=env_output.scenarios(items))))
+        print(json.dumps(dict(folder=str(dest), viewer=url, robot=robot, robot_name=selected.name, kind=kind, teaser=info["teaser"], problem=problem, thinking=thinking,
+                              practice_only=not scored, scenarios=env_output.scenarios(items))))
     else:
         if reopening:
             print(f"Reopened {name} and kept your files. Edit {name}/main.py to continue.")
-        label = "" if scored and kind == "lamp" else " · Practice only"
-        print(f"{info['title']} · {kind}{label}\n{info['teaser']}\nViewer: {url}")
+        label = "" if scored else " · Practice only"
+        print(f"{info['title']} · {selected.name} ({kind}){label}\n{info['teaser']}\nViewer: {url}")
         _report(args, "Thinking", thinking)
         if len(items) > 1:
             print(f"{len(items)} practice variations. See {name}/PROBLEM.md for all of them.")
-        print(f"Read PROBLEM.md, TOPICS.md and AGENTS.md in {name}/. To try the starter, run\n  cd {name}\n  pai env test\nEdit main.py and run pai env test again. When finished, run pai sim stop.")
+        print(f"Read PROBLEM.md, TOPICS.md and AGENTS.md in {name}/. To practice, run\n  cd {name}\n  pai env test\nEdit main.py and run pai env test again. When finished, run pai robot stop {selected.name}.")
         if not args.no_open:
             _browse(url, name)
 
@@ -344,14 +315,18 @@ def _browse(url, name):
 def _test(args):
     from . import sim_background
     if Path(MARKER).is_symlink() or not Path(MARKER).is_file() or not Path("main.py").is_file():
-        raise ValueError("Change to the folder containing main.py and .pai-env.json, then run pai env test.")
+        raise ValueError("Run pai env test in the working folder created by pai env open. It must contain main.py and .pai-env.json.")
     if not 0.1 <= args.speed <= 100:
-        raise ValueError("Choose a speed from 0.1 to 100")
+        raise ValueError("Set --speed to a number from 0.1 to 100.")
     env_diagnostics.check_source()
     project = data.read(Path(MARKER))
     name, robot = project["name"], project["robot"]
     info, folder = data.resolve(name)
     data.require_physics(info)
+    from . import robot_cli
+    selected = robot_cli.project_robot(project, args.target)
+    if selected.address != robot or selected.model != project.get("kind", "lamp"):
+        raise ValueError(f"Reopen with pai env open {name} --robot {selected.name} from the parent folder.")
     if {"robot": robot, "where": "background"} not in sim_background.running():
         raise ValueError(f"Reopen with pai env open {name} from the parent folder.")
     kind = data.require_simulator(info, project.get("kind", "lamp"))
@@ -362,12 +337,12 @@ def _test(args):
         for line in env_output.scenarios(items):
             _report(args, "Scenario", line)
     with _connect(robot) as sim:
-        state = _stage(sim, name)
+        state = _stage(sim, name, selected.name)
         if state["scene"] != name or state["playing"]:
-            raise ValueError(f"Finish any current run and reopen {name} from the parent folder.")
+            raise ValueError(f"Wait for the current run to finish. From the parent folder, run pai env open {name}.")
         if "sim/env_prepare" not in sim.services():
-            raise ValueError("Stop the older simulator with pai sim stop and reopen this environment.")
-        _report(args, "Thinking", _thinking(sim))
+            raise ValueError(f"Run pai robot stop {selected.name}, then reopen this environment.")
+        _report(args, "Thinking", _thinking(sim, selected.name))
         if kind == "reachy-mini":
             _report(args, "Robot", "Reachy Mini has no ring light. Light commands have no effect.")
         if scene.get("music") == "club":
@@ -440,7 +415,7 @@ def _play(sim, robot, moment, args, *, scored, run):
             playing = True
             for entry in events:
                 if events.dropped:
-                    raise LampError("Practice output overflowed. Retry at a lower speed.")
+                    raise LampError("The simulator produced messages faster than the program could read them. Try a lower --speed.")
                 diagnostics.check()
                 if "stage" not in entry:
                     run.event(entry)
@@ -452,7 +427,7 @@ def _play(sim, robot, moment, args, *, scored, run):
                 stage = entry["stage"]
                 if stage["run"] != initial["run"]:
                     playing = False
-                    raise LampError("Practice interrupted by another simulation")
+                    raise LampError("Another simulation interrupted practice. Run pai env test again.")
                 run.stage(stage)
                 if not stage["playing"]:
                     playing = False

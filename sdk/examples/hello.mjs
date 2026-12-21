@@ -127,7 +127,7 @@ ws.onmessage = ({ data }) => {
 };
 ws.onopen = () => (opened = true);
 ws.onerror = () => {                              // never opened: no robot answers there
-  if (!opened) { console.error(`no robot at ${url}: run pai doctor`); process.exit(1); }
+  if (!opened) { console.error(`no robot at ${url}: run pai robot doctor`); process.exit(1); }
 };
 ws.onclose = ({ code, reason }) => {              // closed before it was done: what it waited for never comes
   if (finished) return;

@@ -1,5 +1,5 @@
 """The Store's errors, as the SDK's (lampos.errors.LampError and lampos.store.StoreError) say them:
-`code: why`, so `pai app` fails in the SDK's words."""
+`code: why`, so `pai skill publish` fails in the SDK's words."""
 
 from __future__ import annotations
 

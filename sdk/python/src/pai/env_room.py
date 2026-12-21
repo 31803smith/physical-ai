@@ -1,7 +1,6 @@
 """The CLI, authoring guide and the browser helpers use the same palette."""
 from __future__ import annotations
 
-import argparse
 import json
 import re
 import tempfile
@@ -112,7 +111,6 @@ def guide():
 def register(commands):
     cmd = commands.add_parser("parts", help="list kit parts, limits and defaults",
                               description="Run pai env parts to browse the building kit. Use pai env parts --json for every setting, range and default.")
-    cmd.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the kit as JSON")
     cmd.set_defaults(run=lambda args: print(json.dumps(palette()) if args.json else guide()) or 0)
 
 

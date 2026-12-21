@@ -5,7 +5,7 @@
 When you leave late at night, Goodnight requests a low warm light and a rest.
 The trigger's `during` sets its hours: 22:30 to 03:00.
 
-Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. `pai sim` can check and store folders but omits the permission summary and cannot run the skills.
+Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. The SDK simulator can store folders but omits the permission summary and cannot run the skills.
 
 **A real robot:** leave at night. Simulated lamp: at night, press **They leave** on its page.
 
@@ -51,20 +51,10 @@ light = { colour = "warm", level = 1, for = "1m" }
 rest = { op = "rest", during = { from = "22:30", to = "06:30" } }
 ```
 
-Check and push it:
+Deploy it:
 
 ```sh
-pai skill check goodnight
-```
-
-It prints:
-
-```text
-goodnight 1.0.0: ready to push. It may use: reads room/presence, voice/state; light, body. Its triggers start it: the voice's model has no function for it.
-```
-
-```sh
-pai skill push goodnight
+pai skill deploy goodnight
 ```
 
 It prints:
@@ -76,7 +66,7 @@ pushed goodnight 1.0.0 (on)
 
 Try this between 22:30 and 03:00 in the robot’s local time. Start with someone present.
 Leave the desk or open **Make something happen** and press **They leave**.
-Check `pai echo room/presence` for `someone: false`. The simulator can take about 20 seconds to report it.
+Check `pai topic sub room/presence` for `someone: false`. The simulator can take about 20 seconds to report it.
 
 Watch for a warm level 1 light for one minute. If the light was off, it turns **on**
 for that minute, then goes off again. The rest request has a separate window ending

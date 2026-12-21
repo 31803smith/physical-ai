@@ -10,7 +10,8 @@ Use Python 3.10 or newer in a fresh environment. From this directory in a checko
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install ../python .
-pai doctor --robot lamp-xxxx.local
+pai robot add kitchen-lamp lamp-xxxx.local
+pai robot doctor kitchen-lamp
 pai-mcp --robot lamp-xxxx.local
 ```
 
@@ -21,8 +22,8 @@ To prefer compatible binary wheels, use `python -m pip install --prefer-binary .
 
 ### Test without a configured MCP host
 
-In one terminal, activate the environment and run `pai sim`. In a second terminal,
-activate the same environment and copy the simulator’s printed `export ROBOT=…` line.
+Run `pai robot new lamp desk` in your active environment. Use `pai robot info desk`
+to find its address and set `ROBOT` to that host and port for this Python client.
 The following client starts its own read-only server over stdio. It lists the tools,
 reads light and air from the simulator, then closes the server.
 

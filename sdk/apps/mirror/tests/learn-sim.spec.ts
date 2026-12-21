@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { savedLamp } from './saved-lamp.ts';
 import { createInterface } from 'node:readline';
 
-test('Try changes only the connected simulator using pai sim requests', async ({ page }, info) => {
+test('Try changes only the connected simulator using python -m pai.sim_worker requests', async ({ page }, info) => {
   // Exercise the simulator even on laptops without capture permissions.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'mediaDevices', { value: {
@@ -21,7 +21,7 @@ test('Try changes only the connected simulator using pai sim requests', async ({
   const lines = createInterface({ input: sim.stdout });
   try {
     const first = await lines[Symbol.asyncIterator]().next();
-    if (first.done) throw new Error('pai sim did not start');
+    if (first.done) throw new Error('python -m pai.sim_worker did not start');
     await page.goto('http://' + JSON.parse(first.value).robot + '/?quality=low');
     await page.locator('#learn-tour').getByText('Skip').click();
     // Learn is open at the top of the left column without using the menu.

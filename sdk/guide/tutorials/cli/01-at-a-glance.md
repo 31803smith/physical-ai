@@ -5,36 +5,19 @@
 `pai` talks to your robot from the terminal.
 Topics carry messages. Services answer requests.
 
-[Install the CLI](../../../../README.md#set-up-your-robot), then check which robots are nearby.
+[Install the CLI](../../../../README.md#set-up-your-robot), then see the available names.
+Create a virtual lamp once, or reuse one from the list. Selection requests a nod.
 
 ```sh
-pai robots
+pai robot ls
+pai robot new lamp desk
+pai robot use desk
+pai robot doctor
+pai topic ls
+pai service ls
 ```
 
-**Your own robot** — Match the name on its label. Replace `lamp-1a2b` in
-`pai use lamp-1a2b` to save your choice. Run `pai hello lamp-1a2b` with the
-same name to ask it to nod.
-
-**No robot** — Run `pai sim --background` to start a virtual lamp.
-If you previously selected a robot, run `pai use --clear` first. An existing
-`ROBOT` environment variable takes priority over both choices.
-
-Watch the robot in your browser.
-
-```sh
-pai mirror
-```
-
-Check the connection. In the rc5 checkout, look for `Checking your robot... done`.
-
-```sh
-pai doctor
-```
-
-List the robot's topics and services:
-
-```sh
-pai ls
-```
+To try a [practice environment](../../environments.md), run `pai env open dj-club --robot desk`.
+To see a real lamp you added as `kitchen-lamp`, run `pai env open live --robot kitchen-lamp`.
 
 Next → [Read topics](02-topics.md)

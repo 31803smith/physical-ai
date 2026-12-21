@@ -5,10 +5,10 @@ using `foxglove.websocket.v1`. Keep it on a trusted network. A program
 uses the names the bridge advertises, without opening local bus sockets.
 
 ```sh
-pai ls
-pai echo room/presence --once
-pai pub demo/status '{"phase":"ready"}' --latest
-pai echo demo/status --once
+pai topic ls
+pai topic sub room/presence --once
+pai topic pub demo/status '{"phase":"ready"}' --latest
+pai topic sub demo/status --once
 ```
 
 - **Latest** topics keep a value. Read `room/presence` with `pai.latest`.

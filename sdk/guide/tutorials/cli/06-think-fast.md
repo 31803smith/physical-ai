@@ -6,7 +6,7 @@ Think fast gets one quick line from the robot's chat model, in the robot's chara
 Nothing is spoken, and no tools run.
 
 ```sh
-pai fast 'Give me one short desk-break tip.'
+pai think 'Give me one short desk-break tip.'
 ```
 
 It prints:
@@ -15,9 +15,9 @@ It prints:
 This is a stand-in answer: no model runs on the simulated robot.
 ```
 
-This is the output of `pai sim`. A real robot writes its own.
+This is the output of the SDK simulator. A real robot writes its own.
 
 `--say` has the robot say it too. `--no-persona` drops the robot's character.
-`pai doctor` says whether think fast is on.
+`pai robot doctor` says whether think fast is on.
 
 Next → [Think slow](07-think-slow.md)

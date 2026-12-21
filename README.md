@@ -42,19 +42,32 @@ On macOS or Linux, install the CLI:
 curl -LsSf https://autonomous.ai/pai | sh
 ```
 
-Then open a new terminal, or run the `export PATH=` line it prints. The installer lists nearby robots and stops there. Match the name on your robot’s label, then replace `lamp-1a2b` below. Use a trusted network. Anyone on it can control the robot after setup.
+Open a new terminal and run `pai robot ls`. If the installer predates this command, follow the [checkout setup](sdk/README.md#1-set-up). A virtual lamp is available by default.
+To make your own, choose an unused name. Creating a robot starts it. Selecting it asks it to nod.
 
 ```sh
-pai use lamp-1a2b
-pai hello lamp-1a2b
-pai mirror
+pai robot new lamp desk
+pai robot use desk
+pai robot doctor
 ```
 
-**No robot?** Start a virtual lamp and watch it in your browser. If it prints an `export ROBOT=` line, run that in each terminal you use.
+**Try an environment.** Let the lamp DJ a night at FILAMENT. Open the viewer, enable sound and test the starter.
 
 ```sh
-pai sim --background
-pai mirror
+pai env open dj-club --robot desk
+cd dj-club
+pai env test --speed 4
+pai env replay
+cd ..
+```
+
+**Connect your own robot.** On a trusted network, replace the example host with the one on your robot.
+Anyone on this network can control it after setup. Clear room for the nod before selecting it.
+
+```sh
+pai robot add kitchen-lamp lamp-1a2b.local
+pai robot use kitchen-lamp
+pai env open live --robot kitchen-lamp
 ```
 
 ## Write your first program
@@ -63,8 +76,8 @@ From the CLI:
 
 ```sh
 pai say "Hello, world"
-pai fast "Say good morning"    # its quick mind answers
-pai slow "Plan my evening"     # its agent takes the task
+pai think "Say good morning"    # its quick mind answers
+pai think --slow "Plan my evening"     # its agent takes the task
 ```
 
 In Python (3.10+), make a project environment and install the SDK ([other ways](sdk/guide/python-setup.md)):
@@ -90,7 +103,7 @@ In JavaScript (Node.js 22+), install the SDK:
 npm install @autonomous-ai/physical-ai@0.1.113-rc.8
 ```
 
-Using a virtual lamp? Set `ROBOT` to the address shown by `pai sim status --json` before running `node first.mjs`. On macOS or Linux, `eval "$(pai sim --background)"` starts the lamp if needed and sets `ROBOT` for you.
+For JavaScript, set `ROBOT` to the bridge address from `pai robot info desk` before running `node first.mjs`.
 
 ```js
 import * as pai from "@autonomous-ai/physical-ai";
@@ -136,7 +149,7 @@ robot.close();
  │  Mirror        (browser)   │              │           └─▶ pai-body …   │
  └────────────────────────────┘              └────────────────────────────┘
                │                                            ▲
-               └─────────────── pai deploy ─────────────────┘
+               └─────────────── pai program deploy ─────────────────┘
                      your program then runs on the robot, no laptop needed
 ```
 
@@ -148,7 +161,7 @@ Python, JavaScript or [any language](sdk/reference/wire.md) over WebSocket.
 
 Control your robot from the terminal. No code.
 
-1. [At a glance](sdk/guide/tutorials/cli/01-at-a-glance.md): run `pai robots`, say hello and open Mirror.
+1. [At a glance](sdk/guide/tutorials/cli/01-at-a-glance.md): run `pai robot ls`, say hello and open Mirror.
 2. [Topics](sdk/guide/tutorials/cli/02-topics.md): read what the robot senses, live.
 3. [Services](sdk/guide/tutorials/cli/03-services.md): make it speak and nod.
 4. [Your topic](sdk/guide/tutorials/cli/04-your-topic.md): publish your own messages.
@@ -206,9 +219,9 @@ Complete programs in [examples/](sdk/examples/), simple to advanced.
 
 Run it on the robot, no laptop needed.
 
-1. **A Physical Skill:** `pai skill push pep-talk` ([Part 2](#part-2-physical-skills)).
-2. **A program:** `pai deploy hello.py`. Then `pai logs hello` and `pai stop hello` ([guide](sdk/guide/cli.md#deploy--put-a-program-on-the-lamp)).
-3. **No hardware:** the same on `pai sim` (programs only).
+1. **A Physical Skill:** `pai skill deploy pep-talk` ([Part 2](#part-2-physical-skills)).
+2. **A program:** `pai program deploy hello.py`. Then `pai program logs hello` and `pai program stop hello` ([guide](sdk/guide/cli.md#deploy--put-a-program-on-the-lamp)).
+3. **No hardware:** the same on the SDK simulator (programs only).
 
 https://github.com/user-attachments/assets/08a8f109-a165-4604-be5f-39e5ec9e8d11
 

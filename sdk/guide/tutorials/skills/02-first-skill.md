@@ -6,7 +6,7 @@ Say "Hey Lamp, give me a pep talk": the robot nods, warms its light and cheers y
 A Physical Skill is a folder of two files. `SKILL.md` says what it is and when to use it.
 `skill.toml` says how it starts and what it does.
 
-Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. `pai sim` can check and store folders but omits the permission summary and cannot run the skills.
+Use a robot or the [full virtual lamp](../../../../os/crates/sim/README.md#without-a-build-or-docker) for this lesson. The SDK simulator can store folders but omits the permission summary and cannot run the skills.
 
 Make a folder named `pep-talk` with these two files.
 
@@ -44,20 +44,10 @@ light = { colour = "warm", level = 4, for = "30s" }
 say = "Give the person a short pep talk in your own words: two or three warm sentences about what they just told you, specific and sure of them. Then stop, with no question at the end."
 ```
 
-From the folder that holds `pep-talk`, check and push it:
+From the folder that holds `pep-talk`, deploy it:
 
 ```sh
-pai skill check pep-talk
-```
-
-It prints:
-
-```text
-pep-talk 1.0.0: ready to push. It may use: speak, light, body. The voice's model may call it in a conversation, as its function pep_talk.
-```
-
-```sh
-pai skill push pep-talk
+pai skill deploy pep-talk
 ```
 
 It prints:
@@ -71,7 +61,7 @@ A push stores the files before the robot finishes loading them. The virtual lamp
 say “lamp” where the example says “robot”. Check which functions are ready:
 
 ```sh
-pai call skills/tools
+pai service call skills/tools
 ```
 
 Wait until `pep_talk` appears. If it is missing, wait a few seconds and check again.
@@ -81,7 +71,7 @@ Wait until `pep_talk` appears. If it is missing, wait a few seconds and check ag
 **Full virtual lamp:** run the function directly.
 
 ```sh
-pai call skills/call '{"name":"pep_talk"}'
+pai service call skills/call '{"name":"pep_talk"}'
 ```
 
 Look for `ok: true`, a nod and a warm light for 30 seconds. The `next` text is a prompt for the voice. Without a relay key, the simulator stays silent.

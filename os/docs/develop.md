@@ -229,7 +229,7 @@ For JavaScript use the [developer kit](../../sdk/js/README.md) with the bridge. 
 ## 3. Your lamp (2 minutes)
 
 **Choose the protocol.** The [public SDK](../../sdk/README.md) uses the bridge
-on port 8765. After setup, run `pai robots` and `pai doctor` from the lamp's
+on port 8765. After setup, run `pai robot ls` and `pai robot doctor` from the lamp's
 network. No pairing or approval is required. Use a trusted network because
 any computer on it can deploy programs.
 

@@ -33,7 +33,6 @@ from conftest import STALL
 GUIDE = Path(__file__).resolve().parents[2] / "README.md"  # the start page
 LIBRARY = Path(__file__).resolve().parents[1] / "README.md"  # the library's page, with the first program
 NAME = re.compile(r"lamp-[0-9a-z]{4}\.local")  # the guide's lamp, whatever its example name
-SEEN = {"name": "lamp-1a2b.local", "address": "192.168.1.42"}  # the guide's lamp, as pai find finds it
 
 
 def first_program() -> str:
@@ -97,26 +96,6 @@ def guide_bridge() -> tuple[FakeBridge, threading.Event]:
     return bridge, stop
 
 
-def found_here(monkeypatch: Any) -> None:
-    """The guide's lamp, lamp-1a2b.local, is 192.168.1.42 here, and its port answers."""
-    resolve, connect = cli.socket.getaddrinfo, cli.socket.create_connection
-
-    class Reached:
-        def close(self) -> None:
-            pass
-
-    def getaddrinfo(host: str, port: int, *args: Any, **kwargs: Any) -> Any:
-        if host == SEEN["name"]:
-            return [(cli.socket.AF_INET, cli.socket.SOCK_STREAM, 6, "", (SEEN["address"], port))]
-        return resolve(host, port, *args, **kwargs)
-
-    def create_connection(address: Any, *args: Any, **kwargs: Any) -> Any:
-        return Reached() if address[0] == SEEN["address"] else connect(address, *args, **kwargs)
-
-    monkeypatch.setattr(cli.socket, "getaddrinfo", getaddrinfo)
-    monkeypatch.setattr(cli.socket, "create_connection", create_connection)
-
-
 def test_the_one_install_line_pins_the_pypi_release():
     blocks = re.findall(r"^```sh\n(.*?)^```$", GUIDE.read_text(), re.S | re.M)
     lines = [
@@ -168,9 +147,7 @@ def test_every_console_block_says_how_it_is_checked():
 
 def test_every_command_in_the_guide_runs_and_prints_what_it_shows(capsys, monkeypatch):
     bridge, stop = guide_bridge()
-    monkeypatch.setenv("ROBOT", SEEN["name"])  # the guide's `export ROBOT=...`
-    found_here(monkeypatch)
-    monkeypatch.setattr(cli.webbrowser, "open", lambda page: True)
+    monkeypatch.setenv("ROBOT", f"127.0.0.1:{bridge.port}")
     checker = doctest.OutputChecker()
     try:
         for check, command, want in console_steps(GUIDE):
@@ -180,7 +157,6 @@ def test_every_command_in_the_guide_runs_and_prints_what_it_shows(capsys, monkey
             assert argv[0] == "pai", command
             code = cli.main(argv[1:])
             out, err = capsys.readouterr()
-            out = out.replace(f"127.0.0.1:{bridge.port}", f"{SEEN['address']}:{pai.DEFAULT_PORT}")  # the robot by its address
             assert code == 0, f"$ {command}\n{err}"
             if check == "fake":
                 assert checker.check_output(want, out, doctest.ELLIPSIS), f"$ {command}\n--- the guide shows\n{want}--- it printed\n{out}"

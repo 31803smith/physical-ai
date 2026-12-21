@@ -859,8 +859,7 @@ def test_a_local_name_that_doesnt_resolve_is_said_so_though_its_lookup_took_all_
     assert str(raised.value) == (
         "could not connect to the robot's bridge at ws://lamp-zzzz.local:8765: "
         "[Errno 8] nodename nor servname provided, or not known; "
-        "check ROBOT, then run pai doctor with the same address; "
-        "for pai sim, keep it running and copy its export ROBOT line"
+        "run pai robot ls, then pai robot doctor NAME for the selected robot"
     )
 
 

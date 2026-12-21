@@ -2,7 +2,7 @@
 //! the folders a lamp gets (lamp-update's product skills, off where a lamp has them off). They are
 //! copied into `DIR/skills`, as a lamp's update places them, then the real pai-skills serves
 //! them, and what a paired computer pushed, with their tools in `DIR/skills-tools` (the bridge's
-//! `skills/call`). `pai skill push` works too ([`push`]): the bridge and the manage helper are
+//! `skills/call`). `pai skill deploy` works too ([`push`]): the bridge and the manage helper are
 //! given this lamp's folders, and the kit's switch is on. A skill's `run` step needs pai-tasks,
 //! which is not here: no skill's script runs on the developer's computer.
 use std::{

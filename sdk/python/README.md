@@ -9,8 +9,10 @@ without physics. Both robots use MuJoCo in FILAMENT.
 
 ```sh
 python -m pip install "physical-ai-sdk[reachy]"
-pai env ls --kind reachy-mini
-pai env open dj-club --kind reachy-mini
+hash -r
+pai robot new reachy-mini pip
+pai env ls
+pai env open dj-club --robot pip
 (cd dj-club && pai env test)
 ```
 
@@ -23,10 +25,10 @@ package is already installed at that version, the SDK uses its verified files.
 No hardware connection is required. See the [upstream attribution and hardware
 design note](src/pai/third_party/reachy-mini/NOTICE).
 
-Reopen from the parent folder with `pai env open dj-club --kind lamp` to
+Create a lamp once with `pai robot new lamp desk`. Reopen from the parent folder with `pai env open dj-club --robot desk` to
 keep your program and change robots. Reachy Mini has no ring light. Use
 `pai.latest("body/capabilities")` to choose a gesture instead.
-Replay uses the body from the recorded run. Reachy runs stay local.
+Replay uses the body from the recorded run. In a scored environment, use `pai env submit --dry-run` to review the working folder. Submit only when the site supports the selected model.
 
 ## A first program
 
@@ -77,7 +79,7 @@ the ring shows it: True
 | `pai.latest(topic)` | A topic's kept value; `None` for an event topic, which keeps none |
 | `pai.publish(topic, message, latest=False)` | Your own message on the lamp's bus; `latest=True` keeps the newest for who listens later |
 | `pai.flush()` | Waits until all published so far has gone out |
-| `pai.deploy(path, always=False)` | Runs your program on a real lamp, as `pai deploy`, with this library if its own is older (`["library"]` says) |
+| `pai.deploy(path, always=False)` | Runs your program on a real lamp, as `pai program deploy`, with this library if its own is older (`["library"]` says) |
 | `pai.call(service, request)` | Any service, with its answer |
 | `pai.topics()`, `pai.services()` | What this lamp has; `pai.features()`, what its bridge says it does |
 | `pai.run(main)` | Runs your program's `main()` and exits as it returns; Ctrl-C ends it quietly, with 130 |

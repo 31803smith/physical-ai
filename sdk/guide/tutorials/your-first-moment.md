@@ -3,11 +3,8 @@
 A moment is a short scene that gives your program something to respond to.
 Try a 25-minute focus round in less than a minute.
 
-1. **Pick a room.** Start the [simulator](../README.md#use-the-simulator) with
-   `pai sim --background`. Run `pai doctor` and check that the address
-   starts with `127.0.0.1`. If it points elsewhere, select the simulator first.
-   Open `pai mirror`, click the room name at the top
-   and choose **Home office · Morning**.
+1. **Pick a room.** Run `pai env open dj-club` to start the practice viewer.
+   From the room menu choose **Home office · Morning**.
 
 2. **Pick a moment.** Open **▶ Moments** at the bottom and choose
    **Focus timer**. Its card tells the story in one line and lists what

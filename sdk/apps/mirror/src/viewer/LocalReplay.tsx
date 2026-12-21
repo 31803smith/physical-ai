@@ -1,4 +1,3 @@
-import { RobotCredit } from './RobotCredit';
 import { reachy, type Frames } from './reachy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { roomOf } from './rooms';
@@ -132,7 +131,6 @@ function Player({ room, label, run }: { room: string; label: string; run: Run })
     <header><strong>{label}</strong> Run {run.run} · Variation {run.variation} · {run.status}
       <span>Local replay</span></header>
     <div className="lr-stage">
-      {reachy && <RobotCredit />}
       <Room room={room} link={null} still onLamp={setLamp} roomy={roomOf(room)?.club ? 1.25 : 1.7} />
       {line && time - line.t < Math.max(3, line.text.length / 14) &&
         <p><b>{speaker(line.who)}</b> {line.text}</p>}

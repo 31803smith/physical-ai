@@ -4,13 +4,12 @@ Your robot can do real jobs beside you: check on the team's coding agent, notice
 long meeting, read a recipe aloud, look at the onion in the pan. This page shows you three
 rooms in Mirror, each with moments you can play, and how to make your own program pass them.
 
-You need the PhysicalAI SDK installed and `pai sim` running, as in [Your first moment](your-first-moment.md).
+You need the PhysicalAI SDK installed and the SDK simulator running, as in [Your first moment](your-first-moment.md).
 
 ## 1. Open a room
 
 ```sh
-pai sim --background
-pai mirror
+pai env open dj-club
 ```
 
 In Mirror, click the room name at the top, then pick a room:
@@ -25,7 +24,7 @@ In Mirror, click the room name at the top, then pick a room:
 | | Is the onion done? | Looks at the pan and answers honestly. |
 | | Calorie coach | Estimates a plate's calories and says what's left of today's goal. |
 
-From a terminal, `pai sim scene meeting-room` does the same.
+On a virtual robot you can also run `pai service call sim/scene '{"scene":"meeting-room"}'`.
 
 ## 2. Watch the example first
 
@@ -62,19 +61,14 @@ Leave it running, and press **Try my program**. The moment plays against your pr
 the card shows a score such as "2 of 3 ✓", with a hint for each miss naming the topic to use.
 Fix it and press **Try again**.
 
-To check from the terminal instead:
-
-```sh
-pai sim play recipe-steps --check
-```
-
-`--check` exits with an error when a goal is missed, so you can run it in a test.
+To watch results from another terminal connected to the virtual robot, run
+`pai topic sub sim/stage`. Press Ctrl-C to stop listening.
 
 ## 5. Make it yours
 
 Every moment is a small JSON file in [the scene folder](../../scenes/): `team-desk.json`,
 `meeting-work.json` and `kitchen-counter.json`. Copy one, change the lines people say or the
-recipe, and load it with `pai sim scene ./my-file.json`.
+recipe, and load it with `pai service call sim/scene "$(cat ./my-file.json)"`.
 [Play a moment on your virtual lamp](../simulator-scenes.md) explains the file.
 
 Spoken goals pass when the robot's line mentions one of the goal's `mentions` words, so any

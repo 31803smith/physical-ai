@@ -40,6 +40,9 @@ def commands(page, target):
         command, *args = shlex.split(line)
         if command != "pai":
             raise AssertionError(line)
+        if args == ["robot", "doctor"]:
+            from conftest import registered
+            args.extend(["--robot", registered(target)])
         yield invoke("-m", "pai", *args, target=target).stdout
 
 

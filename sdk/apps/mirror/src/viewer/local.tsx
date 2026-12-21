@@ -6,7 +6,7 @@ import { connectClub } from './club';
 import { SoundButton } from './devices/Sound';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Room, type RoomReady } from './Room';
+import { LIVE_ROOM, Room, type RoomReady } from './Room';
 import * as THREE from 'three';
 import { registerEnvironment, roomOf, type Room as Environment } from './rooms';
 import { RoomLive } from './panes/Pane';
@@ -31,7 +31,10 @@ function waitForGuests(lamp: RoomReady['lamp'] | null) {
   if (lamp) lamp.office.waitForGuests = true;
 }
 
-function Viewer({ environment }: { environment: Environment }) {
+function Viewer({ environment, address }: {
+  environment: Pick<Environment, 'id' | 'label' | 'club'>;
+  address?: string;
+}) {
   const [ready, setReady] = useState<RoomReady | null>(null);
   const [desktop] = useState(() => matchMedia('(min-width: 900px)'));
   const [wide, setWide] = useState(desktop.matches);
@@ -56,19 +59,19 @@ function Viewer({ environment }: { environment: Environment }) {
   }, [desktop]);
   return <>
     <div onPointerDown={() => { if (!wide) setOpen(false); }}>
-      <Room practice room={environment.id} connectRoom={environment.club ? connectClub : undefined} link="/" insets={insets} onLamp={waitForGuests} onReady={setReady} />
+      <Room practice={!address} room={environment.id} connectRoom={environment.club ? connectClub : undefined} link={address ?? "/"} insets={insets} onLamp={address ? undefined : waitForGuests} onReady={setReady} />
       <ActionBubbles ready={ready} caption={false} insets={insets} />
     </div>
     <RoomLive.Provider value={ready}>
       <header className="viewer-bar">
       <button className="toggle" aria-controls="panes" aria-expanded={open} onClick={() => setOpen(!open)}>Panes</button>
       <h1>{environment.label}{reachy && ' · Reachy Mini'}</h1>
-      <SoundButton prompt={environment.club} />
+      {reachy && <RobotCredit />}
+      {!address && <SoundButton prompt={environment.club} />}
       <RecordButton clips={clips} />
       </header>
       <aside id="panes" className="viewer-panes pg-panes" hidden={!open}>
-        {reachy && <RobotCredit />}
-        <See lampOnly /><Hear /><Say /><Body /><Touch /><Feel /><Topics /><PublishCall />
+        <See lampOnly={!address} /><Hear physical={!!address} /><Say /><Body /><Touch /><Feel /><Topics /><PublishCall />
       </aside>
     </RoomLive.Provider>
   </>;
@@ -110,6 +113,16 @@ function watchRoom(local: HTMLMetaElement) {
 }
 
 export function mount(id: string) {
+  // Only the SDK loopback server supplies a live target. Never read one from the URL.
+  const live = document.querySelector<HTMLMetaElement>('meta[name="pai-live"]');
+  if (id === 'live' && location.hostname === '127.0.0.1' && live?.content) {
+    const label = 'Live · ' + live.dataset.name;
+    document.title = label;
+    createRoot(document.body.appendChild(document.createElement('main'))).render(
+      <Viewer environment={{ id: LIVE_ROOM, label }} address={live.content} />
+    );
+    return;
+  }
   const replay = new URLSearchParams(location.search).get("replay");
   const local = document.querySelector<HTMLMetaElement>('meta[name="pai-local-room"]');
   if (local?.content === id) {
@@ -177,5 +190,5 @@ export function mount(id: string) {
   document.title = environment ? environment.label + ' · Mirror' : 'Mirror';
   const root = document.body.appendChild(document.createElement('main'));
   createRoot(root).render(environment ? replay ? <LocalReplay room={id} label={environment.label} token={replay} /> : <Viewer environment={environment} /> :
-    <p className="viewer-error" role="alert">Open the room again with pai env open from the same terminal. For a moved or copied source, inspect it first and use pai env import &lt;source-folder&gt; --trust only if you trust its code.</p>);
+    <p className="viewer-error" role="alert">Open the room again with pai env open from the same terminal. For a moved or copied source, inspect it first and use pai env open &lt;source-folder&gt; --trust only if you trust its code.</p>);
 }

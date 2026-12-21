@@ -4,9 +4,9 @@
 - Take a break and come back: a small, proud wiggle and a warm glow. Then the next round.
 It never speaks, and its moves give way the moment someone talks to the lamp. When the connection to the
 lamp is lost it ends (exit code 3), and a deployed program is started again.
-Start a round now from your laptop: pai pub focus/start '{"minutes": 25}'
-Deploy it from the repository root: pai deploy sdk/examples/focus-buddy, then pai apps and
-pai logs focus-buddy -f."""
+Start a round now from your laptop: pai topic pub focus/start '{"minutes": 25}'
+Deploy it from the repository root: pai program deploy sdk/examples/focus-buddy, then pai program ls and
+pai program logs focus-buddy -f."""
 import math
 import sys
 import time

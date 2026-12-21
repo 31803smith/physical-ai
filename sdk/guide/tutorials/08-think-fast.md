@@ -7,7 +7,7 @@ It returns text. With `say=True`, the robot says it too.
 
 ## Before you start
 
-Finish [Services](03-services.md). `pai doctor` says whether think fast is on.
+Finish [Services](03-services.md). `pai robot doctor` says whether think fast is on.
 
 ## Ask for one word
 
@@ -29,7 +29,7 @@ with pai.connect(timeout=5):
 
 ## Check
 
-With `pai sim`, expect `Answer: This is a stand-in answer: no model runs on the simulated robot.`
+With the SDK simulator, expect `Answer: This is a stand-in answer: no model runs on the simulated robot.`
 With a model, expect:
 
 ```text

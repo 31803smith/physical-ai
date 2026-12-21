@@ -10,24 +10,17 @@ Python package. Keep the same terminal open for the steps below.
 
 ### Use the simulator
 
-On macOS or Linux, start a simulated desk lamp.
+Use the default virtual lamp or start one with an unused name. Select it to see a nod.
 
 ```sh
-pai sim --background
+pai robot new lamp desk
+pai robot use desk
+pai robot doctor
 ```
 
-The simulator prints an `export ROBOT=…` line. **Run that line** if you
-already selected a robot, have several simulators or use an older PhysicalAI SDK.
-Otherwise the PhysicalAI SDK finds the only local simulator automatically.
-
-```sh
-pai doctor
-pai mirror
-```
-
-Check that `pai doctor` shows a loopback address (`127.0.0.1`) before
-sending commands. Keep Mirror open to see the lamp's words and movements.
-When you're done, run `pai sim stop`.
+Use `pai env open dj-club --robot desk` to [practice a DJ set](environments.md).
+When you finish, stop this robot with `pai robot stop desk`. Start it again
+with `pai robot start desk`. Run `pai robot ls` to see names you can reuse.
 
 ### Connect a real robot
 
@@ -36,11 +29,14 @@ on by default after setup. Anyone on that network can control the robot
 and deploy programs without pairing. On a desk lamp, use **</> → Connect SDK**
 in the app to turn access off or back on.
 
-Run `pai robots` to find your robot, then replace the example name with yours.
+Substitute the host on your robot’s label. Check the space around its head
+before selecting it. The robot nods when it connects.
 
 ```sh
-export ROBOT=lamp-1a2b.local
-pai doctor
+pai robot add kitchen-lamp lamp-1a2b.local
+pai robot use kitchen-lamp
+pai robot doctor
+pai env open live --robot kitchen-lamp
 ```
 
 Check that the bridge answers at the address you chose. On macOS, allow
@@ -49,13 +45,13 @@ your terminal under **Privacy & Security → Local Network** if discovery fails.
 ## Write your first program
 
 Choose one version. Expect “Hello, world” and one nod. If your robot has
-no moving head, skip the nod. Use `pai ls --services` to see what it can do.
+no moving head, skip the nod. Use `pai service ls` to see what it can do.
 
 ### CLI
 
 ```sh
 pai say "Hello, world"
-pai hello
+pai service call body/mood '{"gesture":"nod"}'
 ```
 
 Try [a quick answer](tutorials/cli/06-think-fast.md) or
@@ -76,7 +72,7 @@ with pai.connect() as robot:
 
 ### JavaScript
 
-Use Node.js 22 or newer. [Install the JavaScript package](../js/README.md#set-up)
+Use Node.js 22 or newer. For a virtual robot, set `ROBOT` to the address printed by `pai robot info desk`. [Install the JavaScript package](../js/README.md#set-up)
 in your project. Save this as `hello.mjs` and run `node hello.mjs` in the
 terminal where you set up the robot.
 

@@ -108,7 +108,7 @@ jobs:
       # by git. The tests below still run from the export.
       - name: Build a wheel
         run: |
-          # jsonschema: the kit's [check] extra, which pai app check's skill.toml tests need.
+          # jsonschema: the kit's [check] extra, which the skill.toml tests need.
           python -m pip install build pytest jsonschema "setuptools>=77"
           python -m build --wheel "$GITHUB_WORKSPACE/sdk/python" --outdir "$RUNNER_TEMP/kit-dist"
           python -m pip install "$RUNNER_TEMP"/kit-dist/*.whl
@@ -266,14 +266,14 @@ jobs:
           echo "KIT_ROOT=$RUNNER_TEMP/kit-source" >> "$GITHUB_ENV"
           python -m venv "$RUNNER_TEMP/kit-venv"
           echo "PAI_PYTHON=$RUNNER_TEMP/kit-venv/bin/python" >> "$GITHUB_ENV"
-      # The simulated robot the tests run against is the kit's own pai sim, from its wheel.
-      - name: Install the kit's wheel for pai sim
+      # The simulated robot the tests run against is the virtual lamp from the installed wheel.
+      - name: Install the kit's wheel for a virtual lamp
         run: |
           cd "$KIT_ROOT"
           "$PAI_PYTHON" -m pip install build
           "$PAI_PYTHON" -m build --wheel "$GITHUB_WORKSPACE/sdk/python" --outdir "$RUNNER_TEMP/kit-dist"  # from the git checkout, as the kit's
           "$PAI_PYTHON" -m pip install "$RUNNER_TEMP"/kit-dist/*.whl
-      - name: Every topic and service by name against pai sim, and the two libraries together
+      - name: Every topic and service by name against the virtual lamp, and the two libraries together
         run: |
           cd "$KIT_ROOT/sdk/js"
           node --test --test-timeout=60000 test/*.test.js

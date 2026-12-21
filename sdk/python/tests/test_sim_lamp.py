@@ -1,4 +1,4 @@
-"""pai sim keeps the simulated lamp's name and skin on disk, for Mirror and for programs."""
+"""python -m pai.sim_worker keeps the simulated lamp's name and skin on disk, for Mirror and for programs."""
 
 import pytest
 
@@ -14,7 +14,7 @@ def config(tmp_path, monkeypatch):
 
 
 def run():
-    """One ``pai sim``: its bridge, and what it says."""
+    """One ``python -m pai.sim_worker``: its bridge, and what it says."""
     bridge = FakeBridge(fast=True)
     sim_browser.install(bridge, None)
     said, emit = [], bridge.emit
