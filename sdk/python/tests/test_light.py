@@ -262,8 +262,10 @@ def test_lights_held_at_once_keep_their_places_at_each_renewal(bridge, conn, tic
     shown = ringed(conn)
     first, second = conn.light("warm", 3), conn.light("red", 5)
     seen = set()
-    deadline = time.monotonic() + 0.5
-    while time.monotonic() < deadline:
+    # At least 0.5 s, and until 8 renewals have gone out: a slow runner (macOS kit jobs) sent 7 in
+    # the first 0.5 s. The newest light must be the one shown the whole time.
+    began = time.monotonic()
+    while time.monotonic() - began < 0.5 or (len(shown.sent) < 8 and time.monotonic() - began < 3):
         seen.add(shown())
         time.sleep(0.01)
     assert seen == {"red"} and len(shown.sent) >= 8  # renewed, and the newest shown throughout
