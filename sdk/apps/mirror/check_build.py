@@ -8,7 +8,7 @@ import re
 
 def digest(path):
     data = path.read_bytes()
-    if path.suffix in {".ts", ".tsx", ".js", ".jsx", ".css", ".html", ".json", ".svg", ".txt"}:
+    if path.suffix in {".ts", ".tsx", ".js", ".jsx", ".css", ".html", ".json", ".svg", ".txt", ".md"}:
         data = data.replace(b"\r\n", b"\n")
     return sha256(data).hexdigest()
 

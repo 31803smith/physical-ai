@@ -134,7 +134,9 @@ jobs:
         working-directory: sdk/js
         # It has no dependencies, so no lockfile; prepack writes the Python library it carries and
         # refuses a package.json whose version is not the library's.
-        run: npm pack --pack-destination "$RUNNER_TEMP/npm"
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm"  # npm pack does not make its destination
+          npm pack --pack-destination "$RUNNER_TEMP/npm"
       - name: sums
         run: |
           mkdir -p "$RUNNER_TEMP/release"

@@ -103,12 +103,14 @@ jobs:
           python -m venv "$RUNNER_TEMP/kit-venv"
           echo "$RUNNER_TEMP/kit-venv/bin" >> "$GITHUB_PATH"
       # From the checkout, not through a source distribution: the wheel takes Mirror's pages from ../mirror/dist (setup.py).
+      # From the git checkout, as the release builds it: a release version's build checks Mirror's
+      # pages against their sources, the environments included, and pins the environments' commit
+      # by git. The tests below still run from the export.
       - name: Build a wheel
         run: |
-          cd "$KIT_ROOT"
           # jsonschema: the kit's [check] extra, which pai app check's skill.toml tests need.
           python -m pip install build pytest jsonschema "setuptools>=77"
-          python -m build --wheel sdk/python --outdir "$RUNNER_TEMP/kit-dist"
+          python -m build --wheel "$GITHUB_WORKSPACE/sdk/python" --outdir "$RUNNER_TEMP/kit-dist"
           python -m pip install "$RUNNER_TEMP"/kit-dist/*.whl
           python -m pip check
       - name: Check installed module, type marker and kit-only console scripts
@@ -185,7 +187,7 @@ jobs:
       - name: Fresh source installation using the guide package path
         run: |
           python -m venv "$RUNNER_TEMP/guide-venv"
-          "$RUNNER_TEMP/guide-venv/bin/python" -m pip install "$KIT_ROOT/sdk/python"
+          "$RUNNER_TEMP/guide-venv/bin/python" -m pip install "$GITHUB_WORKSPACE/sdk/python"  # from the git checkout, as above
           "$RUNNER_TEMP/guide-venv/bin/python" -m pip check
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/guide-venv/bin/python" -I kit-import-check.py
@@ -269,7 +271,7 @@ jobs:
         run: |
           cd "$KIT_ROOT"
           "$PAI_PYTHON" -m pip install build
-          "$PAI_PYTHON" -m build --wheel sdk/python --outdir "$RUNNER_TEMP/kit-dist"
+          "$PAI_PYTHON" -m build --wheel "$GITHUB_WORKSPACE/sdk/python" --outdir "$RUNNER_TEMP/kit-dist"  # from the git checkout, as the kit's
           "$PAI_PYTHON" -m pip install "$RUNNER_TEMP"/kit-dist/*.whl
       - name: Every topic and service by name against pai sim, and the two libraries together
         run: |

@@ -3,11 +3,17 @@
 # Check that discovery prints next steps without starting anything.
 set -eu
 apt-get update -qq >/dev/null
-apt-get install -y -qq --no-install-recommends curl ca-certificates python3 python3-venv >/dev/null 2>&1
-cp -r /repo/sdk /tmp/sdk
+apt-get install -y -qq --no-install-recommends curl ca-certificates git python3 python3-venv >/dev/null 2>&1
+# A clone's shape: a release version's build checks Mirror's pages against their sources, the
+# environments among them, and pins the environments' commit by git.
+mkdir /tmp/repo
+cp -r /repo/sdk /repo/environments /tmp/repo/
+git -C /tmp/repo init -q
+git -C /tmp/repo add -A
+git -C /tmp/repo -c user.name=start-test -c user.email=start-test@invalid commit -qm clone
 python3 -m venv /tmp/build
 /tmp/build/bin/pip install -q build
-/tmp/build/bin/python -m build -q --wheel -o /tmp/wheel /tmp/sdk/python >/dev/null
+/tmp/build/bin/python -m build -q --wheel -o /tmp/wheel /tmp/repo/sdk/python >/dev/null
 set -- /tmp/wheel/*.whl
 export PAI_SDK="$1" HOME=/tmp/new
 mkdir -p "$HOME"
@@ -39,7 +45,7 @@ done
 
 # Running the file from a clone must rebuild that checkout, even with no named wheel.
 unset PAI_SDK
-sh /tmp/sdk/start.sh lamp-1a2b > /tmp/clone.log 2>&1
+sh /tmp/repo/sdk/start.sh lamp-1a2b > /tmp/clone.log 2>&1
 diff -u /tmp/start.log /tmp/clone.log
 pai --version
 
