@@ -1,0 +1,14 @@
+/* Record (RecordButton.tsx): a pill as the top bar's own, 44 high. A red dot to start; recording, a red square, the time
+   and the pill's edge in red, breathing slowly (still where motion is reduced). */
+.pg-record { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 12px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--glass); color: var(--ink); font: 600 13.5px var(--sans); cursor: pointer;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: background .15s, border-color .15s; }
+.pg-record:hover:not(:disabled) { background: var(--raised); }
+.pg-record:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pg-record:disabled { opacity: .5; cursor: default; }
+.pg-record-mark { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); flex: none; }
+.pg-record.is-recording { border-color: var(--bad); animation: pg-record-breathe 1.6s ease-in-out infinite; }
+.pg-record.is-recording .pg-record-mark { border-radius: 2px; }
+.pg-record-time { font: 600 13px var(--mono); color: var(--bad); font-variant-numeric: tabular-nums; }
+@keyframes pg-record-breathe { 50% { box-shadow: 0 0 0 4px var(--bad-soft); } }
+@media (prefers-reduced-motion: reduce) { .pg-record.is-recording { animation: none; box-shadow: 0 0 0 3px var(--bad-soft); } }

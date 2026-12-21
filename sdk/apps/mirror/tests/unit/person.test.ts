@@ -64,3 +64,10 @@ test('the offline decoder ships with its license', () => {
   assert.match(license, /END OF TERMS AND CONDITIONS/);
   assert.match(license, /Binomial LLC/);
 });
+
+test('environment guests load without a Basis texture decoder', () => {
+  const glb = readFileSync('public/mirror/person.glb');
+  const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+  assert.ok(json.extensionsRequired.includes('EXT_texture_webp'));
+  assert.ok(!json.extensionsRequired.includes('KHR_texture_basisu'));
+});

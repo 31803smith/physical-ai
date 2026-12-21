@@ -105,3 +105,62 @@ internet access and does not run these scripts at startup.
 
 Run `npm test` for the unit tests. For the browser suite, run `npm run fake:setup`,
 `npm run build` and `npm run test:e2e` with Chrome installed.
+
+## Local environments
+
+Open the simulator's URL with `?environment=photo-booth` after loading the matching
+scene. Mirror connects to the same host and port. The simulated camera follows
+the lamp. Use **Panes** to inspect its picture, speech, body, touch and topics.
+**Sound** controls playback. **Record** captures a clip locally and opens the
+editor when you stop. A URL without `environment` keeps the regular robot page.
+
+The build discovers `environments/<name>/environment.json` at the repository
+root and imports the title and the lazy builder `room/<name>.ts`. Export
+`async function build(ctx: RoomContext): Promise<RoomBuild>`. Import the types
+from `./index` and shared geometry from `./kit`. Rebuild after adding a folder.
+The simulator serves the selected folder's art at `/mirror/rooms/<filename>`
+and its picture at `/mirror/rooms/<name>.jpg`. The morning and night offices
+use the built-in stage. A folder builder takes precedence over the gallery
+preset with the same name.
+
+Run `npm run lint`, `npm test`, `npm run build` and
+`npm run test:e2e -- tests/environment.spec.ts` for the viewer. Set
+`MIRROR_TEST_PORT` to use an existing simulator serving that build.
+
+### Embedding
+
+Run `npm run build:viewer` and `npm pack ./viewer` to build the React module,
+its declarations, camera worker and CSS. Install the archive with its peer
+dependencies. Import `@physical-ai/mirror/viewer.css`, provide a sized
+positioned parent and mount `Room` with the environment ID and a same-origin
+WebSocket path. Serve the models and environment art under `/mirror/`.
+Use `onReady` for panes and recording. For offline replay pass `still`,
+`link={null}` and `onLamp` to receive the lamp without opening a connection.
+The callback receives null when the lamp is disposed. Clip storage is optional
+and supplied by the host.
+
+On software WebGL the environment viewer keeps its hemisphere fill and omits
+panorama processing and shader precompilation. It also skips drawing the
+temporary office behind the loading card. Hardware rendering keeps the room's
+panorama and material precompilation.
+
+### Build the environment viewer for a Python release
+
+From this directory run `npm ci && npm run build`, then `python check_build.py`.
+Build from the same checkout as the SDK and its trusted environment folders.
+The manifest covers the viewer, room sources, metadata and physics definitions.
+The kit tests install `setuptools>=77` because they exercise both packaging
+commands with the kit interpreter.
+
+For a release that includes FILAMENT, generate the editable example and both
+opening pictures with Chrome installed. After the viewer build, run the
+following from the repository root in a Python environment with the SDK
+dependencies installed.
+
+```sh
+PYTHONPATH=sdk/python/src python sdk/apps/mirror/scripts/opening_cards.py
+python sdk/apps/mirror/check_build.py
+```
+
+The card generator validates the existing build before adding the two JPEGs
+to its manifest. Rebuild and regenerate them after changing any input.

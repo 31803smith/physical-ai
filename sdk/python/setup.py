@@ -20,7 +20,7 @@ from setuptools.command.sdist import sdist
 HERE = Path(__file__).resolve().parent
 SCENES = HERE / "scenes" if (HERE / "scenes").is_dir() else HERE.parent / "scenes"
 MIRROR = HERE / "mirror-dist"
-if not MIRROR.is_dir():
+if (HERE.parent / "apps" / "mirror").is_dir() or not MIRROR.is_dir():
     MIRROR = HERE.parent / "apps" / "mirror" / "dist"
 
 
@@ -73,6 +73,7 @@ class sdist_with_mirror(sdist):
     """Make the published source self-contained, just like the checkout."""
 
     def make_release_tree(self, base_dir, files):
+        check_release_viewer(self.distribution.get_version())
         super().make_release_tree(base_dir, files)
         environment_index(Path(base_dir) / "environments.json")
         shutil.copytree(SCENES, Path(base_dir) / "scenes")
@@ -81,6 +82,7 @@ class sdist_with_mirror(sdist):
 
 class build_py_with_mirror(build_py):
     def run(self) -> None:
+        check_release_viewer(self.distribution.get_version())
         super().run()
         if not (MIRROR / "index.html").is_file():
             raise SystemExit(f"no Mirror build in {MIRROR}: build the wheel from a PhysicalAI checkout")
@@ -100,6 +102,14 @@ class build_py_with_mirror(build_py):
         for path in sorted(target.rglob("*"), reverse=True):
             if path.relative_to(target) not in kept:
                 path.unlink() if path.is_file() else path.rmdir()
+
+
+def check_release_viewer(version):
+    # The source distribution was checked before copying mirror-dist. Its wheel
+    # build has no viewer source. Keep editable development installs Node-free.
+    if ".dev" not in version and MIRROR.name == "dist":
+        import runpy
+        runpy.run_path(str(MIRROR.parent / "check_build.py"))["check"]()
 
 
 setup(cmdclass={"build_py": build_py_with_mirror, "sdist": sdist_with_mirror})

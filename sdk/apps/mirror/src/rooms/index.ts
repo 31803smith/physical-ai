@@ -43,10 +43,17 @@ export type RoomBuild = {
   /** Background colour behind everything. */
   sky?: string;
   exposure?: number;
+  /** A room with more to see than the lamp's desk: the camera stands `back` times as far off, and looks `up` metres higher.
+      Whichever way round the people make it go, it keeps the place `see` ([x, z]) in the picture. */
+  view?: { back: number; up: number; see?: [number, number]; overview?: { x: number; z: number; azimuth: number } };
   /** An equirectangular .hdr for reflections, served beside index.html. */
   environment?: { url: string; intensity?: number; rotation?: number };
   /** Called every frame with seconds since the room opened (0 under reduced motion) and the frame's seconds. */
   update?(t: number, dt: number): void;
+  /** Bus topics the room reacts to while it is shown (a moment's events: the cat's state, a doorbell, a scene). */
+  topics?: string[];
+  /** Each message on one of `topics`, while the room is shown. */
+  onTopic?(topic: string, message: unknown): void;
   /** The stage changed its quality level: drop or restore costly parts. */
   quality?(level: Quality): void;
   dispose(): void;

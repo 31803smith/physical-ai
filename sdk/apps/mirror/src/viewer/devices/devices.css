@@ -1,0 +1,40 @@
+/* The room's device switches (Devices.tsx): round glass buttons in one glass pill, as Mirror's top bar had them. Off is
+   quiet, struck through; on is lit in the one accent; asking pulses until the browser or the robot answers. */
+.pg-devices { display: grid; justify-items: center; gap: 6px; pointer-events: none; }
+.pg-devices-row { display: flex; gap: 2px; padding: 3px; border-radius: 26px; background: var(--glass); border: 1px solid var(--line);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 6px 22px rgba(0, 0, 0, .35); pointer-events: auto; }
+.pg-device { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); cursor: pointer; transition: background .15s, color .15s; }
+.pg-device svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.pg-device[aria-pressed=false]::after { content: ''; position: absolute; width: 20px; height: 2px; border-radius: 1px; background: currentColor;
+  transform: rotate(45deg); box-shadow: 0 1px var(--surface); }
+.pg-device[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.pg-device[data-state=asking] { animation: pg-device-asking 1.1s ease-in-out infinite; }
+.pg-device[data-state=failed] { color: var(--bad); }
+.pg-device:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) { .pg-device:not(:disabled):not([aria-pressed=true]):hover { background: var(--raised); color: var(--ink); } }
+.pg-device:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pg-devices-why { margin: 0; max-width: 320px; padding: 6px 12px; border-radius: 12px; background: var(--glass); color: var(--ink-2);
+  font: 12.5px/1.4 var(--sans); text-align: center; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); pointer-events: auto; }
+@keyframes pg-device-asking { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .pg-device[data-state=asking] { animation: none; } }
+/* On the room screen: at the top right of the room that shows (playchallenge.tsx sets top and right from the room's
+   insets), as Mirror had them; the top middle is the run's Playing tag */
+.room-devices { position: absolute; top: 76px; right: 12px; justify-items: end; z-index: 3; }
+/* Sound (Sound.tsx): in a simulated room the speaker alone, a pill in the top bar beside Record and as Record is drawn;
+   on, it is lit in the one accent; off, the speaker is crossed */
+.pg-sound { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 12px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--glass); color: var(--ink); font: 600 13.5px var(--sans); cursor: pointer;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: background .15s, border-color .15s, color .15s; }
+.pg-sound svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.pg-sound[aria-pressed=false] svg { color: var(--muted); }
+.pg-sound[aria-pressed=true] { border-color: var(--accent); }
+.pg-sound[aria-pressed=true] svg { color: var(--accent); }
+.pg-sound:hover:not(:disabled) { background: var(--raised); }
+.pg-sound:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pg-sound:disabled { opacity: .5; cursor: default; }
+/* (on a phone the top bar has no room for the word: the speaker alone, its name kept for screen readers) */
+@media (max-width: 900px) {
+  .pg-sound { width: 44px; padding: 0; justify-content: center; }
+  .pg-sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

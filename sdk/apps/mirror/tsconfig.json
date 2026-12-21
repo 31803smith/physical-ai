@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
+    "jsx": "react-jsx",
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
@@ -21,5 +22,5 @@
       "three/examples/jsm/*": ["./node_modules/@types/three/examples/jsm/*"]
     }
   },
-  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "tests", "vite.config.ts", "viewer.config.ts", "playwright.config.ts"]
 }

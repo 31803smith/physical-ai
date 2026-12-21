@@ -1,0 +1,19 @@
+{
+  "id": "home-office-night",
+  "label": "Home \u00b7 night",
+  "order": 1,
+  "sky": "#070b16",
+  "window": [
+    0.03,
+    0.05,
+    0.13
+  ],
+  "wall": "#4b5167",
+  "desk": "#5e4532",
+  "moon": "#a2b7ef",
+  "moonlight": 3.2,
+  "screen": "#9ab8ff",
+  "glow": 0.6,
+  "environment": 0.03,
+  "exposure": 0.85
+}

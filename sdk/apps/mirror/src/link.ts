@@ -301,8 +301,22 @@ export class Link {
     this.timer = window.setTimeout(() => this.open(), REFUSED_RETRY_MS);
   }
 
+  /** Done with (a page that leaves): closed for good, never tried again. */
+  close() {
+    this.closed = true;
+    this.attempt += 1;
+    clearTimeout(this.timer);
+    clearTimeout(this.retryTimer);
+    const socket = this.socket;
+    this.socket = null;
+    if (socket) { socket.onclose = null; socket.close(); }
+    this.setState({ phase: 'closed', why: 'left' });
+  }
+  private closed = false;
+
   /** The connection is gone: everything of it is forgotten, and it is tried again, a little later each time. */
   private lost(why: string) {
+    if (this.closed) return;
     this.socket = null;
     this.info = null;
     this.channels.clear();

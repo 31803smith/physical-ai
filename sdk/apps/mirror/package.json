@@ -6,6 +6,7 @@
   "description": "Mirror: the lamp's own page, served by pai-bridge at http://<lamp>:8765/. The 3D lamp moving as the real one does, its camera, microphone and captions, and every topic.",
   "scripts": {
     "dev": "vite",
+    "build:viewer": "vite build --mode embedded -c viewer.config.ts && tsc -p tsconfig.viewer.json && node scripts/package-viewer.mjs",
     "build": "tsc --noEmit && vite build",
     "lint": "tsc --noEmit --noImplicitReturns --allowUnreachableCode false --allowUnusedLabels false",
     "typecheck": "tsc --noEmit",
@@ -17,6 +18,8 @@
   },
   "dependencies": {
     "mp4-muxer": "5.2.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "three": "0.187.0"
   },
   "devDependencies": {
@@ -25,6 +28,8 @@
     "@gltf-transform/functions": "4.5.1",
     "@playwright/test": "1.65.1",
     "@types/node": "24.19.4",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "0.187.0",
     "meshoptimizer": "1.1.1",
     "typescript": "5.9.3",
