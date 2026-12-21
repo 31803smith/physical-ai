@@ -26,7 +26,19 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 | `say` for think fast and think slow | 0.1.48 |
 | `pai deploy` takes the library along to an older lamp | 0.1.46 |
 
-## 0.1.113rc9.dev0 · not released
+## 0.1.113rc9 · not released
+
+Develop robot programs in 15 environments. Open FILAMENT with `pai env open dj-club`, edit the starter, then run `pai env test` and `pai env replay` from the working folder. Music, crowd reactions and MuJoCo contacts share the practice clock. Create a desk with `pai env new my-place` or fork FILAMENT with `pai env new my-club --from dj-club`. Explore `pai env parts` and compare programs with `pai env check`. Practice needs no account. Review `pai env submit --dry-run` before signing in and submitting a scored program.
+
+`pai env ls` lists FILAMENT (`dj-club`) and your own environments by default; `pai env ls --all` lists all 15, and every one is installed and opens by name.
+
+`pai env --help` ends with the installed SDK's name and version.
+
+`pai env open` opens Mirror's 3D environment viewer, with camera panes and recording.
+
+On Python 3.10 to 3.13 the SDK now installs MuJoCo (`mujoco==3.3.7`) with it, for the physics environments. On Python 3.14 it installs without MuJoCo, and the physics environments, FILAMENT among them, refuse in one line and say to use Python 3.10 to 3.13.
+
+A `pai sim` goal can name `after`, a topic that readies it, and `first`, so only the first message after each `after` is judged.
 
 The Store sign-in and the simulator's background mode are set by `PAI_STORE_TOKEN`, `PAI_STORE_URL`, `PAI_ACCOUNT_URL` and `PAI_SIM_BACKGROUND`. The Store settings by their older names still work, and the new names win; the background setting is the simulator's own, set for its child. The SDK's folder is set by `PAI_HOME`, the wheel `start.sh` installs by `PAI_SDK`, both still read by their older names.
 
