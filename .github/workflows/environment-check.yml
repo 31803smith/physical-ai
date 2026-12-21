@@ -60,7 +60,7 @@ jobs:
       - name: Build Mirror with the proposed room sources
         working-directory: sdk/apps/mirror
         run: npm ci && npm run build
-      - run: python -m pip install -e sdk/python
+      - run: python -m pip install -e 'sdk/python[reachy]'
       - name: Draw the room and play all public practice variations
         env:
           FOLDER: ${{ matrix.folder }}

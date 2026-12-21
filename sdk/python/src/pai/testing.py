@@ -537,6 +537,10 @@ class FakeBridge:
         if request.path == "/pip/" and self.pip_page is not None:
             return _html(connection, self.pip_page)
         path = request.path.split("?", 1)[0]
+        if path == "/reachy-mini.bin" and self.pages is not None and hasattr(self, "viewer_kind"):
+            from .env_model import response
+            status, headers, body = response(request.headers, self.port, self.viewer_kind())
+            return Response(status, "OK" if status == 200 else "Not Found", Headers(headers), body)
         if self.pages is not None:
             file = (self.pages / (path.lstrip("/") or "index.html")).resolve()
             if file.is_file() and file.is_relative_to(self.pages.resolve()):

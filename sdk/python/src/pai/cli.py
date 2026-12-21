@@ -1256,7 +1256,10 @@ def _sim(args: argparse.Namespace) -> int:
     testing.SimApps(bridge, programs_by=args.programs_by)  # pai deploy runs a program here, as on a robot
     testing.seed_catalog(bridge)  # last: every other topic of the reference, with its example
     sim_services.SimServices(bridge)  # last: every other service in the reference
-    player = sim_senses.room(bridge)
+    from . import reachy_body
+    player = reachy_body.room(bridge)
+    if args.mirror and player is not None:
+        bridge.viewer_kind = lambda: player.file.get("robot_kind", "lamp")
     if args.mirror and player is not None and not trust:
         from . import env_output
         env_output.install_actions(bridge, player, ring)

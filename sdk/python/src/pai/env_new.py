@@ -109,8 +109,8 @@ def _card(path):
 def _write(folder, name, author, robot="lamp"):
     title = name.replace("-", " ").title()
     task = "Maya arrives at the night desk. Say welcome when she rings the bell."
-    info = dict(name=name, title=title, teaser=task, version="1.0.0", author=author, robot=robot, scored_by="goals")
-    if robot == "lamp":
+    info = dict(name=name, title=title, teaser=task, version="1.0.0", author=author, robot=robot, robots=[robot], scored_by="goals")
+    if robot in environments.SIMULATED:
         info["physics"] = "mujoco"
     place = dict(spots={"away": [2.5, -0.90, 270], "entrance": [1.75, -0.96, 270], "visitor": [-0.15, -1.02, 6]},
                  people=[dict(id="maya", name="Maya", at="visitor", pose="stand", role="guest", appearance="kim", colour="#c07842")],
@@ -135,7 +135,7 @@ def _write(folder, name, author, robot="lamp"):
     (folder / "room" / f"{name}.ts").write_text(ROOM, encoding="utf-8")
     for path, line in (("starter/main", "Hello!"), ("examples/weak", "Hello!"), ("examples/good", "Welcome!")):
         (folder / f"{path}.py").write_text(PROGRAM.replace("Welcome!", line), encoding="utf-8")
-    if robot == "lamp":
+    if robot in environments.SIMULATED:
         (folder / "physics.json").write_text(json.dumps(env_room.starter_world(), indent=2) + "\n", encoding="utf-8")
     _card(folder / "picture.jpg")
 
@@ -197,7 +197,7 @@ def run(args):
                 copy_public(args.source, folder)
             from .env_author_guide import guide
             club = environments.read(folder / "environment.json").get("music") == "club"
-            instructions = guide(args.name, args.source, club=club)
+            instructions = guide(args.name, args.source, club=club, kind=args.kind)
             (folder / "AGENTS.md").write_text(instructions, encoding="utf-8")
             (folder / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
             folder.rename(target)
@@ -207,7 +207,7 @@ def run(args):
     except OSError as exc:
         raise ValueError(f"Cannot create {target}: {exc}") from exc
     hint = (f"Run pai env open {args.name} to see changes.\nRun pai env check {target}"
-            if args.kind == "lamp" else f"This SDK cannot simulate {args.kind} yet.")
+            if args.kind in environments.SIMULATED else f"This SDK cannot simulate {args.kind} yet.")
     print(json.dumps({"folder": str(target)}) if args.json else
           f"Created {target}. See {target}/AGENTS.md. Edit {target}/room/{args.name}.ts.\n{hint}")
     return 0

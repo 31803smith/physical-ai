@@ -86,9 +86,12 @@ def install_actions(bridge, player, ring):
             return
         if topic == "body/joint_states":
             pose = value.get("position")
-            if started and pose and pose != last_pose:
-                last_pose = pose
-                relay("body/joint_states", dict(name=value["name"], position=pose, t=value.get("t", player.t)),
+            # Passive links and the eye may settle after the motors stop.
+            frames = {k: value[k] for k in ("poses", "camera", "mount", "robot_kind") if k in value}
+            if started and pose and (pose, frames) != last_pose:
+                last_pose = pose, frames
+                relay("body/joint_states", dict(name=value["name"], position=pose,
+                                                t=value.get("t", player.t), **frames),
                       "lamp", quiet=True)
             return
         if player.injecting:
@@ -139,7 +142,7 @@ def scenarios(items):
     return [f"--variation {i}  {item['title']}" for i, item in enumerate(items)]
 
 
-def guide(title, items, notes=""):
+def guide(title, items, notes="", *, kind="lamp"):
     scored = any(item.get("rubric") for item in items)
     lines = [f"# {title}", "", "## Practice variations", ""]
     lines.extend(f"- `pai env test --variation {i}` · {item['title']}" for i, item in enumerate(items))
@@ -157,27 +160,29 @@ def guide(title, items, notes=""):
                   "This sends prompts to DeepSeek Flash and uses your paid API balance. Keep keys out of program files.",
                   "Without a personal key the simulator uses an existing relay if configured.",
                   "After changing keys, run `pai sim stop` and reopen the environment."])
-    if scored:
+    if scored and kind == "lamp":
         lines.extend(["", "Local practice has no call limit.", "Official runs use the site's configured model and credentials. Fast and slow share a budget",
                       "of **3 calls per test** by default. A test can set a different limit. Extra calls are refused.",
                       "The budget resets when playback starts."])
     if notes.strip():
         lines.extend(["", notes.strip()])
     lines.extend(["", "## Commands", "", "Run `pai env test` for local practice. Choose a variation with one of the commands above.", ""])
-    if scored:
+    if scored and kind != "lamp":
+        lines.append("Reachy Mini is available for local practice only. Keep this run in your working folder.")
+    elif scored:
         lines.append("Official runs play in real time. Use `pai.sleep` instead of `time.sleep` so pauses match during fast practice.\n")
         lines.append("Review files with `pai env submit --dry-run` and remove secrets. Run `pai login --site`, then `pai env submit` for an official score at https://robot.autonomous.ai. Only set `PAI_SITE_URL` to test with a local server.")
     else:
         lines.append("Practice only. Compare your results with the local goals.")
     return "\n".join(lines) + "\n"
 
-def write_guide(folder, marker, title, items):
+def write_guide(folder, marker, title, items, *, kind="lamp"):
     """Refresh generated guides, preserving a developer's edits across opens."""
     source = folder / "NOTES.md"
     notes = source.read_text(encoding="utf-8") if source.is_file() and not source.is_symlink() else ""
     if folder.name == "dj-club":
         notes = notes.replace("The practice crowd reacts to the music you play.", CLUB_CROWD_NOTE)
-    text = guide(title, items, notes)
+    text = guide(title, items, notes, kind=kind)
     digest = hashlib.sha256(text.encode()).hexdigest()
     brief = marker.with_name("PROBLEM.md")
     if brief.is_symlink():

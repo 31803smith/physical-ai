@@ -181,11 +181,14 @@ def run(args):
     try:
         if marker.is_symlink():
             raise ValueError
-        environment = json.loads(marker.read_text("utf-8"))["name"]
+        project = json.loads(marker.read_text("utf-8"))
+        environment = project["name"]
         if not re.fullmatch("[a-z0-9][a-z0-9-]{0,63}", environment):
             raise ValueError
     except (OSError, ValueError, TypeError, KeyError):
         raise ValueError("Run pai env submit in the folder created by pai env open.") from None
+    if project.get("kind", "lamp") != "lamp":
+        raise LampError("This robot is available for local practice only. No program was sent.")
     from . import environments
     source = environments.created(environment)
     if source is not None:

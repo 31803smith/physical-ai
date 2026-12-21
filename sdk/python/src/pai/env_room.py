@@ -151,6 +151,8 @@ def _updated(world, geometry, club):
         if not parts:
             raise ValueError("Add a floor or counter to the kit room before exporting.")
         result = dict(lamp=world["lamp"], solids=[], loose=[])
+        if "reachy-mini" in world:
+            result["reachy-mini"] = world["reachy-mini"]
     used = {body["id"] for group in ("solids", "loose") for body in result[group]}
     for part in parts:
         name = part.get("id")

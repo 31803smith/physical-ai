@@ -331,11 +331,16 @@ def _draw(socket, bridge, cases, name, loose=(), exporting=False, *, capture=Non
     if not any(channel["topic"] == "sim/facts" for channel in bridge.channels.values()):
         bridge.add_topic("sim/facts", kind="latest")
     player = sim_scenes.Player(bridge, lambda *_: None)
+    kind = cases[0][0].get("robot_kind", "lamp")
+    if kind == "reachy-mini":
+        from . import reachy_body
+        player = reachy_body.install(bridge, player)
+        bridge.viewer_kind = lambda: kind
     player.scene(cases[0][0])
     for domain in ("Runtime", "Network", "Page"):
         _call(socket, domain + ".enable")
     _call(socket, "Page.addScriptToEvaluateOnNewDocument", source=_ERRORS + (_PEOPLE if _WINDOWS else ""))
-    url = f"http://127.0.0.1:{bridge.port}/?environment={name}&checkRoom=1"
+    url = f"http://127.0.0.1:{bridge.port}/?environment={name}&checkRoom=1&kind={kind}"
     # Leave quality automatic. Forcing low disables the software-renderer
     # path that skips HDR convolution and eager shader compilation.
     # Keep the same camera and CSS layout. Software WebGL needs fewer
@@ -410,14 +415,14 @@ def _loose(folder):
     return names
 
 
-def _stamp(folder):
+def _stamp(folder, kind="lamp"):
     """Cache a successful draw only for the selected source, SDK and current user state."""
     from . import env_preview, sim_background
     pages = testing.mirror_pages()
     files = list(env_preview._files(folder))
     files.extend(path for path, _ in env_cli._assets(folder, "room"))
     files.extend((pages / "index.html", pages / "room-sources.json", Path(__file__)))
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(kind.encode())
     for path in sorted(files):
         digest.update(os.fsencode(path))
         if path.is_file():
@@ -429,7 +434,8 @@ def _stamp(folder):
 
 def ensure_opening(folder, scene, moment, facts):
     """Reject a broken registered room before switching away from the current viewer."""
-    cache, token = _stamp(folder)
+    kind = scene.get("robot_kind", "lamp")
+    cache, token = _stamp(folder, kind)
     if cache.is_file() and not cache.is_symlink() and cache.read_bytes() == token.encode():
         return
     try:
@@ -437,7 +443,7 @@ def ensure_opening(folder, scene, moment, facts):
     except ValueError as exc:
         raise ValueError(f"Cannot open {folder.name}. {exc} Fix the source and run "
                          f'pai env check "{folder}" --require-render, then retry open.') from exc
-    if _stamp(folder)[1] != token:
+    if _stamp(folder, kind)[1] != token:
         raise ValueError(f"{folder.name} changed during preview. Retry pai env open {folder.name}.")
 
 
@@ -451,7 +457,7 @@ def check(folder, cases, *, required, exporting=False, picture=False, opening=Fa
     from . import environments, env_preview
     stamp = None
     if not exporting and environments.created(folder.name) == folder.resolve():
-        stamp = _stamp(folder.resolve())
+        stamp = _stamp(folder.resolve(), cases[0][0].get("robot_kind", "lamp"))
     loose = [] if exporting else _loose(folder)
     source = f"room/{folder.name}.ts"
     try:
@@ -473,7 +479,7 @@ def check(folder, cases, *, required, exporting=False, picture=False, opening=Fa
                     people, geometry = _draw(socket, bridge, cases, folder.name, loose, exporting)
     except (OSError, ValueError, WebSocketException, http.client.HTTPException) as exc:
         raise ValueError(f"{source}: {exc or 'Chrome stopped responding'}") from exc
-    if stamp is not None and stamp == _stamp(folder.resolve()):
+    if stamp is not None and stamp == _stamp(folder.resolve(), cases[0][0].get("robot_kind", "lamp")):
         cache, token = stamp
         cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         env_preview._write(cache, token.encode())

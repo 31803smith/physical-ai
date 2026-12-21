@@ -64,6 +64,13 @@ get them from this repository and save a copy of your own `main.py` first.
 They run in the viewer with access to the simulator. The checker runs Python
 examples with your local permissions.
 
+Use `pai env new my-desk --kind reachy-mini` for a single robot.
+To support multiple bodies, list them under `robots`. Interactive open offers
+a picker. Scripts reuse the last choice or the first supported entry.
+`pai env check` checks each declared body. Pass `--kind` for one body or
+before writing an opening picture or physics. A `reachy-mini` mount in
+`physics.json` overrides the lamp mount for that body.
+
 Use [photo-booth](photo-booth/) as the reference. Put one directory under
 `environments/` at the repository root. Its name uses lowercase letters,
 digits and single hyphens between words. Use UTF-8 throughout.
@@ -71,7 +78,7 @@ digits and single hyphens between words. Use UTF-8 throughout.
 | Path | Contents |
 | --- | --- |
 | [environment.json](photo-booth/environment.json) | `name` matches the folder, `title` labels it, `teaser` describes the task, `author` credits its creator and `version` is a semantic version. |
-| `environment.json` → `robot` | Folder ID under [`robots/`](../robots/). All current environments use `"lamp"`, the first robot supported by the simulator. The field lets future environments target other robots. |
+| `environment.json` → `robots` | Nonempty ordered list of unique robot IDs, e.g. `["lamp", "reachy-mini"]`. This takes precedence over the legacy `robot` string. With neither field the SDK assumes `lamp`. |
 | `environment.json` → `scored_by` | Use `"judge"` for official scoring against a rubric or `"goals"` for local practice goals. The format leaves room for future rules such as fastest time. |
 | [scene.json](photo-booth/scene.json) | Complete `pai sim` scene with `scene` set to 1, matching `name`, a `title`, the full `place` and an array of public `moments` (usually empty). Include all people, spots and place overrides here. |
 | [challenge.json](photo-booth/challenge.json) | One job with `room` equal to the slug, `starter` set to `starter/`, default `facts` and an ordered `practice` array. Each entry contains a problem, a simulator moment and public scoring criteria (`name`, `say`, `points`) or local practice goals. |

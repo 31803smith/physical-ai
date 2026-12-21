@@ -14,7 +14,7 @@ def copy_public(name: str, target: Path):
     source = source.resolve()
     new = target.name
     metadata = data.read(target / "environment.json")
-    if info.get("robot", "lamp") != metadata["robot"]:
+    if not set(data.robot_kinds(metadata)).issubset(data.robot_kinds(info)):
         raise ValueError("Use the same robot kind as the source.")
     original = name == "dj-club"
     club = original or info.get("music") == "club"

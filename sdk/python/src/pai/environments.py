@@ -88,6 +88,36 @@ def _catalog():
                         for p in sorted(root.glob("*/environment.json"))}}
 
 
+SIMULATED = ("lamp", "reachy-mini")
+
+
+def robot_kinds(info):
+    """A list supersedes the original scalar. Old folders default to the lamp."""
+    kinds = info.get("robots", [info.get("robot", "lamp")])
+    if (not isinstance(kinds, list) or not kinds
+            or any(not isinstance(k, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", k) for k in kinds)
+            or len(kinds) != len(set(kinds))):
+        raise ValueError("environment.json needs a nonempty robots list of distinct robot IDs.")
+    return kinds
+
+
+def require_simulator(info, kind=None):
+    kinds = robot_kinds(info)
+    if kind is None:
+        kind = next((k for k in kinds if k in SIMULATED), kinds[0])
+    if kind not in kinds:
+        raise ValueError(f"{info['name']} does not support {kind}. Choose --kind from {', '.join(kinds)}.")
+    if kind not in SIMULATED:
+        raise ValueError(f"{info['name']} needs {kind}. This SDK cannot simulate {kind} yet.")
+    return kind
+
+
+def preflight(kind):
+    if kind == "reachy-mini":
+        from .reachy_body import model_path
+        model_path(fetch=True)
+
+
 def listing(entry):
     info = entry["info"]
     rule = info.get("scored_by")
@@ -97,13 +127,8 @@ def listing(entry):
             practice = read(entry["folder"] / "challenge.json")["practice"]
             scored = any(bool(item.get("rubric")) for item in practice)
         rule = "judge" if scored else "goals"
-    return {**info, "robot": info.get("robot", "lamp"), "scored_by": rule, "scored": rule == "judge"}
-
-
-def require_simulator(info):
-    robot = info.get("robot", "lamp")
-    if robot != "lamp":
-        raise ValueError(f"{info['name']} needs {robot}. This SDK cannot simulate {robot} yet.")
+    kinds = robot_kinds(info)
+    return {**info, "robot": kinds[0], "robots": kinds, "scored_by": rule, "scored": rule == "judge"}
 
 
 def require_physics(info):
@@ -173,10 +198,11 @@ def variations(job):
             for patch in [{}, *base.get("variants", [])]]
 
 
-def practice(folder: Path, name: str, variation: int):
+def practice(folder: Path, name: str, variation: int, *, kind=None):
     scene = read(folder / "scene.json")
     # The folder owns these switches. Ignore stale settings copied with the scene.
     info = read(folder / "environment.json")
+    scene["robot_kind"] = require_simulator(info, kind)
     scene.pop("physics", None)
     scene.pop("music", None)
     if info.get("physics") == "mujoco":

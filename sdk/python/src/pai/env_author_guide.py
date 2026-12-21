@@ -1,22 +1,27 @@
 """Instructions for editing an environment source folder with a coding agent."""
 from __future__ import annotations
 
+from .env_robot_guide import robot_note
 from .env_room import guide as parts_guide, palette
 
 
-def guide(name: str, source: str | None = None, *, club: bool = False) -> str:
+def guide(name: str, source: str | None = None, *, club: bool = False, kind: str = "lamp") -> str:
     """Write the installed kit's limits into each new author's guide."""
     club = club or source == "dj-club"
     credit = (f"Keep the credit to `{source}` in `environment.json`. Edit this copy only. "
               if source else "")
-    layout = _CLUB if club else _ROOM
+    layout = _CLUB if club else _ROOM + (_SWEEP if kind == "lamp" else "")
     loop = _LOOP.replace("NAME", name).replace("{export}", "" if club else _EXPORT)
     return "\n\n".join((
         f"# {'Fork (remix) FILAMENT' if club else 'Build environment ' + name} with the developer",
         credit + _ROLE.replace("NAME", name),
-        f"To fork (remix) this environment, run `pai env new my-copy --from {name}` "
+        robot_note(kind) + (_REACH if kind == "lamp" else ""),
+        'List supported IDs in `environment.json`, for example `"robots": ["lamp", "reachy-mini"]`. '
+        'Older folders can use `"robot": "lamp"`. Require only shared actions in shared goals. '
+        'Check every listed robot by default, or use `pai env check . --kind ' + kind + '` for this one.',
+        f"To fork (remix) this environment, run `pai env new my-copy --from {name} --kind {kind}` "
         "from the bundle root with a new, unused ID.",
-        loop,
+        loop.replace("open " + name + "`", f"open {name} --kind {kind}`"),
         layout.replace("NAME", name),
         _PEOPLE.replace("{night_desk}", "" if club else _NIGHT_DESK),
         f"## Kit palette\n\nUse at most {palette()['max_parts']} parts. "
@@ -35,11 +40,17 @@ finish the request without waiting for approval of routine choices.
   `scene.json` and `challenge.json`.
 - Keep the place alive on first open. Frame a visitor, a lit work surface
   and a few objects that tell the player what happens here. Give the light
-  a mood. In practice, have the visitor walk up, speak and give the lamp
-  a reason to respond. Keep a loose object the lamp can actually knock.
+  a mood. In practice, have the visitor walk up, speak and give the robot
+  a reason to respond. Keep a loose object nearby. Test contact before requiring it.
 - Pick parts from the palette below. If a requested number is outside its
   range, use the nearest limit. Say what was requested and what you used.
   Read any adjustments reported by the viewer and fix the saved values.
+- Finish with one sentence about what you changed and verified. Mention
+  any check you couldn't run. Suggest one or two specific additions from
+  the kit that suit this place, like a pendant over the counter."""
+
+
+_REACH = """
 - The base stays at `[-0.42, 0, -0.1]`. The lamp faces roughly +X. Its arm
   folds toward −X and −Z. In `pai.move`, use pitch, roll, yaw, shoulder,
   elbow in degrees. Stay inside about ±17.6°, ±17.6°, ±22°, ±30.8°, ±30.8°
@@ -47,10 +58,7 @@ finish the request without waiting for approval of routine choices.
 - Reach depends on direction, height and radius. A tested desk cup (82 mm
   across, 115 mm tall) stands at `[-0.56, 0, -0.16]` bottom centre, 15.2 cm
   horizontally from the mount. It clears the resting arm by 38 mm and a sweep
-  hits it. At 180 mm tall it overlaps the shoulder on load.
-- Finish with one sentence about what you changed and verified. Mention
-  any check you couldn't run. Suggest one or two specific additions from
-  the kit that suit this place, like a pendant over the counter."""
+  hits it. At 180 mm tall it overlaps the shoulder on load."""
 
 
 _EXPORT = ("   After changing kit geometry or mass, run `pai env check . --write-physics`\n"
@@ -61,14 +69,13 @@ _LOOP = """## Save, look and test
    run `pai env open NAME`. This opens the 3D view and creates a working
    `NAME/` folder there. Use the same virtual environment and `PAI_ENVIRONMENTS`
    setting as the developer. No Node build is needed.
-2. Save an edit here and look at the updated 3D view. Check that the lamp,
+2. Save an edit here and look at the updated 3D view. Check that the robot,
    guest and target are visible and nothing floats or starts inside a solid.
    The idle viewer reloads saved scene, challenge, room and physics changes.
    Let an active run finish and start another to test new `physics.json`.
    Reopen for new assets. Keep `XDG_STATE_HOME` consistent between commands.
    The overview looks down from the open side and fits the room (32° vertical).
-   Adjust `view.back` for distance and `view.up` for aim. The lamp's eye sits
-   12 mm in front of the diffuser and looks out of the shade (50° vertical).
+   Adjust `view.back` for distance and `view.up` for aim. Check the robot’s view as well.
 {export}3. From this source run `pai env check . --require-render --require-score`.
    Use Chrome. The check loads the environment and runs both examples locally. Inspect
    unfamiliar code first. Fix rendering, physics or practice failures.
@@ -88,13 +95,13 @@ A fresh night desk opens with Maya in view, a warm pendant over a teal
 counter, a city window, a ledger, a brass bell and a loose cup. In practice Maya walks
 up, asks “Hi, is this the night desk?” and rings. The bell triggers the
 welcome. As you change the setting, keep the entrance, a spoken line and a
-clear cue for the lamp. Check that the good example waits for that cue.
+clear cue for the robot. Check that the good example waits for that cue.
 
 Edit `room/NAME.ts` as browser JavaScript. For custom meshes, add `THREE`
 to the existing function parameters as in `build({ kit, THREE })`. Keep
 `return kit.finish()`. Change `kit.room` for the floor, walls, lighting
 and view. Match the floor height to `place.floor` in `scene.json`. Keep
-the counter top at Y = 0. The lamp spot marks its fixed base.
+the counter top at Y = 0. The `kit.lampSpot` marker locates the robot base.
 
 X points right, Y up and Z toward the open front. Kit positions mark the
 bottom centre. Size is [width, height, depth] in metres. Turn is in degrees
@@ -132,7 +139,10 @@ bodies and up to 12 loose ones. Only `kit.tiled` takes a `finish` option.
 For `kit.shelf`, board i (starting at zero) has top Y at
 `bottomY + height / 1.6 * (0.0925 + i * 1.48 / (rows - 1))` metres.
 For a 1.6 m shelf with two boards, rest items 0.0925 and 1.5725 m above
-its base.
+its base."""
+
+
+_SWEEP = """
 
 Try this sweep inside a connected program after the bell. Verify a hit
 between the lamp and vase in `world/contact` and movement in `world/poses`.
@@ -293,7 +303,7 @@ until changed. Add `stand` to reset a pose. Any step can set `caption`.
 | Sit at the current spot. | `{"at":2,"do":"sit","who":"maya"}` |
 | Return to standing. | `{"at":2,"do":"stand","who":"maya"}` |
 | Hide immediately and cancel walking. | `{"at":2,"do":"leave","who":"maya"}` |
-| Speak within 3 m of the lamp. | `{"at":2,"do":"say","who":"maya","text":"Hello!","takes":1.5}` |
+| Speak within 3 m of the robot. | `{"at":2,"do":"say","who":"maya","text":"Hello!","takes":1.5}` |
 | Turn the gaze toward a target. | `{"at":2,"do":"look","who":"maya","to":"lamp"}` |
 | Type while looking at the screen. | `{"at":2,"do":"type","who":"maya"}` |
 | Stretch in place. | `{"at":2,"do":"stretch","who":"maya"}` |
@@ -302,7 +312,7 @@ until changed. Add `stand` to reset a pose. Any step can set `caption`.
 | Nod in agreement. | `{"at":2,"do":"nod","who":"maya"}` |
 | Make a sudden clap sound. | `{"at":2,"do":"clap","who":"maya"}` |
 | Make a knock sound at the visitor. | `{"at":2,"do":"knock","who":"maya"}` |
-| Trigger a pet touch on the lamp. | `{"at":2,"do":"pat","who":"maya"}` |
+| Trigger a pet touch on the robot. | `{"at":2,"do":"pat","who":"maya"}` |
 | Set `body/hand.pushed` for the duration. Props stay independent. | `{"at":2,"do":"push","who":"maya","takes":1}` |
 | Take a drinking pose. | `{"at":2,"do":"drink","who":"maya"}` |
 | Show a tired yawn. | `{"at":2,"do":"yawn","who":"maya"}` |
@@ -330,7 +340,8 @@ line can interrupt a speaker before `finished` becomes true.
 
 ### Score observable responses
 
-Put objects like these in `goals`. The light example matches
+Keep the speech goal for either robot. The cyan and vase examples below
+are lamp-only. Skip the light condition above for Reachy Mini. The light example matches
 `pai.light("cyan", 3)`. For a bump, use the IDs and order seen in `world/contact`.
 
 ```json
@@ -355,7 +366,7 @@ Put objects like these in `goals`. The light example matches
 _NIGHT_DESK = """At the night desk, Maya starts in view at `visitor`. The practice
 uses `start` to move her to the entrance before she walks up.
 
-This example gives the lamp four seconds to greet Maya after the bell.
+This example gives the robot four seconds to greet Maya after the bell.
 
 ```json
 {

@@ -35,6 +35,10 @@ def recording(which):
         raise ValueError(f"{path} has no playable time for {name}.")
     # Never serve the project, raw bus traffic, program output or errors.
     view = {k: run[k] for k in ("run", "title", "status", "variation", "place", "joints") if k in run}
+    kind = run.get("robot_kind", "lamp")
+    if kind not in environments.SIMULATED:
+        raise ValueError("Unknown robot in replay.")
+    view["robot_kind"] = kind
     view["seconds"] = seconds
     keys = ("cast", "poses", "said", "light", "moves", "actions")
     if name == "dj-club" or "physics" in run:
@@ -53,7 +57,7 @@ def recording(which):
     return name, view
 
 
-def serve(name, folder, root):
+def serve(name, folder, root, kind="lamp"):
     from .env_cli import _viewer
 
     _viewer(folder, name, target=root)
@@ -71,6 +75,16 @@ def serve(name, folder, root):
             if self.headers.get("Host") != self.server.server_name_port:
                 self.send_error(403)
                 return None
+            if self.path.split("?", 1)[0] == "/reachy-mini.bin":
+                from .env_model import response
+                import io
+                status, headers, body = response(self.headers, self.server.server_port, kind)
+                self.send_response(status)
+                for key, value in headers.items():
+                    self.send_header(key, value)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                return io.BytesIO(body)
             return super().send_head()
 
         def end_headers(self):
@@ -83,7 +97,7 @@ def serve(name, folder, root):
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Files) as server:
         server.server_name_port = f"127.0.0.1:{server.server_port}"
-        print(f"http://{server.server_name_port}/?environment={name}&replay={token}", flush=True)
+        print(f"http://{server.server_name_port}/?environment={name}&replay={token}&kind={kind}", flush=True)
         server.timeout = 300
         while True:
             start = time.monotonic()
@@ -96,11 +110,12 @@ def replay(args):
     from .env_cli import _browse
 
     name, view = recording(args.recording)
+    environments.preflight(view["robot_kind"])
     _, folder = environments.resolve(name)
     detached = (dict(creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
                 if os.name == "nt" else dict(start_new_session=True))
     payload = json.dumps(view, allow_nan=False).encode()
-    child = subprocess.Popen([sys.executable, "-m", "pai.env_replay", name, str(folder.resolve())],
+    child = subprocess.Popen([sys.executable, "-m", "pai.env_replay", name, str(folder.resolve()), view["robot_kind"]],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                              cwd=Path(__file__).resolve().parents[1], **detached)
     with child.stdin, child.stdout:
@@ -119,4 +134,4 @@ def replay(args):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="pai-replay-") as tmp:
-        serve(sys.argv[1], Path(sys.argv[2]), Path(tmp))
+        serve(sys.argv[1], Path(sys.argv[2]), Path(tmp), sys.argv[3])

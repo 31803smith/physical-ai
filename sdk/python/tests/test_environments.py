@@ -230,7 +230,7 @@ def test_installed_catalog_and_developer_override(tmp_path, monkeypatch, capsys)
     monkeypatch.delenv("PAI_ENVIRONMENTS", raising=False)
     monkeypatch.setattr(environments, "urlopen", lambda *_a, **_kw: pytest.fail("listing must be offline"))
     assert cli.main(["env", "ls", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out) == [dict(info, robot="lamp", scored_by="judge")]
+    assert json.loads(capsys.readouterr().out) == [dict(info, robot="lamp", robots=["lamp"], scored_by="judge")]
     monkeypatch.setenv("PAI_ENVIRONMENTS", str(tmp_path))
     assert environments.catalog()["entries"] == {}
     monkeypatch.setenv("PAI_ENVIRONMENTS", "relative")

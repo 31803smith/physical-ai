@@ -11,10 +11,17 @@ from pathlib import Path
 from .client import COLOURS, GESTURES
 
 
-def instructions(scored):
+from .env_robot_guide import robot_note
+
+
+def instructions(scored, *, kind="lamp"):
     finish = ("Review files with `pai env submit --dry-run` and remove secrets. Run `pai login --site`, then `pai env submit` for an official score at https://robot.autonomous.ai. Only set `PAI_SITE_URL` to test with a local server."
               if scored else "Keep the best run locally. This environment is practice only.")
+    if scored and kind == "reachy-mini":
+        finish = "Keep this Reachy Mini run local until the site supports this robot."
     text = f"""# Working in this folder
+
+{robot_note(kind)}
 
 1. Read `PROBLEM.md` for the task, practice variations and goals.
 2. Read TOPICS.md for incoming messages and allowed outputs.
@@ -36,12 +43,7 @@ def instructions(scored):
 - `pai.publish(topic, message)` sends a command. Add latest=True only where TOPICS.md shows it.
 - `pai.now()` and `pai.sleep(seconds)` follow the simulation clock, including speed changes.
 - `pai.say(text)` speaks aloud. Group voice/heard by request. Each text replaces the previous partial. Respond once.
-- `glow = pai.light("warm", 3, seconds=2, wait=False)` uses an **integer level from 1 to 5**. Call `glow.release()` to end early.
-  For simulation timing, omit seconds and call glow.release() at the target simulation time.
-  Available colours include {", ".join(COLOURS)}.
-- `pai.gesture(name)` plays a built-in gesture. Default names include {", ".join(GESTURES)}.
-- `pai.move(frames, step_ms=600, wait=False)` takes degrees in order [head pitch, head roll, base yaw, shoulder, elbow].
-  Positive yaw turns right. Start and end at [0, 0, 0, 0, 0]. Space frames 40–1000 ms apart and keep the move within 1.5–10 seconds.
+- For `pai.move(frames, step_ms=600, wait=False)`, start and end at [0, 0, 0, 0, 0]. Space frames 40–1000 ms apart and keep the move within 1.5–10 seconds.
 - `pai.think_fast(prompt)` and `pai.think_slow(task)` return sample answers in local practice unless you configure a model or relay.
 
 ## When a run starts
@@ -54,7 +56,7 @@ Keep listening between events.
 
 ## Reading a replay
 
-Check the status in runs/last.json before evaluating the timeline.
+Check `robot_kind` and `status` in runs/last.json before evaluating the timeline.
 Use timeline entries with source `room` for sensor inputs and entries from `program` and `lamp` for commands and effects.
 The replay can label a speaker in `said` even when the live `voice/heard` payload has no name.
 Practice records finished speech. To inspect partial requests, log the live messages in your program.
@@ -145,10 +147,10 @@ def explain(topic, value):
 
 
 def sensors(sim):
-    return {topic: sim.latest(topic) for topic in ("world/state", "light/drawn")}
+    return {topic: sim.latest(topic) for topic in ("world/state", "light/drawn", "body/capabilities", "body/joint_states")}
 
 
-def topics(folder, items, sensors):
+def topics(folder, items, sensors, *, kind="lamp"):
     job = json.loads((folder / "challenge.json").read_text(encoding="utf-8"))
     scene = json.loads((folder / "scene.json").read_text(encoding="utf-8"))
     incoming, outgoing, meaning = {}, {}, {}
@@ -183,14 +185,14 @@ def topics(folder, items, sensors):
 
     incoming.update({t: v for t, v in sensors.items() if t != "sim/clock" and v is not None})
     info = json.loads((folder / "environment.json").read_bytes())
-    if info.get("physics") == "mujoco" and folder.name != "dj-club":
+    if info.get("physics") == "mujoco" and (folder.name != "dj-club" or kind != "lamp"):
         loose = json.loads((folder / "physics.json").read_bytes()).get("loose", [])
         incoming.setdefault("world/poses", dict(t=0, objects=[
             dict(id=b["id"], position=b["position"], quaternion=b.get("quaternion", [0, 0, 0, 1]))
             for b in loose]))
         if loose:
-            incoming.setdefault("world/contact", dict(t=1, a="lamp", b=loose[0]["id"], event="hit"))
-    if info.get("physics") == "mujoco" and folder.name == "dj-club":
+            incoming.setdefault("world/contact", dict(t=1, a=kind, b=loose[0]["id"], event="hit"))
+    if info.get("physics") == "mujoco" and folder.name == "dj-club" and kind == "lamp":
         # Recorded during the starter's cup nudge. Round samples for the guide.
         incoming["world/contact"] = dict(t=2.143, a="lamp", b="cup", event="hit")
         incoming["world/poses"] = dict(t=202.0, objects=[
@@ -264,7 +266,7 @@ def topics(folder, items, sensors):
     meaning.setdefault("camera/caption", "What the camera sees, described in words.")
     meaning.setdefault("world/state", "Camera visibility, facing and conversation state. Read with pai.latest.")
     meaning["light/drawn"] = "The colour and brightness showing on the ring. Set it with pai.light."
-    meaning.setdefault("voice/heard", "Speech at the lamp. A request identifies an utterance, not its speaker.")
+    meaning.setdefault("voice/heard", "Speech directed at the robot. A request identifies an utterance, not its speaker.")
     meaning.setdefault("sim/clock", "Simulation seconds, current clock rate and local time. Read with pai.latest.")
     meaning["sim/facts"] = "Practice data can be empty at startup. Read `pai.latest('sim/facts')` again when the first event arrives."
     if folder.name == "dj-club" or info.get("music") == "club":
@@ -283,6 +285,11 @@ def topics(folder, items, sensors):
         })
     lines = ["# Practice topics", "", "Examples are JSON from practice events, conditions and facts. "
              "Values can change between runs. Use pai.say for speech and pai.gesture or pai.move for motion.", ""]
+    if kind == "reachy-mini":
+        incoming.pop("light/drawn", None)
+        meaning["body/joint_states"] = "Read the nine positions in radians. Use five angles in degrees for pai.move."
+        lines.extend(["Reachy Mini has no ring light. Read body/capabilities for supported actions.", ""])
+    meaning["body/capabilities"] = "Read pai.latest('body/capabilities') to see what this robot supports."
     silent = declared - incoming.keys() - outgoing.keys()
     if silent:
         lines.extend(["Topics without a sample message in this practice: " + ", ".join(sorted(silent)), ""])
@@ -297,15 +304,15 @@ def topics(folder, items, sensors):
                 description = f'`pai.publish("{topic}", message{flag})` · {description}'
             lines.extend([f"### `{topic}`", "", description, "", "```json", sample, "```", ""])
         if not messages:
-            lines.extend(["No custom commands. Use the lamp functions in AGENTS.md.", ""])
+            lines.extend(["No custom commands. Use the robot functions in AGENTS.md.", ""])
     return "\n".join(lines)
 
 
-def write_guides(folder, marker, items, sensors):
+def write_guides(folder, marker, items, sensors, *, kind="lamp"):
     old = json.loads(marker.read_text(encoding="utf-8")).get("guides", {}) if marker.exists() else {}
     saved = {}
-    for name, text in (("TOPICS.md", topics(folder, items, sensors)),
-                       ("AGENTS.md", instructions(any(item.get("rubric") for item in items))),
+    for name, text in (("TOPICS.md", topics(folder, items, sensors, kind=kind)),
+                       ("AGENTS.md", instructions(any(item.get("rubric") for item in items), kind=kind)),
                        ("CLAUDE.md", "Read [AGENTS.md](AGENTS.md) before working in this folder.\n\n@AGENTS.md\n")):
         path = marker.with_name(name)
         if path.is_symlink() or (path.exists() and (not path.is_file() or
@@ -343,7 +350,8 @@ class Run:
                 who = step.get("who", "person")
                 self.speakers.setdefault(step["text"], []).append(names.get(who, who))
         self.scored = scored
-        self.data = dict(environment=name, variation=variation, title=moment["title"], speed=speed,
+        self.data = dict(environment=name, robot_kind=scene.get("robot_kind", "lamp"),
+                         variation=variation, title=moment["title"], speed=speed,
                          status="incomplete", elapsed_s=0, timeline=[], said=[], actions=[], light=[],
                          moves=[], goals=[], poses=[], cast=[],
                          place={k: place[k] for k in ("people", "floor") if k in place}, rubric="not evaluated" if scored else None)
@@ -369,7 +377,8 @@ class Run:
             return
         if topic == "body/joint_states" and source == "lamp":
             self.data["joints"] = msg["name"]
-            self.data["poses"].append(dict(t=t, position=msg["position"]))
+            frames = {k: msg[k] for k in ("poses", "camera", "mount", "robot_kind") if k in msg}
+            self.data["poses"].append(dict(t=t, position=msg["position"], **frames))
             return
         self.data["timeline"].append(dict(t=t, clock=entry.get("clock") if t else self.start,
                                           topic=topic, source=source, value=msg))

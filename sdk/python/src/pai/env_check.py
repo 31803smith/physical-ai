@@ -24,6 +24,7 @@ def register(subparsers):
     cmd = subparsers.add_parser("check", help="check an environment source folder",
                                  description="Run pai env check environments/my-place to check the source and run both examples locally. Only check code you trust.")
     cmd.add_argument("folder", type=Path, nargs="?", default=Path("."), help="environment source folder (default: .)")
+    cmd.add_argument("--kind", help="check one supported robot (default: every robot in environment.json)")
     cmd.add_argument("--speed", type=float, default=1, help="practice speed, 0.1 to 100 (default 1)")
     cmd.add_argument("--write-physics", action="store_true", help="update physics.json from the kit geometry before practice")
     cmd.add_argument("--write-picture", action="store_true", help="replace picture.jpg with the opening view from Chrome")
@@ -75,7 +76,7 @@ def _allowed(path, folder):
             and (path.name == "manifest.json" or path.suffix.lower() in {".wav", ".mp3", ".ogg"}))
 
 
-def _validate(folder):
+def _validate(folder, kind=None):
     name = folder.name
     if not sim_files.valid_id(name):
         raise ValueError("Use lowercase words separated by hyphens for the folder name")
@@ -85,7 +86,7 @@ def _validate(folder):
         if not path.is_dir() and (not path.is_file() or not _allowed(path.relative_to(folder), folder)):
             raise ValueError(f"Unexpected file {path.relative_to(folder)}. Move it outside the environment folder.")
     info = data.read(folder / "environment.json")
-    data.require_simulator(info)
+    kind = data.require_simulator(info, kind)
     for key in ("name", "title", "author", "teaser", "version"):
         _text(info, key, "environment.json")
     if info["name"] != name or not re.fullmatch(r"\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?", info["version"]):
@@ -133,7 +134,7 @@ def _validate(folder):
             item = {**base, **patch}
             for key in ("title", "problem"):
                 _text(item, key, f"practice {index}")
-            scene, moment, facts, _ = data.practice(folder, name, index)
+            scene, moment, facts, _ = data.practice(folder, name, index, kind=kind)
             if not isinstance(facts, dict):
                 raise ValueError(f"practice {index}: expected facts object")
             try:
@@ -170,7 +171,7 @@ def _stop(proc):
 
 
 def _play(path, scene, moment, facts, speed):
-    from . import testing, sim_senses, sim_services
+    from . import testing, reachy_body, sim_services
     record = dict(said=[], actions=[], light=[], moves=[])
     with closing(testing.lamp_bridge(record=False, trust=secrets.token_hex(24))) as bridge, tempfile.TemporaryDirectory() as tmp:
         testing.FakeBody(bridge)
@@ -178,7 +179,7 @@ def _play(path, scene, moment, facts, speed):
         testing.FakeAgent(bridge)
         testing.seed_catalog(bridge)
         sim_services.SimServices(bridge)
-        player = sim_senses.room(bridge, background=False)
+        player = reachy_body.room(bridge, background=False)
         player.local_practice = True
         player.scene(scene)
         if not any(channel["topic"] == "sim/facts" for channel in bridge.channels.values()):
@@ -292,6 +293,30 @@ def run(args):
     if args.target or not 0.1 <= args.speed <= 100:
         raise ValueError("Use a local folder and a speed from 0.1 to 100")
     folder = args.folder.resolve()
+    if (folder / "environment.json").is_symlink():
+        raise ValueError("Unexpected symlink: environment.json")
+    info = data.read(folder / "environment.json")
+    kinds = [args.kind] if getattr(args, "kind", None) is not None else data.robot_kinds(info)
+    if len(kinds) > 1 and (args.write_picture or args.write_physics):
+        raise ValueError("Choose --kind for the robot whose opening picture or physics you want to save.")
+    reports, errors = [], []
+    for kind in kinds:
+        try:
+            data.require_simulator(info, kind)
+            data.preflight(kind)
+            if not args.json:
+                print(f"Checking {folder.name} with {kind}", flush=True)
+            reports.append(_check_robot(args, folder, kind))
+        except (OSError, ValueError, LampError) as exc:
+            errors.append(f"{kind}: {exc}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    if args.json:
+        print(json.dumps(reports[0] if len(reports) == 1 else dict(folder=str(folder), checks=reports)))
+    return 0
+
+
+def _check_robot(args, folder, kind):
     results = []
     failures = []
     try:
@@ -299,13 +324,13 @@ def run(args):
               "with your permissions. The browser and optional scoring command inherit your environment.",
               file=sys.stderr, flush=True)
         from . import env_render, env_room
-        size, cases = _validate(folder)
+        size, cases = _validate(folder, kind)
         if getattr(args, "write_physics", False):
             if not (folder / "physics.json").is_file():
                 raise ValueError("--write-physics needs an existing physics.json. Start with pai env new.")
             draft = env_render.check(folder, cases, required=True, exporting=True)
             env_room.export(folder, draft)
-            size, cases = _validate(folder)
+            size, cases = _validate(folder, kind)
         if getattr(args, "write_picture", False):
             render = env_render.check(folder, cases, required=True, picture=True)
             size = _picture(folder)
@@ -314,7 +339,7 @@ def run(args):
         else:
             render = env_render.check(folder, cases, required=args.require_render)
         from .env_reach import placement_warnings
-        warnings = placement_warnings(cases[0][0].get("physics")) if cases else []
+        warnings = placement_warnings(cases[0][0].get("physics")) if cases and kind == "lamp" else []
         warnings.extend(env_room.fork_warnings(folder, render))
         if not args.json:
             for warning in warnings:
@@ -345,6 +370,4 @@ def run(args):
             raise ValueError("\n".join(failures))
     except (OSError, KeyError, TypeError, AttributeError, SyntaxError, ValueError, LampError) as exc:
         raise ValueError(f"{folder}: {exc}") from exc
-    if args.json:
-        print(json.dumps(dict(folder=str(folder), picture=size, render=render, results=results, warnings=warnings)))
-    return 0
+    return dict(folder=str(folder), kind=kind, picture=size, render=render, results=results, warnings=warnings)

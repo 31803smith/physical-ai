@@ -65,6 +65,7 @@ def register(commands):
             sub.add_argument("--kind", help="filter by robot ID, for example lamp")
         if name == "open":
             sub.add_argument("name", help="environment ID from pai env ls")
+            sub.add_argument("--kind", help="robot ID, e.g. lamp or reachy-mini. Omit to choose interactively.")
         if name == "replay":
             sub.add_argument("recording", nargs="?", default="last", help="run number or last (default)")
         if name in ("open", "replay"):
@@ -87,13 +88,13 @@ def run(args):
         if not args.all:
             entries = [entry for entry in entries if entry["name"] not in HIDDEN_ENVIRONMENTS]
         if args.kind:
-            entries = [entry for entry in entries if entry["robot"] == args.kind]
+            entries = [entry for entry in entries if args.kind in entry["robots"]]
         if args.json:
             print(json.dumps(entries))
         else:
             for entry in entries:
                 status = "scored" if entry["scored"] else "practice only"
-                print(f"{entry['name']}  [{status}]  {entry['robot']}  {entry['title']} — {entry['teaser']}")
+                print(f"{entry['name']}  [{status}]  {', '.join(entry['robots'])}  {entry['title']} — {entry['teaser']}")
         return 0
     from . import sim_background
     try:
@@ -223,6 +224,27 @@ def _thinking(sim):
     return "Local practice is ready. Thinking calls return sample answers."
 
 
+def _choose_kind(info, requested, previous, interactive):
+    if requested is not None:
+        return data.require_simulator(info, requested)
+    choices = [k for k in data.robot_kinds(info) if k in data.SIMULATED]
+    default = previous if previous in choices else data.require_simulator(info)
+    if not interactive or len(choices) == 1:
+        return default
+    print(f"Choose a robot for {info['title']}", file=sys.stderr)
+    for i, kind in enumerate(choices, 1):
+        print(f"  {i}. {kind}", file=sys.stderr)
+    print(f"Number or robot ID [{default}]: ", end="", file=sys.stderr, flush=True)
+    line = sys.stdin.readline()
+    if not line:
+        raise ValueError("No selection. Run pai env open again with --kind.")
+    answer = line.strip() or default
+    for i, kind in enumerate(choices, 1):
+        if answer in (str(i), kind):
+            return kind
+    raise ValueError(f"Choose a robot by number or ID: {', '.join(choices)}.")
+
+
 def _open(args):
     from . import sim_background
     name = args.name
@@ -248,7 +270,10 @@ def _open(args):
     if dest.is_symlink() or (dest.exists() and (not marker.is_file() or marker.is_symlink()
                                                 or data.read(marker).get("name") != name)):
         raise ValueError(f"{dest} already exists. Run pai env open from another directory.")
-    scene, moment, facts, problem = data.practice(folder, name, 0)
+    previous = data.read(marker).get("kind") if reopening else None
+    kind = _choose_kind(info, args.kind, previous, not args.json and sys.stdin is not None and sys.stdin.isatty())
+    data.preflight(kind)
+    scene, moment, facts, problem = data.practice(folder, name, 0, kind=kind)
     folder = folder.resolve()
     _source(folder, "starter", directory=True)
     starters = [_source(folder, "starter/main.py"), _source(folder, "starter/facts.json", optional=True)]
@@ -282,23 +307,23 @@ def _open(args):
             for source in starters:
                 if source is not None:
                     shutil.copyfile(source, dest / source.name)
-        digest = env_output.write_guide(folder, marker, info["title"], items)
-        guides = env_agent.write_guides(folder, marker, items, sensors)
-        marker.write_text(json.dumps(dict(name=name, version=info["version"], robot=robot,
+        digest = env_output.write_guide(folder, marker, info["title"], items, kind=kind)
+        guides = env_agent.write_guides(folder, marker, items, sensors, kind=kind)
+        marker.write_text(json.dumps(dict(name=name, version=info["version"], robot=robot, kind=kind,
                                           guide_sha256=digest, guides=guides)) + "\n", encoding="utf-8")
     except BaseException:
         if started:
             sim_background.stop(int(robot.split(":")[1]))
         raise
-    url = f"http://{robot}/?environment={name}"
+    url = f"http://{robot}/?environment={name}&kind={kind}"
     if args.json:
-        print(json.dumps(dict(folder=str(dest), viewer=url, robot=robot, teaser=info["teaser"], problem=problem, thinking=thinking,
-                              practice_only=not scored, scenarios=env_output.scenarios(items))))
+        print(json.dumps(dict(folder=str(dest), viewer=url, robot=robot, kind=kind, teaser=info["teaser"], problem=problem, thinking=thinking,
+                              practice_only=not scored or kind != "lamp", scenarios=env_output.scenarios(items))))
     else:
         if reopening:
             print(f"Reopened {name} and kept your files. Edit {name}/main.py to continue.")
-        label = "" if scored else " · Practice only"
-        print(f"{info['title']}{label}\n{info['teaser']}\nViewer: {url}")
+        label = "" if scored and kind == "lamp" else " · Practice only"
+        print(f"{info['title']} · {kind}{label}\n{info['teaser']}\nViewer: {url}")
         _report(args, "Thinking", thinking)
         if len(items) > 1:
             print(f"{len(items)} practice variations. See {name}/PROBLEM.md for all of them.")
@@ -329,7 +354,9 @@ def _test(args):
     data.require_physics(info)
     if {"robot": robot, "where": "background"} not in sim_background.running():
         raise ValueError(f"Reopen with pai env open {name} from the parent folder.")
-    scene, moment, facts, _ = data.practice(folder, name, args.variation)
+    kind = data.require_simulator(info, project.get("kind", "lamp"))
+    data.preflight(kind)
+    scene, moment, facts, _ = data.practice(folder, name, args.variation, kind=kind)
     items = [item for _, item in data.variations(data.read(folder / "challenge.json"))]
     if len(items) > 1:
         for line in env_output.scenarios(items):
@@ -341,6 +368,8 @@ def _test(args):
         if "sim/env_prepare" not in sim.services():
             raise ValueError("Stop the older simulator with pai sim stop and reopen this environment.")
         _report(args, "Thinking", _thinking(sim))
+        if kind == "reachy-mini":
+            _report(args, "Robot", "Reachy Mini has no ring light. Light commands have no effect.")
         if scene.get("music") == "club":
             _report(args, "Music", env_output.CLUB_CROWD_NOTE)
         sim.call("sim/env_prepare", scene)
@@ -348,14 +377,15 @@ def _test(args):
         try:
             marker = Path(MARKER)
             sensors = env_agent.sensors(sim)
-            guides = env_agent.write_guides(folder, marker, items, sensors)
+            guides = env_agent.write_guides(folder, marker, items, sensors, kind=kind)
             if project.get("guides") != guides:
                 project["guides"] = guides
                 marker.write_text(json.dumps(project) + "\n", encoding="utf-8")
             scored = info.get("scored", bool(items[args.variation].get("rubric")))
             _report(args, "Replay", "runs/last.json · pai env replay")
             with env_agent.Run(name, args.variation, moment, args.speed, scored, scene) as run:
-                run.event(dict(t=0, source="lamp", event="light/drawn", value=sensors["light/drawn"]))
+                if kind == "lamp":
+                    run.event(dict(t=0, source="lamp", event="light/drawn", value=sensors["light/drawn"]))
                 _play(sim, robot, moment, args, scored=scored, run=run)
         finally:
             with contextlib.suppress(LampError):

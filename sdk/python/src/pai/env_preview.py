@@ -115,7 +115,7 @@ class Preview:
                     return
                 previous = current["revision"]
                 if revision[1:] != previous[1:]:
-                    scene, *_ = environments.practice(folder, name, 0)
+                    scene, *_ = environments.practice(folder, name, 0, kind=self.player.file.get("robot_kind", "lamp"))
                     with self.player.bridge.lock:
                         if self.player.playing or self.player.file["name"] != name:
                             return
