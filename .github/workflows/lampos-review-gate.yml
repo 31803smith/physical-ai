@@ -128,6 +128,13 @@ jobs:
         startsWith(github.event.changes.body.from, fromJSON('"\u202f"')) ||
         startsWith(github.event.changes.body.from, fromJSON('"\u205f"')) ||
         startsWith(github.event.changes.body.from, fromJSON('"\u3000"'))))
+    # A comment's gate recomputes the pull request from its current comments (--status-head), so of
+    # several comments' gates waiting for one pull request only the newest matters: GitHub keeps one
+    # pending per group and drops the older. None running is cancelled. At 18:4x on 21 Dec, 43
+    # comment gates waited for runners, 15 of them behind a newer one for the same pull request.
+    concurrency:
+      group: lampos-review-gate-comment-${{ github.event_name == 'issue_comment' && github.event.issue.number || github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
