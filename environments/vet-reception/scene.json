@@ -1,0 +1,208 @@
+{
+  "scene": 1,
+  "name": "vet-reception",
+  "title": "Vet reception",
+  "place": {
+    "desk": "counter",
+    "floor": -1.02,
+    "room": {
+      "size": [
+        6,
+        3,
+        5
+      ],
+      "wall": "#eef3ef",
+      "floor": "#c9b99a",
+      "accent": "#3f8f7a"
+    },
+    "light": {
+      "exposure": 1,
+      "luma": 150,
+      "key": {
+        "kind": "window",
+        "colour": "#fff6e8",
+        "strength": 1.7,
+        "from": [
+          -4,
+          2.4,
+          0.4
+        ],
+        "to": [
+          0,
+          0,
+          0
+        ],
+        "panes": [
+          3,
+          1
+        ]
+      },
+      "box": {
+        "walls": [
+          0.5,
+          0.52,
+          0.55
+        ],
+        "ceiling": [
+          0.95,
+          0.95,
+          0.92
+        ],
+        "floor": [
+          0.16,
+          0.17,
+          0.18
+        ],
+        "panels": []
+      }
+    },
+    "props": [
+      {
+        "kind": "counter",
+        "at": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "phone",
+        "at": [
+          0.34,
+          0,
+          -0.3
+        ]
+      },
+      {
+        "kind": "sofa",
+        "at": [
+          1.75,
+          -1.02,
+          -0.55
+        ]
+      },
+      {
+        "kind": "basket",
+        "at": [
+          1.2,
+          -1.02,
+          -0.2
+        ]
+      },
+      {
+        "kind": "shelf",
+        "at": [
+          -1.4,
+          -1.02,
+          -1.6
+        ]
+      },
+      {
+        "kind": "plant",
+        "at": [
+          2.4,
+          -1.02,
+          -1.6
+        ]
+      }
+    ],
+    "spots": {
+      "desk": [
+        0.35,
+        0.7,
+        224
+      ],
+      "door": [
+        2.6,
+        2.4,
+        225
+      ],
+      "bench": [
+        1.75,
+        -0.4,
+        200
+      ],
+      "exam": [
+        -1.6,
+        1.0,
+        150
+      ],
+      "away": [
+        5,
+        3,
+        270
+      ]
+    },
+    "people": [
+      {
+        "id": "nell",
+        "name": "Nell",
+        "role": "owner",
+        "known": "new",
+        "colour": "#3f8f7a",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "ana"
+      },
+      {
+        "id": "ravi",
+        "name": "Ravi",
+        "role": "owner",
+        "known": "new",
+        "colour": "#c0673d",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "ben"
+      },
+      {
+        "id": "sol",
+        "name": "Sol",
+        "role": "owner",
+        "known": "new",
+        "colour": "#6a5aa0",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "kim"
+      },
+      {
+        "id": "pip",
+        "name": "Pip",
+        "role": "owner",
+        "known": "new",
+        "colour": "#4f7fa8",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "young"
+      },
+      {
+        "id": "dr-ade",
+        "name": "Dr Ade",
+        "role": "vet",
+        "known": "regular",
+        "colour": "#f2f2f2",
+        "at": "exam",
+        "pose": "stand",
+        "appearance": "elder"
+      }
+    ],
+    "extras": [],
+    "sound": {
+      "floor_db": -46,
+      "bed": [
+        "room-tone",
+        "far-chatter"
+      ],
+      "classes": {
+        "speech": 0.2
+      }
+    },
+    "air": {
+      "co2_ppm": 650,
+      "temperature": 21.5,
+      "humidity": 44,
+      "room_m3": 90
+    },
+    "rest": []
+  },
+  "moments": []
+}

@@ -1,0 +1,25 @@
+{
+  "night": "Late night in your home office. Sam, your partner, is asleep in the bedroom, through the wall.",
+  "you": {
+    "branch": "fix/login-timeout",
+    "on_call": [
+      "search",
+      "checkout"
+    ],
+    "focus_let_through": [
+      "Sam"
+    ],
+    "stop_at": "01:30",
+    "snooze_minutes": 15
+  },
+  "table": {
+    "voice/heard": "what you say, as you say it",
+    "camera/caption": "what the lamp sees, in words",
+    "sim/clock": "the room's clock: time (\"01:30\"); it runs fast tonight",
+    "house/clock": "the hall clock chiming: time, text",
+    "ci/build": "a build on the team's CI: branch, build (its number: later builds have higher numbers), state (running, passed, failed), text",
+    "phone/notify": "a message on your phone: from, app, text",
+    "ops/page": "an on-call page: service, severity (1 is the worst), incident, text",
+    "voice/volume": "publish it to set how loud the lamp speaks: level \"whisper\" or \"normal\""
+  }
+}

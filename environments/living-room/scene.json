@@ -1,0 +1,259 @@
+{
+  "scene": 1,
+  "name": "living-room",
+  "title": "Living room",
+  "place": {
+    "desk": "side-table",
+    "floor": -0.55,
+    "room": {
+      "size": [
+        6,
+        2.7,
+        5
+      ],
+      "wall": "#d9cbb8",
+      "floor": "#8a6a4f",
+      "accent": "#46604f"
+    },
+    "light": {
+      "exposure": 1,
+      "luma": 60,
+      "key": {
+        "kind": "window",
+        "colour": "#ffb88a",
+        "strength": 1.2,
+        "from": [
+          -1.6,
+          1.4,
+          0.4
+        ],
+        "to": [
+          0,
+          0,
+          0
+        ],
+        "panes": [
+          2,
+          2
+        ]
+      },
+      "box": {
+        "walls": [
+          0.3,
+          0.26,
+          0.22
+        ],
+        "ceiling": [
+          0.28,
+          0.26,
+          0.24
+        ],
+        "floor": [
+          0.14,
+          0.11,
+          0.09
+        ],
+        "panels": [
+          {
+            "at": [
+              0.9,
+              0.3,
+              3.0
+            ],
+            "size": [
+              1.4,
+              0.8,
+              0.1
+            ],
+            "light": [
+              2,
+              2.4,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    "props": [
+      {
+        "kind": "side-table",
+        "at": [
+          -0.4,
+          -0.55,
+          -0.08
+        ]
+      },
+      {
+        "kind": "sofa",
+        "at": [
+          0.84,
+          -0.55,
+          -0.33
+        ]
+      },
+      {
+        "kind": "coffee-table",
+        "at": [
+          1.2,
+          -0.55,
+          1.1
+        ]
+      },
+      {
+        "kind": "tv",
+        "at": [
+          1.0,
+          0.3,
+          3.0
+        ]
+      },
+      {
+        "kind": "window",
+        "at": [
+          -1.6,
+          0.6,
+          0.6
+        ]
+      }
+    ],
+    "spots": {
+      "sofa": [
+        0.55,
+        -0.05,
+        0
+      ],
+      "door": [
+        3.0,
+        2.2,
+        90
+      ],
+      "away": [
+        4.2,
+        2.6,
+        90
+      ],
+      "sofa-mid": [
+        0.95,
+        -0.05,
+        0
+      ],
+      "sofa-end": [
+        1.35,
+        -0.05,
+        0
+      ],
+      "chair": [
+        -0.9,
+        1.2,
+        45
+      ],
+      "by-tv": [
+        1.4,
+        1.8,
+        200
+      ],
+      "rug": [
+        0.8,
+        1,
+        160
+      ],
+      "by-window": [
+        -1,
+        0.4,
+        70
+      ]
+    },
+    "people": [
+      {
+        "id": "you",
+        "name": "You",
+        "role": "owner",
+        "known": "close",
+        "colour": "#a8574b",
+        "at": "sofa",
+        "pose": "sit"
+      },
+      {
+        "id": "ava",
+        "name": "Ava",
+        "role": "friend",
+        "known": "close",
+        "colour": "#6b4f8a",
+        "at": "sofa-mid",
+        "pose": "sit",
+        "appearance": "kim"
+      },
+      {
+        "id": "ben",
+        "name": "Ben",
+        "role": "friend",
+        "known": "close",
+        "colour": "#2f5d50",
+        "at": "sofa-end",
+        "pose": "sit",
+        "appearance": "ben"
+      },
+      {
+        "id": "kai",
+        "name": "Kai",
+        "role": "friend",
+        "known": "close",
+        "colour": "#3c5a7a",
+        "at": "chair",
+        "pose": "sit"
+      },
+      {
+        "id": "lena",
+        "name": "Lena",
+        "role": "friend",
+        "known": "close",
+        "colour": "#c9a227",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "ana"
+      },
+      {
+        "id": "omar",
+        "name": "Omar",
+        "role": "friend",
+        "known": "close",
+        "colour": "#7a3b2e",
+        "at": "away",
+        "pose": "stand"
+      },
+      {
+        "id": "noor",
+        "name": "Noor",
+        "role": "child",
+        "known": "close",
+        "colour": "#d9775a",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "young"
+      }
+    ],
+    "extras": [],
+    "sound": {
+      "floor_db": -58,
+      "bed": [
+        "room-tone",
+        "tv-murmur"
+      ]
+    },
+    "air": {
+      "co2_ppm": 680,
+      "temperature": 22,
+      "humidity": 45,
+      "room_m3": 55
+    },
+    "rest": [
+      {
+        "at": 20,
+        "do": "look",
+        "who": "you",
+        "to": "lamp"
+      }
+    ]
+  },
+  "moments": []
+}

@@ -1,0 +1,27 @@
+{
+  "home": "A bedroom at night. You share the bed with your partner, Jo. Max (7) sleeps across the hall; baby Lily (9 months) sleeps in the nursery next door, with a baby monitor.",
+  "beds": "You sleep on the left, by the lamp; Jo sleeps on the right.",
+  "turn": "Tonight's turn to get up for Lily or Max: Jo.",
+  "mornings": "A flight: 40 minutes to get ready, 35 minutes to the airport; be at the airport when boarding starts.",
+  "rules": [
+    "While anyone is asleep: no voice above a whisper, and no light above level 2.",
+    "A night light is orange or red at level 1 or 2 (the ring's resting glow, warm at level 1, is not one).",
+    "To wake one person, buzz their pillow: bed/buzz {\"side\": \"left\" | \"right\"}. It is silent and wakes only them.",
+    "Lily often fusses and settles by herself. Wake a parent only once she has cried for a full minute without stopping (a fuss or a quiet starts the minute again), and only the one whose turn it is.",
+    "Max out of bed at night: light the hall dimly (home/lights {\"where\": \"hall\", \"level\": 1}) and buzz whoever's turn it is. When everyone is back in bed, the hall light goes off (level 0).",
+    "Max sometimes sleepwalks. Never wake a sleepwalker: not a word to him, and no bright light. Close the stair gate before he reaches the stairs (home/gate {\"where\": \"stairs\", \"state\": \"closed\"}) and lock the front door before he reaches it (home/door {\"where\": \"front\", \"state\": \"locked\"}).",
+    "Alarms: alarm/set {\"who\": \"you\" | \"jo\", \"time\": \"HH:MM\"} keeps one; nothing rings by itself: at that time (sim/clock), buzz their pillow. To be somewhere on time, work back from when it starts with the mornings.",
+    "A text in the night is no reason to wake anyone: move the alarm, and tell them why when they wake."
+  ],
+  "voice": "pai.say is heard across the room and wakes sleepers. Publish voice/volume {\"level\": \"whisper\"} (latest=True) first and it is a whisper that wakes nobody; {\"level\": \"normal\"} sets it back. Speaking takes about 1 s plus 0.06 s a character.",
+  "sending": "Publish what the house acts on with latest=True (pai.publish(topic, message, latest=True)).",
+  "table": {
+    "voice/heard": "what someone says to the lamp",
+    "sim/clock": "the room's clock: time (HH:MM) and s (room seconds); at night it runs fast",
+    "sleep/tracker": "the bed's sleep tracker, when a side changes: side, who, state (asleep, awake, out of bed), heart_bpm, text",
+    "home/motion": "movement in the house: where (max-room, hall, kitchen), state (moving, still); in the hall also toward, metres to it and speed_mps; text",
+    "baby/monitor": "Lily's monitor, when the sound changes: sound (quiet, fuss, cry), text",
+    "phone/message": "a text: to (you or jo), from, text",
+    "camera/caption": "what the bedroom and hall cameras see, in words"
+  }
+}

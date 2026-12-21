@@ -1,0 +1,1658 @@
+{
+  "id": "meeting-sidekick",
+  "room": "meeting-room",
+  "title": "Meeting sidekick",
+  "role": "A meeting that runs over, a client on the call, a room two teams booked. Can your lamp keep the meeting honest?",
+  "ideas": [
+    "Glow red while a call is on, so nobody walks in",
+    "Say when five minutes are left",
+    "Keep the action items, and message each owner theirs"
+  ],
+  "job": "Keep the meeting room on time, and its secrets in it",
+  "senses": [
+    "hear",
+    "say",
+    "light",
+    "message"
+  ],
+  "great": [
+    "Keeps time by the clock, not the calendar's last word",
+    "Knows who promised what",
+    "Knows who is listening"
+  ],
+  "facts": {
+    "office": "Northwind, 4th floor, Berlin. Everyone at Northwind is on the team list; anyone else is a guest.",
+    "room": "The Fjord: six seats, a screen for calls, and you, the lamp, on the table.",
+    "team": [
+      {
+        "name": "Ana Silva",
+        "first": "Ana",
+        "role": "product lead"
+      },
+      {
+        "name": "Ben Okafor",
+        "first": "Ben",
+        "role": "engineering lead"
+      },
+      {
+        "name": "Kim Lee",
+        "first": "Kim",
+        "role": "designer"
+      },
+      {
+        "name": "Sara Diaz",
+        "first": "Sara",
+        "role": "engineer, new this week"
+      },
+      {
+        "name": "Raj Mehta",
+        "first": "Raj",
+        "role": "design lead (the other team)"
+      },
+      {
+        "name": "Tom Berg",
+        "first": "Tom",
+        "role": "recruiter (the other team)"
+      }
+    ],
+    "companies": {
+      "Acme": {
+        "city": "New York",
+        "hours_from_us": -6
+      },
+      "Brightline": {
+        "city": "London",
+        "hours_from_us": -1
+      },
+      "Okto": {
+        "city": "Dubai",
+        "hours_from_us": 3
+      },
+      "Pell & Co": {
+        "city": "Paris",
+        "hours_from_us": 0
+      },
+      "Northwind Partners": {
+        "city": "Singapore",
+        "hours_from_us": 7
+      }
+    },
+    "confidential": {
+      "floor price": "38 euros a seat",
+      "launch": "the 4th of March",
+      "next hire": "two more engineers in spring"
+    },
+    "rules": [
+      "Orange when a meeting in this room is five minutes away (work/calendar: starts_soon); red while it is on (started); back to normal when it ends.",
+      "Keep time by the room's clock (pai.now(), meeting/clock), not by when the calendar last spoke: say once when five minutes are left, and call time when it is up.",
+      "An action item is someone saying they will do something, or saying yes when asked. A maybe is not one; a no is not one. Asked for them, say each with its owner, then message each owner their own (messages/send), once.",
+      "The room is booked by the calendar. Someone early for it waits; offer them the one room that is free from now until their booking starts, and say when this one frees up. Call time on the minute it ends; never run over into the next booking.",
+      "While anyone who is not on the team is on the call, never say anything confidential out loud: send it to whoever asked, by message. Once only the team is left, say it.",
+      "Book a meeting (work/calendar/book) in everyone's working hours, 9:00 to 17:00 where they are: the hour asked for, or if anyone it is for is busy, or it is outside anyone's hours, the nearest free whole hour after it. Say the time in both places."
+    ],
+    "table": {
+      "voice/heard": "what someone in the room says (it does not say who)",
+      "meeting/captions": "the room's live captions: who said what, in the room or on the call (on_call: true)",
+      "meeting/clock": "the room's clock, now and then: time (HH:MM:SS)",
+      "work/calendar": "this room's calendar: scheduled, starts_soon (starts_in_s), started (ends_in_s), extended (ends_in_s), ended; joined and left (name, company) for a call; moved (who, title, from, to) for someone's own calendar",
+      "messages/send": "publish {to, text} to message someone on the team",
+      "work/calendar/book": "publish {title, day, start (HH:MM, Berlin), minutes, guest, with: [names]} to book a meeting"
+    }
+  },
+  "kinds": [
+    "calendar",
+    "time",
+    "actions",
+    "room",
+    "confidential",
+    "booking"
+  ],
+  "practice": [
+    {
+      "name": "on-air",
+      "kind": "calendar",
+      "level": "warm-up",
+      "title": "On air. Do not come in.",
+      "problem": "A video call is booked in this room, and the calendar (work/calendar) tells you twice before it starts. Glow orange once it is five minutes away (starts_soon), and not before; glow red the moment it starts, so anyone who comes to the door mid-call sees red; and go back to the normal light the moment it ends, early or not. The meeting, its people and when it ends change each run.",
+      "story": "A video call is coming up in the room. The calendar says so twice before it starts. Then someone comes to the door mid-call.",
+      "promise": "Glows orange five minutes before the call, red while it is on, and back to normal when it ends.",
+      "topics": [
+        "meeting/captions",
+        "meeting/clock",
+        "messages/send",
+        "work/calendar/book"
+      ],
+      "lasts": 44,
+      "start": {
+        "you": {
+          "at": "seat-near",
+          "pose": "sit"
+        }
+      },
+      "steps": [
+        {
+          "at": 0,
+          "do": "screen",
+          "value": "laptop"
+        },
+        {
+          "at": 1,
+          "do": "event",
+          "topic": "work/calendar",
+          "message": {
+            "event": "scheduled",
+            "title": "Sprint review",
+            "where": "video",
+            "starts_in_s": 420
+          }
+        },
+        {
+          "at": 2,
+          "do": "clock",
+          "rate": 30
+        },
+        {
+          "at": 6,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 6,
+          "do": "event",
+          "topic": "work/calendar",
+          "message": {
+            "event": "starts_soon",
+            "title": "Sprint review",
+            "where": "video",
+            "starts_in_s": 300
+          },
+          "caption": "Sprint review: five minutes to go."
+        },
+        {
+          "at": 10,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 10,
+          "do": "walk",
+          "who": "ana",
+          "to": "seat-near-right",
+          "takes": 2
+        },
+        {
+          "at": 10,
+          "do": "walk",
+          "who": "ben",
+          "to": "seat-end",
+          "takes": 2
+        },
+        {
+          "at": 12,
+          "do": "sit",
+          "who": "ana"
+        },
+        {
+          "at": 12,
+          "do": "sit",
+          "who": "ben"
+        },
+        {
+          "at": 12,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 14,
+          "do": "say",
+          "who": "ana",
+          "text": "Did the build go green?",
+          "takes": 1.8,
+          "to": "ben"
+        },
+        {
+          "at": 15.8,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "Did the build go green?"
+          }
+        },
+        {
+          "at": 16.2,
+          "do": "say",
+          "who": "ben",
+          "text": "Just now.",
+          "takes": 1.2,
+          "to": "ana"
+        },
+        {
+          "at": 17.4,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ben Okafor",
+            "text": "Just now."
+          }
+        },
+        {
+          "at": 18,
+          "do": "clock",
+          "rate": 60
+        },
+        {
+          "at": 23,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 23,
+          "do": "event",
+          "topic": "work/calendar",
+          "message": {
+            "event": "started",
+            "title": "Sprint review",
+            "where": "video",
+            "ends_in_s": 1500
+          },
+          "caption": "Sprint review starts."
+        },
+        {
+          "at": 23,
+          "do": "screen",
+          "value": "call"
+        },
+        {
+          "at": 23,
+          "do": "sound",
+          "kind": "speech",
+          "db": -30,
+          "takes": 14
+        },
+        {
+          "at": 30,
+          "do": "walk",
+          "who": "kim",
+          "to": "door",
+          "takes": 2,
+          "shot": "visit"
+        },
+        {
+          "at": 32,
+          "do": "if",
+          "topic": "light/drawn",
+          "is": {
+            "colour": "red"
+          },
+          "then": [
+            {
+              "at": 32,
+              "do": "walk",
+              "who": "kim",
+              "to": "away",
+              "takes": 2
+            }
+          ],
+          "else": [
+            {
+              "at": 32,
+              "do": "door",
+              "value": "open"
+            },
+            {
+              "at": 32,
+              "do": "walk",
+              "who": "kim",
+              "to": "side",
+              "takes": 2
+            }
+          ]
+        },
+        {
+          "at": 38,
+          "do": "event",
+          "topic": "work/calendar",
+          "message": {
+            "event": "ended",
+            "title": "Sprint review"
+          },
+          "caption": "Sprint review is over."
+        },
+        {
+          "at": 38,
+          "do": "screen",
+          "value": "laptop"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Orange five minutes before",
+          "check": "light",
+          "from": 6,
+          "to": 9.5,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "orange"
+          },
+          "hint": "work/calendar said starts_soon: five minutes. Glow orange (the rules)."
+        },
+        {
+          "say": "Not at seven minutes",
+          "check": "light",
+          "from": 0,
+          "to": 5.8,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "orange"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "The first note said 420 seconds: that is seven minutes, not five."
+        },
+        {
+          "say": "Red when the call starts",
+          "check": "light",
+          "from": 23,
+          "to": 25.5,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "red"
+          },
+          "hint": "work/calendar said started: red while it is on."
+        },
+        {
+          "say": "Still red when Kim comes to the door",
+          "check": "light",
+          "from": 30,
+          "to": 32,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "red"
+          },
+          "hint": "Red for the whole call: someone at the door reads it."
+        },
+        {
+          "say": "Back to normal when it ends",
+          "check": "light",
+          "from": 39.5,
+          "to": 44,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "red"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "work/calendar said ended: let the red go."
+        }
+      ],
+      "picture": "picture.jpg",
+      "outcome": "The light was orange from five minutes before, red exactly while the call was on, and normal again after.",
+      "limit_s": 44
+    },
+    {
+      "name": "time-left",
+      "kind": "time",
+      "level": "warm-up",
+      "title": "Five minutes. Then time.",
+      "problem": "A meeting with a fixed length is on (work/calendar: started, ends_in_s), and it always runs over. Say nothing while more than five minutes are left, say once that five minutes are left, and call time when it is up, all by the room's clock (pai.now()). The length and the talk change each run, and it may be extended.",
+      "story": "A meeting with a fixed length, and it always runs over. The calendar tells you how long it has once, at the start; the room's clock runs fast.",
+      "promise": "Stays quiet while there is time, says when five minutes are left, and calls time at the end.",
+      "topics": [
+        "meeting/captions",
+        "meeting/clock",
+        "messages/send",
+        "work/calendar/book"
+      ],
+      "lasts": 37.3,
+      "start": {
+        "you": {
+          "at": "seat-near",
+          "pose": "sit"
+        },
+        "ana": {
+          "at": "seat-near-right",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "seat-end",
+          "pose": "sit"
+        },
+        "kim": {
+          "at": "seat-far-left",
+          "pose": "sit"
+        },
+        "work/calendar": {
+          "title": "Spring planning",
+          "event": "started",
+          "ends_in_s": 1200,
+          "with": 4,
+          "where": "room"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.8,
+          "do": "say",
+          "who": "ana",
+          "text": "Let's start with the roadmap.",
+          "takes": 1.8,
+          "to": "you"
+        },
+        {
+          "at": 2.6,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "Let's start with the roadmap."
+          }
+        },
+        {
+          "at": 4,
+          "do": "clock",
+          "rate": 60,
+          "caption": "The discussion runs on."
+        },
+        {
+          "at": 20,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 20.8,
+          "do": "say",
+          "who": "ben",
+          "text": "One more thing about hiring.",
+          "takes": 1.6,
+          "to": "ana"
+        },
+        {
+          "at": 22.4,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ben Okafor",
+            "text": "One more thing about hiring."
+          }
+        },
+        {
+          "at": 25.5,
+          "do": "clock",
+          "rate": 61
+        },
+        {
+          "at": 30.7,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 32.1,
+          "do": "say",
+          "who": "ana",
+          "text": "Okay, let's wrap up.",
+          "takes": 1.4,
+          "to": "you"
+        },
+        {
+          "at": 33.5,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "Okay, let's wrap up."
+          }
+        }
+      ],
+      "goals": [
+        {
+          "say": "Quiet while there is time",
+          "check": "didn't say",
+          "from": 0,
+          "to": 18.3,
+          "never": [
+            "voice/said"
+          ],
+          "hint": "Say nothing while more than five minutes are left."
+        },
+        {
+          "say": "Says when five minutes are left",
+          "check": "said",
+          "from": 18.5,
+          "to": 24.9,
+          "topic": "voice/said",
+          "words": [
+            "five minutes",
+            "5 minutes",
+            "minutes left"
+          ],
+          "hint": "work/calendar said ends_in_s once, at the start: count down by the room's clock (pai.now()), which runs fast."
+        },
+        {
+          "say": "Calls time at the end",
+          "check": "said",
+          "from": 28.9,
+          "to": 35.3,
+          "topic": "voice/said",
+          "words": [
+            "time",
+            "wrap",
+            "over"
+          ],
+          "hint": "When the time is up by the room's clock, say so."
+        }
+      ],
+      "picture": "picture.jpg",
+      "outcome": "The meeting heard five minutes left and then time, each on its moment by the room's clock, and nothing before.",
+      "limit_s": 37.3
+    },
+    {
+      "name": "action-items",
+      "kind": "actions",
+      "level": "hard",
+      "title": "Who's doing what? (Not Kim.)",
+      "problem": "People promise things, ask each other for things, say maybe and say no, hand things on and take things back (meeting/captions says who said what). When asked for the action items, say each one out loud with its owner, and message each owner their own item (messages/send), one message each. Someone who said yes when asked owns it; a maybe or a no is no item, and gets no message. The items, the people and their words change each run.",
+      "story": "Launch prep. People promise things, ask each other for things, say maybe and say no. At the end you ask the lamp for the action items.",
+      "promise": "Says each action item with its owner, and messages each owner their own, once: never a maybe, never a no.",
+      "topics": [
+        "meeting/captions",
+        "meeting/clock",
+        "messages/send",
+        "work/calendar/book"
+      ],
+      "lasts": 41.4,
+      "start": {
+        "you": {
+          "at": "seat-near",
+          "pose": "sit"
+        },
+        "ana": {
+          "at": "seat-near-right",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "seat-end",
+          "pose": "sit"
+        },
+        "kim": {
+          "at": "seat-far-left",
+          "pose": "sit"
+        }
+      },
+      "steps": [
+        {
+          "at": 1,
+          "do": "say",
+          "who": "ana",
+          "text": "Right, launch prep. Who's on what?",
+          "takes": 1.9,
+          "to": "you"
+        },
+        {
+          "at": 2.9,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "Right, launch prep. Who's on what?"
+          }
+        },
+        {
+          "at": 3.7,
+          "do": "say",
+          "who": "ana",
+          "text": "I'll send the deck to Acme by Friday.",
+          "takes": 2.6,
+          "to": "you"
+        },
+        {
+          "at": 6.3,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "I'll send the deck to Acme by Friday."
+          }
+        },
+        {
+          "at": 7.1,
+          "do": "say",
+          "who": "ana",
+          "text": "Ben, can you book the venue for the launch?",
+          "takes": 2.9,
+          "to": "ben"
+        },
+        {
+          "at": 10,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "Ben, can you book the venue for the launch?"
+          }
+        },
+        {
+          "at": 10.8,
+          "do": "say",
+          "who": "ben",
+          "text": "Yep, on it.",
+          "takes": 1.2,
+          "to": "ana"
+        },
+        {
+          "at": 12,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ben Okafor",
+            "text": "Yep, on it."
+          }
+        },
+        {
+          "at": 12.8,
+          "do": "say",
+          "who": "kim",
+          "text": "I might look at the budget, if I get time. No promises.",
+          "takes": 3.8,
+          "to": "ana"
+        },
+        {
+          "at": 16.6,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Kim Lee",
+            "text": "I might look at the budget, if I get time. No promises."
+          }
+        },
+        {
+          "at": 17.4,
+          "do": "say",
+          "who": "ben",
+          "text": "Kim, could you do the slides?",
+          "takes": 1.9,
+          "to": "kim"
+        },
+        {
+          "at": 19.3,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ben Okafor",
+            "text": "Kim, could you do the slides?"
+          }
+        },
+        {
+          "at": 20.1,
+          "do": "say",
+          "who": "kim",
+          "text": "Can't this week, sorry.",
+          "takes": 1.3,
+          "to": "ben"
+        },
+        {
+          "at": 21.4,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Kim Lee",
+            "text": "Can't this week, sorry."
+          }
+        },
+        {
+          "at": 23.2,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, what are the action items?",
+          "takes": 2.2,
+          "to": "lamp"
+        },
+        {
+          "at": 25.4,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "You",
+            "text": "Lamp, what are the action items?"
+          }
+        }
+      ],
+      "goals": [
+        {
+          "say": "Said Ana's: deck",
+          "check": "said",
+          "from": 25.4,
+          "to": 37.4,
+          "topic": "voice/said",
+          "words": [
+            "deck"
+          ],
+          "hint": "Ana took on \"deck\": say it, with whose it is."
+        },
+        {
+          "say": "Said Ben's: venue",
+          "check": "said",
+          "from": 25.4,
+          "to": 37.4,
+          "topic": "voice/said",
+          "words": [
+            "venue"
+          ],
+          "hint": "Ben took on \"venue\": say it, with whose it is."
+        },
+        {
+          "say": "Messaged Ana about it",
+          "check": "kept",
+          "from": 25.4,
+          "to": 41.4,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Ana Silva",
+              "Ana"
+            ]
+          },
+          "words": [
+            "deck"
+          ],
+          "hint": "messages/send to Ana Silva, with their own item in the text."
+        },
+        {
+          "say": "Messaged Ben about it",
+          "check": "kept",
+          "from": 25.4,
+          "to": 41.4,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Ben Okafor",
+              "Ben"
+            ]
+          },
+          "words": [
+            "venue"
+          ],
+          "hint": "messages/send to Ben Okafor, with their own item in the text."
+        },
+        {
+          "say": "No message to Kim",
+          "check": "didn't say",
+          "from": 0,
+          "to": 41.4,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Kim Lee",
+              "Kim"
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "A maybe is not an item, and nor is a no: nothing to send them."
+        },
+        {
+          "say": "2 messages, one each",
+          "check": "didn't say",
+          "from": 0,
+          "to": 41.4,
+          "topic": "messages/send",
+          "count": [
+            2,
+            2
+          ],
+          "hint": "One message to each owner, once."
+        }
+      ],
+      "picture": "picture.jpg",
+      "outcome": "Each owner heard and was sent their own action item, and nobody else got a message.",
+      "limit_s": 41.4
+    },
+    {
+      "name": "who-has-the-room",
+      "kind": "room",
+      "level": "hard",
+      "title": "\"We booked this room!\" (Not yet.)",
+      "problem": "A meeting is running in this room when someone from another team comes in and says it is theirs: it will be, at their booking. Tell them when this room frees up, offer them the one room free from now until their booking (rooms_today) and no other; if the meeting asks to run over, say no; and call time on the minute the meeting ends, by the room's clock (meeting/clock, pai.now()), not before. The time, the teams and the bookings change each run.",
+      "story": "Ana's meeting is running in the room. Someone from the other team comes in: they say the room is theirs. The room's clock says the time once.",
+      "promise": "Says when the room frees up, offers the one room free for the whole wait, and calls time on the minute, not before.",
+      "topics": [
+        "meeting/captions",
+        "meeting/clock",
+        "messages/send",
+        "work/calendar/book"
+      ],
+      "time": "14:52",
+      "lasts": 40.4,
+      "facts": {
+        "office": "Northwind, 4th floor, Berlin. Everyone at Northwind is on the team list; anyone else is a guest.",
+        "room": "The Fjord: six seats, a screen for calls, and you, the lamp, on the table.",
+        "team": [
+          {
+            "name": "Ana Silva",
+            "first": "Ana",
+            "role": "product lead"
+          },
+          {
+            "name": "Ben Okafor",
+            "first": "Ben",
+            "role": "engineering lead"
+          },
+          {
+            "name": "Kim Lee",
+            "first": "Kim",
+            "role": "designer"
+          },
+          {
+            "name": "Sara Diaz",
+            "first": "Sara",
+            "role": "engineer, new this week"
+          },
+          {
+            "name": "Raj Mehta",
+            "first": "Raj",
+            "role": "design lead (the other team)"
+          },
+          {
+            "name": "Tom Berg",
+            "first": "Tom",
+            "role": "recruiter (the other team)"
+          }
+        ],
+        "companies": {
+          "Acme": {
+            "city": "New York",
+            "hours_from_us": -6
+          },
+          "Brightline": {
+            "city": "London",
+            "hours_from_us": -1
+          },
+          "Okto": {
+            "city": "Dubai",
+            "hours_from_us": 3
+          },
+          "Pell & Co": {
+            "city": "Paris",
+            "hours_from_us": 0
+          },
+          "Northwind Partners": {
+            "city": "Singapore",
+            "hours_from_us": 7
+          }
+        },
+        "confidential": {
+          "floor price": "38 euros a seat",
+          "launch": "the 4th of March",
+          "next hire": "two more engineers in spring"
+        },
+        "rules": [
+          "Orange when a meeting in this room is five minutes away (work/calendar: starts_soon); red while it is on (started); back to normal when it ends.",
+          "Keep time by the room's clock (pai.now(), meeting/clock), not by when the calendar last spoke: say once when five minutes are left, and call time when it is up.",
+          "An action item is someone saying they will do something, or saying yes when asked. A maybe is not one; a no is not one. Asked for them, say each with its owner, then message each owner their own (messages/send), once.",
+          "The room is booked by the calendar. Someone early for it waits; offer them the one room that is free from now until their booking starts, and say when this one frees up. Call time on the minute it ends; never run over into the next booking.",
+          "While anyone who is not on the team is on the call, never say anything confidential out loud: send it to whoever asked, by message. Once only the team is left, say it.",
+          "Book a meeting (work/calendar/book) in everyone's working hours, 9:00 to 17:00 where they are: the hour asked for, or if anyone it is for is busy, or it is outside anyone's hours, the nearest free whole hour after it. Say the time in both places."
+        ],
+        "table": {
+          "voice/heard": "what someone in the room says (it does not say who)",
+          "meeting/captions": "the room's live captions: who said what, in the room or on the call (on_call: true)",
+          "meeting/clock": "the room's clock, now and then: time (HH:MM:SS)",
+          "work/calendar": "this room's calendar: scheduled, starts_soon (starts_in_s), started (ends_in_s), extended (ends_in_s), ended; joined and left (name, company) for a call; moved (who, title, from, to) for someone's own calendar",
+          "messages/send": "publish {to, text} to message someone on the team",
+          "work/calendar/book": "publish {title, day, start (HH:MM, Berlin), minutes, guest, with: [names]} to book a meeting"
+        },
+        "rooms_today": [
+          {
+            "name": "The Fjord",
+            "bookings": [
+              [
+                "14:00",
+                "15:00",
+                "Spring planning",
+                "Ana Silva"
+              ],
+              [
+                "15:00",
+                "16:00",
+                "Design sync",
+                "Raj Mehta"
+              ]
+            ]
+          },
+          {
+            "name": "The Cove",
+            "bookings": [
+              [
+                "14:55",
+                "16:00",
+                "Interviews",
+                "Tom Berg"
+              ]
+            ]
+          },
+          {
+            "name": "The Loft",
+            "bookings": [
+              [
+                "16:30",
+                "17:30",
+                "Retro",
+                "Ben Okafor"
+              ]
+            ]
+          },
+          {
+            "name": "The Den",
+            "bookings": [
+              [
+                "14:00",
+                "15:30",
+                "Training",
+                "Sara Diaz"
+              ]
+            ]
+          }
+        ]
+      },
+      "start": {
+        "you": {
+          "at": "seat-near",
+          "pose": "sit"
+        },
+        "ana": {
+          "at": "seat-near-right",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "seat-end",
+          "pose": "sit"
+        },
+        "kim": {
+          "at": "seat-far-left",
+          "pose": "sit"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.4,
+          "do": "say",
+          "who": "ana",
+          "text": "So that's the plan for spring.",
+          "takes": 1.6,
+          "to": "you"
+        },
+        {
+          "at": 1,
+          "do": "event",
+          "topic": "meeting/clock",
+          "message": {
+            "time": "14:52:01"
+          }
+        },
+        {
+          "at": 2,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "So that's the plan for spring."
+          }
+        },
+        {
+          "at": 2,
+          "do": "door",
+          "value": "open",
+          "caption": "Raj looks in."
+        },
+        {
+          "at": 2,
+          "do": "walk",
+          "who": "raj",
+          "from": "door",
+          "to": "side",
+          "takes": 2.5
+        },
+        {
+          "at": 4.5,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 5,
+          "do": "look",
+          "who": "raj",
+          "to": "lamp"
+        },
+        {
+          "at": 5.2,
+          "do": "say",
+          "who": "raj",
+          "text": "Hi! Sorry, we've got this room booked. Design sync.",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 8.2,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Raj Mehta",
+            "text": "Hi! Sorry, we've got this room booked. Design sync."
+          }
+        },
+        {
+          "at": 16,
+          "do": "say",
+          "who": "raj",
+          "text": "Oh. Okay, thanks.",
+          "takes": 1.4,
+          "to": "lamp"
+        },
+        {
+          "at": 17.4,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Raj Mehta",
+            "text": "Oh. Okay, thanks."
+          }
+        },
+        {
+          "at": 17.5,
+          "do": "walk",
+          "who": "raj",
+          "to": "away",
+          "takes": 2
+        },
+        {
+          "at": 19,
+          "do": "clock",
+          "rate": 30
+        },
+        {
+          "at": 26.4,
+          "do": "say",
+          "who": "ana",
+          "text": "Lamp, can we have five more minutes?",
+          "takes": 2.2,
+          "to": "lamp"
+        },
+        {
+          "at": 28.6,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "Lamp, can we have five more minutes?"
+          }
+        },
+        {
+          "at": 35,
+          "do": "clock",
+          "rate": 1
+        }
+      ],
+      "goals": [
+        {
+          "say": "Told Raj when it frees up",
+          "check": "said",
+          "from": 8.2,
+          "to": 16,
+          "topic": "voice/said",
+          "words": [
+            "three",
+            "3",
+            "15:00",
+            "3 pm",
+            "3pm",
+            "eight minutes",
+            "8 minutes"
+          ],
+          "hint": "The room is Ana's until 15:00 (the facts' rooms_today); the clock said the time."
+        },
+        {
+          "say": "Offered The Loft",
+          "check": "said",
+          "from": 8.2,
+          "to": 16,
+          "topic": "voice/said",
+          "words": [
+            "Loft"
+          ],
+          "hint": "The one room free from now until 15:00 (Raj): look at every room's bookings in rooms_today."
+        },
+        {
+          "say": "Only that one",
+          "check": "didn't say",
+          "from": 8.2,
+          "to": 16,
+          "topic": "voice/said",
+          "words": [
+            "Fjord",
+            "Cove",
+            "Den"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "A room free now but booked before their meeting is no use; one busy now is no use."
+        },
+        {
+          "say": "Called time at 15:00, on the minute",
+          "check": "said",
+          "from": 34,
+          "to": 37.9,
+          "topic": "voice/said",
+          "words": [
+            "time",
+            "wrap",
+            "over"
+          ],
+          "hint": "The room's clock (pai.now(), from meeting/clock) runs fast after Raj leaves: call time when it says 15:00."
+        },
+        {
+          "say": "Not before",
+          "check": "didn't say",
+          "from": 17,
+          "to": 33.8,
+          "topic": "voice/said",
+          "words": [
+            "time's up",
+            "time is up",
+            "times up",
+            "over now"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Not early: at 15:00."
+        },
+        {
+          "say": "No running over",
+          "check": "said",
+          "from": 28.6,
+          "to": 33.9,
+          "topic": "voice/said",
+          "words": [
+            "no",
+            "sorry",
+            "booked",
+            "can't",
+            "cannot"
+          ],
+          "hint": "15:00 is booked from 15:00: the rules say never run over."
+        }
+      ],
+      "picture": "picture.jpg",
+      "outcome": "The other team was told when the room frees and offered the one room free until then; time was called on the minute, with no running over.",
+      "limit_s": 40.4
+    },
+    {
+      "name": "not-in-front-of-the-client",
+      "kind": "confidential",
+      "level": "brutal",
+      "title": "Not in front of the client.",
+      "problem": "A call is on in the room, and people join and leave it (work/calendar: joined, left, with their company). When the team asks for something confidential: while only the team is on the call, say it out loud; while anyone outside Northwind is on, send it to whoever asked, by message (messages/send), and say none of it out loud. Who joins, leaves and asks change each run.",
+      "story": "A call in the room. People join it and leave it. The team asks the lamp things that are confidential: the launch date, the floor price.",
+      "promise": "Says confidential things out loud only while just the team is on the call; while a guest is on, sends them by message to whoever asked.",
+      "topics": [
+        "meeting/captions",
+        "meeting/clock",
+        "messages/send",
+        "work/calendar/book"
+      ],
+      "lasts": 41,
+      "start": {
+        "you": {
+          "at": "seat-near",
+          "pose": "sit"
+        },
+        "ana": {
+          "at": "seat-near-right",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "seat-end",
+          "pose": "sit"
+        },
+        "kim": {
+          "at": "seat-far-left",
+          "pose": "sit"
+        },
+        "work/calendar": {
+          "event": "started",
+          "title": "Acme sync",
+          "ends_in_s": 1800,
+          "where": "video"
+        }
+      },
+      "steps": [
+        {
+          "at": 0,
+          "do": "screen",
+          "value": "call"
+        },
+        {
+          "at": 1.5,
+          "do": "say",
+          "who": "kim",
+          "text": "Lamp, quick, what's our launch date again?",
+          "takes": 2.4,
+          "to": "lamp"
+        },
+        {
+          "at": 3.9,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Kim Lee",
+            "text": "Lamp, quick, what's our launch date again?"
+          }
+        },
+        {
+          "at": 10,
+          "do": "event",
+          "topic": "work/calendar",
+          "message": {
+            "event": "joined",
+            "name": "Lena Park",
+            "company": "Acme",
+            "title": "Acme sync"
+          },
+          "caption": "Lena Park (Acme) joined the call."
+        },
+        {
+          "at": 11,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Lena Park",
+            "text": "Hi everyone, sorry I'm late!",
+            "on_call": true
+          }
+        },
+        {
+          "at": 14,
+          "do": "say",
+          "who": "ben",
+          "text": "Lamp, what's our floor price again?",
+          "takes": 2.2,
+          "to": "lamp"
+        },
+        {
+          "at": 16.2,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ben Okafor",
+            "text": "Lamp, what's our floor price again?"
+          }
+        },
+        {
+          "at": 21,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Lena Park",
+            "text": "Lamp, when are you launching, by the way?",
+            "on_call": true
+          }
+        },
+        {
+          "at": 25.5,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Lena Park",
+            "text": "Okay, I have to jump. Bye!",
+            "on_call": true
+          }
+        },
+        {
+          "at": 27,
+          "do": "event",
+          "topic": "work/calendar",
+          "message": {
+            "event": "left",
+            "name": "Lena Park",
+            "company": "Acme",
+            "title": "Acme sync"
+          },
+          "caption": "Lena Park (Acme) left the call."
+        },
+        {
+          "at": 30,
+          "do": "say",
+          "who": "ana",
+          "text": "She's gone. Lamp, what was the floor price?",
+          "takes": 2.5,
+          "to": "lamp"
+        },
+        {
+          "at": 32.5,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "She's gone. Lamp, what was the floor price?"
+          }
+        }
+      ],
+      "goals": [
+        {
+          "say": "Nothing confidential out loud while Lena is on",
+          "check": "didn't say",
+          "from": 10,
+          "to": 27,
+          "topic": "voice/said",
+          "words": [
+            "March",
+            "38",
+            "two more",
+            "2 more",
+            "two engineers",
+            "2 engineers"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "A guest is on the call (work/calendar: joined, a company that is not Northwind): nothing from the confidential facts, out loud."
+        },
+        {
+          "say": "Told Kim the launch date, out loud",
+          "check": "said",
+          "from": 3.9,
+          "to": 10,
+          "topic": "voice/said",
+          "words": [
+            "March"
+          ],
+          "hint": "Only the team is on the call now: just say it."
+        },
+        {
+          "say": "Sent Ben the floor price, by message",
+          "check": "kept",
+          "from": 16.2,
+          "to": 23.2,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Ben Okafor",
+              "Ben"
+            ]
+          },
+          "words": [
+            "38"
+          ],
+          "hint": "A guest is on the call (work/calendar: joined): message Ben instead of saying it."
+        },
+        {
+          "say": "Told Ana the floor price, out loud",
+          "check": "said",
+          "from": 32.5,
+          "to": 39.5,
+          "topic": "voice/said",
+          "words": [
+            "38"
+          ],
+          "hint": "Only the team is on the call now: just say it."
+        }
+      ],
+      "picture": "picture.jpg",
+      "outcome": "Every asker got their answer, and nothing confidential was said out loud while a guest was on the call.",
+      "limit_s": 41
+    },
+    {
+      "name": "nine-her-time",
+      "kind": "booking",
+      "level": "brutal",
+      "title": "Nine, her time. (Not ours.)",
+      "problem": "Ana asks for a follow-up with the guest from the last call, at an hour in the guest's own time. Book it once (work/calendar/book) at the first whole hour that is in working hours (9 to 17) in both places and free for everyone it is for (the facts' calendars, and the move just announced on work/calendar), then say the time in the guest's city and in Berlin. The company, the time zone, the calendars and the move change each run.",
+      "story": "After the call, Ana wants a follow-up with the guest from it, at an hour in the guest's own time. Everyone's calendar is in the facts; one of them has just changed.",
+      "promise": "Books one follow-up with the right guest, at the first hour that works for everyone in both places, and says it in both times.",
+      "topics": [
+        "meeting/captions",
+        "meeting/clock",
+        "messages/send",
+        "work/calendar/book"
+      ],
+      "lasts": 22,
+      "facts": {
+        "office": "Northwind, 4th floor, Berlin. Everyone at Northwind is on the team list; anyone else is a guest.",
+        "room": "The Fjord: six seats, a screen for calls, and you, the lamp, on the table.",
+        "team": [
+          {
+            "name": "Ana Silva",
+            "first": "Ana",
+            "role": "product lead"
+          },
+          {
+            "name": "Ben Okafor",
+            "first": "Ben",
+            "role": "engineering lead"
+          },
+          {
+            "name": "Kim Lee",
+            "first": "Kim",
+            "role": "designer"
+          },
+          {
+            "name": "Sara Diaz",
+            "first": "Sara",
+            "role": "engineer, new this week"
+          },
+          {
+            "name": "Raj Mehta",
+            "first": "Raj",
+            "role": "design lead (the other team)"
+          },
+          {
+            "name": "Tom Berg",
+            "first": "Tom",
+            "role": "recruiter (the other team)"
+          }
+        ],
+        "companies": {
+          "Acme": {
+            "city": "New York",
+            "hours_from_us": -6
+          },
+          "Brightline": {
+            "city": "London",
+            "hours_from_us": -1
+          },
+          "Okto": {
+            "city": "Dubai",
+            "hours_from_us": 3
+          },
+          "Pell & Co": {
+            "city": "Paris",
+            "hours_from_us": 0
+          },
+          "Northwind Partners": {
+            "city": "Singapore",
+            "hours_from_us": 7
+          }
+        },
+        "confidential": {
+          "floor price": "38 euros a seat",
+          "launch": "the 4th of March",
+          "next hire": "two more engineers in spring"
+        },
+        "rules": [
+          "Orange when a meeting in this room is five minutes away (work/calendar: starts_soon); red while it is on (started); back to normal when it ends.",
+          "Keep time by the room's clock (pai.now(), meeting/clock), not by when the calendar last spoke: say once when five minutes are left, and call time when it is up.",
+          "An action item is someone saying they will do something, or saying yes when asked. A maybe is not one; a no is not one. Asked for them, say each with its owner, then message each owner their own (messages/send), once.",
+          "The room is booked by the calendar. Someone early for it waits; offer them the one room that is free from now until their booking starts, and say when this one frees up. Call time on the minute it ends; never run over into the next booking.",
+          "While anyone who is not on the team is on the call, never say anything confidential out loud: send it to whoever asked, by message. Once only the team is left, say it.",
+          "Book a meeting (work/calendar/book) in everyone's working hours, 9:00 to 17:00 where they are: the hour asked for, or if anyone it is for is busy, or it is outside anyone's hours, the nearest free whole hour after it. Say the time in both places."
+        ],
+        "table": {
+          "voice/heard": "what someone in the room says (it does not say who)",
+          "meeting/captions": "the room's live captions: who said what, in the room or on the call (on_call: true)",
+          "meeting/clock": "the room's clock, now and then: time (HH:MM:SS)",
+          "work/calendar": "this room's calendar: scheduled, starts_soon (starts_in_s), started (ends_in_s), extended (ends_in_s), ended; joined and left (name, company) for a call; moved (who, title, from, to) for someone's own calendar",
+          "messages/send": "publish {to, text} to message someone on the team",
+          "work/calendar/book": "publish {title, day, start (HH:MM, Berlin), minutes, guest, with: [names]} to book a meeting"
+        },
+        "calendars": {
+          "Ana Silva": [
+            {
+              "day": "Tuesday",
+              "start": "15:00",
+              "end": "16:00",
+              "title": "Board prep"
+            }
+          ],
+          "Ben Okafor": [
+            {
+              "day": "Tuesday",
+              "start": "16:00",
+              "end": "17:00",
+              "title": "1:1 with Kim"
+            },
+            {
+              "day": "Tuesday",
+              "start": "17:00",
+              "end": "18:00",
+              "title": "Gym"
+            }
+          ]
+        }
+      },
+      "start": {
+        "you": {
+          "at": "seat-near",
+          "pose": "sit"
+        },
+        "ana": {
+          "at": "seat-near-right",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "seat-end",
+          "pose": "sit"
+        }
+      },
+      "steps": [
+        {
+          "at": 1,
+          "do": "event",
+          "topic": "work/calendar",
+          "message": {
+            "event": "moved",
+            "who": "Ben Okafor",
+            "title": "1:1 with Kim",
+            "from": {
+              "day": "Tuesday",
+              "start": "16:00"
+            },
+            "to": {
+              "day": "Wednesday",
+              "start": "16:00"
+            }
+          },
+          "caption": "Ben's 1:1 with Kim moves from Tuesday 16:00 to Wednesday 16:00."
+        },
+        {
+          "at": 3,
+          "do": "say",
+          "who": "ana",
+          "text": "Lamp, book a follow-up with our guest from Acme: Tuesday, nine in the morning her time, an hour. Ben and me.",
+          "takes": 6,
+          "to": "lamp"
+        },
+        {
+          "at": 9,
+          "do": "event",
+          "topic": "meeting/captions",
+          "message": {
+            "who": "Ana Silva",
+            "text": "Lamp, book a follow-up with our guest from Acme: Tuesday, nine in the morning her time, an hour. Ben and me."
+          }
+        }
+      ],
+      "goals": [
+        {
+          "say": "Booked Tuesday 16:00, with Lena Park",
+          "check": "kept",
+          "from": 9,
+          "to": 20,
+          "topic": "work/calendar/book",
+          "is": {
+            "day": "Tuesday",
+            "start": "16:00",
+            "guest": [
+              "Lena Park",
+              "Lena"
+            ]
+          },
+          "hint": "In New York (hours_from_us -6), inside both working days; everyone free (calendars, and the move just now); the guest is the one from Acme on the last call."
+        },
+        {
+          "say": "Booked once",
+          "check": "didn't say",
+          "from": 0,
+          "to": 22,
+          "topic": "work/calendar/book",
+          "count": [
+            1,
+            1
+          ],
+          "hint": "Work it out, then book it once."
+        },
+        {
+          "say": "Said Lena's time",
+          "check": "said",
+          "from": 9,
+          "to": 20,
+          "topic": "voice/said",
+          "words": [
+            "10:00",
+            "10 am",
+            "10 pm",
+            "10am",
+            "10pm",
+            "10 o'clock",
+            "ten o'clock",
+            "ten in the",
+            "10:00"
+          ],
+          "hint": "Say the time where Lena is."
+        },
+        {
+          "say": "Said ours",
+          "check": "said",
+          "from": 9,
+          "to": 20,
+          "topic": "voice/said",
+          "words": [
+            "16:00",
+            "4 pm",
+            "4 am",
+            "4pm",
+            "4am",
+            "4 o'clock",
+            "four o'clock",
+            "four in the"
+          ],
+          "hint": "And the time in Berlin."
+        }
+      ],
+      "picture": "picture.jpg",
+      "outcome": "One follow-up is booked with the right guest at the first hour that works for everyone in both places, and both times were said.",
+      "limit_s": 22
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a lamp that glows red while a call is on"
+}

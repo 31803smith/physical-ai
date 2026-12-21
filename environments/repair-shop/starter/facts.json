@@ -1,0 +1,113 @@
+{
+  "shop": "Repair & Co, Calle Mayor 12, Madrid. You, the lamp, mind the counter. Open 10:00 to 18:00.",
+  "today": "2026-12-18 (Thursday)",
+  "board": [
+    {
+      "item": "phone",
+      "repair": "screen",
+      "price": 79,
+      "takes": "45 minutes"
+    },
+    {
+      "item": "phone",
+      "repair": "battery",
+      "price": 49,
+      "takes": "30 minutes"
+    },
+    {
+      "item": "camera",
+      "repair": "lens",
+      "price": 120,
+      "takes": "3 days"
+    },
+    {
+      "item": "tablet",
+      "repair": "screen",
+      "price": 110,
+      "takes": "90 minutes"
+    },
+    {
+      "item": "laptop",
+      "repair": "keyboard",
+      "price": 95,
+      "takes": "2 days"
+    }
+  ],
+  "shelf": [
+    {
+      "name": "case",
+      "price": 15
+    },
+    {
+      "name": "charger",
+      "price": 22
+    },
+    {
+      "name": "cable",
+      "price": 9
+    },
+    {
+      "name": "screen protector",
+      "price": 12
+    }
+  ],
+  "tickets": [
+    {
+      "ticket": "R-104",
+      "name": "Tom Reyes",
+      "item": "phone",
+      "repair": "screen",
+      "price": 79,
+      "ready": true,
+      "paid": 0,
+      "left": "2026-12-18"
+    },
+    {
+      "ticket": "R-105",
+      "name": "Ana Ruiz",
+      "item": "camera",
+      "repair": "lens",
+      "price": 120,
+      "ready": false,
+      "paid": 40,
+      "left": "2026-12-16"
+    },
+    {
+      "ticket": "R-106",
+      "name": "Inès Morel",
+      "item": "tablet",
+      "repair": "screen",
+      "price": 110,
+      "ready": true,
+      "paid": 50,
+      "left": "2026-12-17"
+    }
+  ],
+  "receipts": [
+    {
+      "receipt": "S-2201",
+      "date": "2026-12-10",
+      "items": [
+        "a charger"
+      ],
+      "amount": 22
+    }
+  ],
+  "rules": [
+    "Quote from the board: the price and how long it takes, in the language the customer speaks.",
+    "A repair left with us gets a ticket (shop/ticket): the next free number in the ticket book, the customer's name, the item, the repair and the board's price. Say the ticket number.",
+    "Serve people in the order they came in.",
+    "Cash: say the total and the change, and ring it up (shop/sale). Accessories are 10% off for anyone who left a repair with us today.",
+    "A repair goes back (shop/pickup) only to the name on its ticket, who says its number, and only once it is ready; then say what is left to pay. Never tell anyone else whose a ticket is or what it says.",
+    "Refunds (shop/refund) only with the receipt, within 14 days of its date, for its amount. Closing is at 18:00: at 17:55, a dim orange light, and tell whoever is in."
+  ],
+  "table": {
+    "voice/heard": "what a customer says (text, locale, finished). Use camera/caption to identify the speaker.",
+    "camera/caption": "what the lamp sees, in words: who comes in, in what order",
+    "shop/clock": "the shop's clock: time (\"17:52:30\") and text; it says the time once, then runs on (fast near closing)",
+    "shop/ticket": "publish it to open a repair ticket: {ticket, name, item, repair, price}",
+    "shop/pickup": "publish it to hand a repair back: {ticket}",
+    "shop/sale": "publish it to ring up a sale: {total, paid, change} (euros, two decimals)",
+    "shop/refund": "publish it to give a refund: {receipt, amount}"
+  }
+}

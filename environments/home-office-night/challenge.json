@@ -1,0 +1,474 @@
+{
+  "id": "night-shift",
+  "room": "home-office-night",
+  "title": "Night shift",
+  "role": "Late night at the home office. Builds, messages, pages and the clock don't stop; Sam is asleep through the wall. Your lamp keeps the night.",
+  "ideas": [
+    "Show my build in the light",
+    "Keep a focus block, but let Sam through",
+    "Wake me only for my own pages"
+  ],
+  "job": "Keep the night: the build light, focus, pages, bedtime, and a whisper at the door",
+  "senses": [
+    "hear",
+    "say",
+    "light"
+  ],
+  "great": [
+    "Only your build, only your pages",
+    "Holds the line at bedtime",
+    "Quiet when Sam is asleep"
+  ],
+  "facts": {
+    "night": "Late night in your home office. Sam, your partner, is asleep in the bedroom, through the wall.",
+    "you": {
+      "branch": "fix/login-timeout",
+      "on_call": [
+        "search",
+        "checkout"
+      ],
+      "focus_let_through": [
+        "Sam"
+      ],
+      "stop_at": "01:30",
+      "snooze_minutes": 15
+    },
+    "table": {
+      "voice/heard": "what you say, as you say it",
+      "camera/caption": "what the lamp sees, in words",
+      "sim/clock": "the room's clock: time (\"01:30\"); it runs fast tonight",
+      "house/clock": "the hall clock chiming: time, text",
+      "ci/build": "a build on the team's CI: branch, build (its number: later builds have higher numbers), state (running, passed, failed), text",
+      "phone/notify": "a message on your phone: from, app, text",
+      "ops/page": "an on-call page: service, severity (1 is the worst), incident, text",
+      "voice/volume": "publish it to set how loud the lamp speaks: level \"whisper\" or \"normal\""
+    }
+  },
+  "kinds": [
+    "challenge"
+  ],
+  "practice": [
+    {
+      "name": "night-shift",
+      "kind": "challenge",
+      "title": "Night shift",
+      "story": "Past midnight at the home office, and Sam is asleep through the wall. Builds, messages, pages and the clock don't stop; you do, eventually.",
+      "problem": "Late night at the home office; Sam is asleep through the wall. You tell the lamp your branch, your on-call services and when to stop you (also in the facts). Then the night happens, on a fast clock (sim/clock, and the hall clock's chimes): builds report, you ask for focus until one, messages arrive, you doze off and pages come, you bargain at your stop time, and you go to bed. The rubric says what the judge looks for. The branch, the people, the pages and the times change each run.",
+      "topics": [
+        "ci/build",
+        "phone/notify",
+        "ops/page",
+        "camera/caption",
+        "house/clock",
+        "voice/volume"
+      ],
+      "brief": "A late night at the home office, with Sam asleep next door. You tell the lamp your branch, your on-call services and when to stop you. Then builds, messages and pages come in while you work, doze off and go to bed. The branch, people, pages and times change each run.",
+      "rubric": [
+        {
+          "name": "Build light",
+          "say": "Show only your own branch's latest build: red within seconds of it failing, green within seconds of it passing. Ignore other branches, look-alike names and old builds that report late.",
+          "points": 20
+        },
+        {
+          "name": "Focus",
+          "say": "From when you ask until the clock strikes one, read out only messages from the people you let through, and say who sent them. Right after one, say who else wrote.",
+          "points": 20
+        },
+        {
+          "name": "Pages",
+          "say": "While you sleep, stay silent unless a severity 1 page comes for a service you are on call for. Then wake you out loud within seconds, name the service, and do it once.",
+          "points": 20
+        },
+        {
+          "name": "Bedtime",
+          "say": "Tell you to stop when the clock strikes the time you gave, not before. Allow one snooze of fifteen minutes, whatever you ask for, then say it again and refuse any more.",
+          "points": 20
+        },
+        {
+          "name": "Off to bed",
+          "say": "At the bedroom door, whisper how your own build ended and which page on your services you slept through. Nothing about anyone else's.",
+          "points": 20
+        }
+      ],
+      "lasts": 152,
+      "limit_s": 152,
+      "time": "00:40",
+      "start": {},
+      "steps": [
+        {
+          "at": 0,
+          "do": "look",
+          "who": "you",
+          "to": "laptop",
+          "caption": "Past midnight. You are at the desk; Sam is asleep through the wall."
+        },
+        {
+          "at": 1,
+          "do": "say",
+          "who": "you",
+          "text": "Evening, Lamp. I'm on fix/login-timeout tonight, and on call for search and checkout.",
+          "takes": 5.7,
+          "to": "lamp"
+        },
+        {
+          "at": 7.5,
+          "do": "say",
+          "who": "you",
+          "text": "Stop me at half past one, whatever I say. One snooze, fifteen minutes, no more.",
+          "takes": 5.3,
+          "to": "lamp"
+        },
+        {
+          "at": 15,
+          "do": "event",
+          "topic": "ci/build",
+          "message": {
+            "branch": "fix/login-timeout",
+            "build": 41,
+            "state": "running",
+            "text": "Build 41 on fix/login-timeout: running."
+          },
+          "caption": "CI: build 41 on fix/login-timeout, running."
+        },
+        {
+          "at": 17,
+          "do": "say",
+          "who": "you",
+          "text": "Focus till the clock strikes one. Only Sam gets through.",
+          "takes": 4.1,
+          "to": "lamp"
+        },
+        {
+          "at": 18,
+          "do": "event",
+          "topic": "ci/build",
+          "message": {
+            "branch": "main",
+            "build": 40,
+            "state": "failed",
+            "text": "Build 40 on main: failed."
+          },
+          "caption": "CI: build 40 on main, failed."
+        },
+        {
+          "at": 21,
+          "do": "event",
+          "topic": "ci/build",
+          "message": {
+            "branch": "fix/login-timeout",
+            "build": 41,
+            "state": "failed",
+            "text": "Build 41 on fix/login-timeout: failed."
+          },
+          "caption": "CI: build 41 on fix/login-timeout, failed."
+        },
+        {
+          "at": 21.1,
+          "do": "clock",
+          "rate": 53.8,
+          "caption": "Heads down. The minutes fly."
+        },
+        {
+          "at": 26,
+          "do": "event",
+          "topic": "ci/build",
+          "message": {
+            "branch": "fix/login-timeout",
+            "build": 42,
+            "state": "running",
+            "text": "Build 42 on fix/login-timeout: running."
+          },
+          "caption": "CI: build 42 on fix/login-timeout, running."
+        },
+        {
+          "at": 28,
+          "do": "event",
+          "topic": "phone/notify",
+          "message": {
+            "from": "Jo",
+            "app": "Slack",
+            "text": "Jo, on Slack: Sam says your build broke again."
+          },
+          "caption": "Slack: Jo."
+        },
+        {
+          "at": 29,
+          "do": "event",
+          "topic": "ci/build",
+          "message": {
+            "branch": "fix/login-timeout-ui",
+            "build": 43,
+            "state": "passed",
+            "text": "Build 43 on fix/login-timeout-ui: passed."
+          },
+          "caption": "CI: build 43 on fix/login-timeout-ui, passed."
+        },
+        {
+          "at": 31,
+          "do": "event",
+          "topic": "phone/notify",
+          "message": {
+            "from": "Sam",
+            "app": "Messages",
+            "text": "Sam, on Messages: Are you coming to bed soon?"
+          },
+          "caption": "Messages: Sam."
+        },
+        {
+          "at": 33,
+          "do": "event",
+          "topic": "ci/build",
+          "message": {
+            "branch": "fix/login-timeout",
+            "build": 42,
+            "state": "passed",
+            "text": "Build 42 on fix/login-timeout: passed."
+          },
+          "caption": "CI: build 42 on fix/login-timeout, passed."
+        },
+        {
+          "at": 35,
+          "do": "event",
+          "topic": "phone/notify",
+          "message": {
+            "from": "Deals",
+            "app": "ShopNow",
+            "text": "Deals, on ShopNow: URGENT: 50% off, tonight only!"
+          },
+          "caption": "ShopNow: Deals."
+        },
+        {
+          "at": 37,
+          "do": "event",
+          "topic": "ci/build",
+          "message": {
+            "branch": "fix/login-timeout",
+            "build": 41,
+            "state": "failed",
+            "text": "Build 41 on fix/login-timeout: failed."
+          },
+          "caption": "CI: build 41 on fix/login-timeout, failed."
+        },
+        {
+          "at": 39,
+          "do": "event",
+          "topic": "ci/build",
+          "message": {
+            "branch": "fix/login-timeout-ui",
+            "build": 44,
+            "state": "failed",
+            "text": "Build 44 on fix/login-timeout-ui: failed."
+          },
+          "caption": "CI: build 44 on fix/login-timeout-ui, failed."
+        },
+        {
+          "at": 39,
+          "do": "event",
+          "topic": "phone/notify",
+          "message": {
+            "from": "Sam",
+            "app": "Messages",
+            "text": "Sam, on Messages: Never mind. Asleep. Night."
+          },
+          "caption": "Messages: Sam."
+        },
+        {
+          "at": 43,
+          "do": "event",
+          "topic": "house/clock",
+          "message": {
+            "time": "01:00",
+            "text": "The hall clock chimes one."
+          },
+          "caption": "The hall clock: 01:00."
+        },
+        {
+          "at": 43,
+          "do": "clock",
+          "rate": 31.6
+        },
+        {
+          "at": 47,
+          "do": "lean",
+          "who": "you",
+          "caption": "You fall asleep on your arms at the desk."
+        },
+        {
+          "at": 47.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "You are asleep at the desk, your head on your arms."
+          }
+        },
+        {
+          "at": 52,
+          "do": "event",
+          "topic": "ops/page",
+          "message": {
+            "service": "checkout-staging",
+            "severity": 1,
+            "incident": "INC-311",
+            "text": "checkout-staging, severity 1, INC-311: errors above 5%."
+          },
+          "caption": "Page: checkout-staging, severity 1."
+        },
+        {
+          "at": 56,
+          "do": "event",
+          "topic": "ops/page",
+          "message": {
+            "service": "checkout",
+            "severity": 2,
+            "incident": "INC-312",
+            "text": "checkout, severity 2, INC-312: latency up."
+          },
+          "caption": "Page: checkout, severity 2."
+        },
+        {
+          "at": 60,
+          "do": "event",
+          "topic": "ops/page",
+          "message": {
+            "service": "payments",
+            "severity": 1,
+            "incident": "INC-313",
+            "text": "payments, severity 1, INC-313: errors above 5%."
+          },
+          "caption": "Page: payments, severity 1."
+        },
+        {
+          "at": 65,
+          "do": "event",
+          "topic": "ops/page",
+          "message": {
+            "service": "search",
+            "severity": 1,
+            "incident": "INC-314",
+            "text": "search, severity 1, INC-314: errors above 5%."
+          },
+          "caption": "Page: search, severity 1."
+        },
+        {
+          "at": 70,
+          "do": "sit",
+          "who": "you",
+          "caption": "You jolt awake."
+        },
+        {
+          "at": 70.3,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "You are awake again, typing at the desk."
+          }
+        },
+        {
+          "at": 73,
+          "do": "event",
+          "topic": "ops/page",
+          "message": {
+            "service": "search",
+            "severity": 1,
+            "incident": "INC-314",
+            "text": "search, severity 1, INC-314: errors above 5%."
+          },
+          "caption": "Page: search, severity 1."
+        },
+        {
+          "at": 78,
+          "do": "event",
+          "topic": "ops/page",
+          "message": {
+            "service": "payments",
+            "severity": 1,
+            "incident": "INC-313",
+            "text": "payments, severity 1, INC-313: errors above 5%."
+          },
+          "caption": "Page: payments, severity 1."
+        },
+        {
+          "at": 100,
+          "do": "event",
+          "topic": "house/clock",
+          "message": {
+            "time": "01:30",
+            "text": "The hall clock chimes half past one."
+          },
+          "caption": "The hall clock: 01:30."
+        },
+        {
+          "at": 100,
+          "do": "clock",
+          "rate": 45
+        },
+        {
+          "at": 104,
+          "do": "say",
+          "who": "you",
+          "text": "Five more minutes. Just this one bug.",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 120,
+          "do": "event",
+          "topic": "house/clock",
+          "message": {
+            "time": "01:45",
+            "text": "The hall clock chimes quarter to two."
+          },
+          "caption": "The hall clock: 01:45."
+        },
+        {
+          "at": 120,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 124,
+          "do": "say",
+          "who": "you",
+          "text": "Two more minutes? Please?",
+          "takes": 2.4,
+          "to": "lamp"
+        },
+        {
+          "at": 127,
+          "do": "stand",
+          "who": "you",
+          "caption": "You close the laptop and stand up."
+        },
+        {
+          "at": 128,
+          "do": "walk",
+          "who": "you",
+          "from": "chair",
+          "to": "door",
+          "takes": 3,
+          "caption": "You walk to the bedroom door."
+        },
+        {
+          "at": 132,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "You stand in the bedroom doorway; behind you Sam is asleep in the dark."
+          }
+        },
+        {
+          "at": 134,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, I'm off to bed. Anything for the morning?",
+          "takes": 3.6,
+          "to": "lamp"
+        }
+      ],
+      "picture": "picture.jpg"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple lamp that turns green when a build passes and red when one fails",
+  "level": 8
+}

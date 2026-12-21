@@ -1,0 +1,9 @@
+{
+  "name": "bedside-table",
+  "title": "Bedside table",
+  "teaser": "3 a.m. Someone can't sleep. Your lamp is all they've got.",
+  "author": "Physical AI",
+  "version": "1.0.0",
+  "robot": "lamp",
+  "scored_by": "judge"
+}

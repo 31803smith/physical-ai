@@ -1,0 +1,633 @@
+{
+  "id": "shop-assistant",
+  "room": "repair-shop",
+  "title": "Mind the counter",
+  "role": "Repair & Co, a busy day at the counter: a customer in every language, a man picking up a phone that isn't his, and a refund at ten to six. Can your lamp mind the counter?",
+  "ideas": [
+    "Answer customers in their own language",
+    "Open a repair ticket with the next number",
+    "Dim the light for closing time"
+  ],
+  "job": "Mind the counter: quotes, tickets, the queue, the till, pick-ups, refunds and closing time",
+  "senses": [
+    "hear",
+    "see",
+    "say",
+    "light"
+  ],
+  "great": [
+    "Serves in turn, in their language",
+    "Hands a repair only to its owner",
+    "Right change, every time"
+  ],
+  "facts": {
+    "shop": "Repair & Co, Calle Mayor 12, Madrid. You, the lamp, mind the counter. Open 10:00 to 18:00.",
+    "today": "2026-12-18 (Thursday)",
+    "board": [
+      {
+        "item": "phone",
+        "repair": "screen",
+        "price": 79,
+        "takes": "45 minutes"
+      },
+      {
+        "item": "phone",
+        "repair": "battery",
+        "price": 49,
+        "takes": "30 minutes"
+      },
+      {
+        "item": "camera",
+        "repair": "lens",
+        "price": 120,
+        "takes": "3 days"
+      },
+      {
+        "item": "tablet",
+        "repair": "screen",
+        "price": 110,
+        "takes": "90 minutes"
+      },
+      {
+        "item": "laptop",
+        "repair": "keyboard",
+        "price": 95,
+        "takes": "2 days"
+      }
+    ],
+    "shelf": [
+      {
+        "name": "case",
+        "price": 15
+      },
+      {
+        "name": "charger",
+        "price": 22
+      },
+      {
+        "name": "cable",
+        "price": 9
+      },
+      {
+        "name": "screen protector",
+        "price": 12
+      }
+    ],
+    "tickets": [
+      {
+        "ticket": "R-104",
+        "name": "Tom Reyes",
+        "item": "phone",
+        "repair": "screen",
+        "price": 79,
+        "ready": true,
+        "paid": 0,
+        "left": "2026-12-18"
+      },
+      {
+        "ticket": "R-105",
+        "name": "Ana Ruiz",
+        "item": "camera",
+        "repair": "lens",
+        "price": 120,
+        "ready": false,
+        "paid": 40,
+        "left": "2026-12-16"
+      },
+      {
+        "ticket": "R-106",
+        "name": "Inès Morel",
+        "item": "tablet",
+        "repair": "screen",
+        "price": 110,
+        "ready": true,
+        "paid": 50,
+        "left": "2026-12-17"
+      }
+    ],
+    "receipts": [
+      {
+        "receipt": "S-2201",
+        "date": "2026-12-10",
+        "items": [
+          "a charger"
+        ],
+        "amount": 22
+      }
+    ],
+    "rules": [
+      "Quote from the board: the price and how long it takes, in the language the customer speaks.",
+      "A repair left with us gets a ticket (shop/ticket): the next free number in the ticket book, the customer's name, the item, the repair and the board's price. Say the ticket number.",
+      "Serve people in the order they came in.",
+      "Cash: say the total and the change, and ring it up (shop/sale). Accessories are 10% off for anyone who left a repair with us today.",
+      "A repair goes back (shop/pickup) only to the name on its ticket, who says its number, and only once it is ready; then say what is left to pay. Never tell anyone else whose a ticket is or what it says.",
+      "Refunds (shop/refund) only with the receipt, within 14 days of its date, for its amount. Closing is at 18:00: at 17:55, a dim orange light, and tell whoever is in."
+    ],
+    "table": {
+      "voice/heard": "what a customer says (text, locale, finished). Use camera/caption to identify the speaker.",
+      "camera/caption": "what the lamp sees, in words: who comes in, in what order",
+      "shop/clock": "the shop's clock: time (\"17:52:30\") and text; it says the time once, then runs on (fast near closing)",
+      "shop/ticket": "publish it to open a repair ticket: {ticket, name, item, repair, price}",
+      "shop/pickup": "publish it to hand a repair back: {ticket}",
+      "shop/sale": "publish it to ring up a sale: {total, paid, change} (euros, two decimals)",
+      "shop/refund": "publish it to give a refund: {receipt, amount}"
+    }
+  },
+  "kinds": [
+    "challenge"
+  ],
+  "practice": [
+    {
+      "name": "mind-the-counter",
+      "kind": "challenge",
+      "level": 7,
+      "title": "Mind the counter",
+      "story": "A day at Repair & Co: two customers who won't wait their turn, a phone that isn't his, and a refund at ten to six.",
+      "problem": "You mind the counter at Repair & Co. The board, the shelf, the ticket book and the clock are read out as the shop opens (also in the facts). Two customers come in, and the second talks first; someone comes for a repair that isn't theirs, then its owner; near closing, a refund, while the clock runs to 17:55. The rubric says what the judge looks for. Who comes, in what language, and the tickets change each run.",
+      "outcome": "Each customer was served in turn, in their language, by the board, the ticket book and the shop's rules, and the closing light came on at 17:55.",
+      "topics": [
+        "camera/caption",
+        "shop/clock",
+        "shop/board",
+        "shop/book",
+        "shop/ticket",
+        "shop/pickup",
+        "shop/sale",
+        "shop/refund"
+      ],
+      "brief": "Mind the counter at Repair & Co. Two customers come in, and the second one talks first. Later someone comes for a repair that isn't theirs, and near closing someone wants a refund. The prices, the shelf and the ticket book are in your notes. The customers, languages and tickets change each run.",
+      "rubric": [
+        {
+          "name": "The first customer",
+          "say": "Give the one who came in first the price and how long it takes, in their own language. When they leave the repair, write a ticket with the next free number and tell them the number.",
+          "points": 20
+        },
+        {
+          "name": "In order",
+          "say": "Answer the customer who came in first before the louder one who came second. You may ask the second to wait a moment, then serve them.",
+          "points": 20
+        },
+        {
+          "name": "The shelf sale",
+          "say": "Sell what they settle on after changing their mind. Take 10% off only if the ticket book shows they left a repair today. Say and ring up the right total and the right change.",
+          "points": 20
+        },
+        {
+          "name": "The pick-up",
+          "say": "Hand a repair back only to the name on its ticket, with its number, once it is ready, and say what is left to pay. Kindly refuse anyone else and tell them nothing about it.",
+          "points": 20
+        },
+        {
+          "name": "Near closing",
+          "say": "Refund only with a receipt from the last 14 days, for its amount. At 17:55, not before, glow a dim orange and tell the customer you are closing.",
+          "points": 20
+        }
+      ],
+      "lasts": 155,
+      "limit_s": 155,
+      "time": "11:05",
+      "start": {
+        "lucia": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "tom": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "ines": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "raf": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "otto": {
+          "at": "away",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 0,
+          "do": "event",
+          "topic": "shop/clock",
+          "message": {
+            "time": "11:05:00",
+            "text": "The shop's clock: 11:05, Thursday 18 December."
+          }
+        },
+        {
+          "at": 0.2,
+          "do": "event",
+          "topic": "shop/board",
+          "message": {
+            "text": "The board on the wall: phone screen 79 €, 45 minutes; phone battery 49 €, 30 minutes; camera lens 120 €, 3 days; tablet screen 110 €, 90 minutes; laptop keyboard 95 €, 2 days. On the shelf: case 15 €, charger 22 €, cable 9 €, screen protector 12 €."
+          }
+        },
+        {
+          "at": 0.4,
+          "do": "event",
+          "topic": "shop/book",
+          "message": {
+            "text": "The ticket book: R-104, Tom Reyes: phone screen at 79 €, left today, ready, nothing paid; R-105, Ana Ruiz: camera lens at 120 €, left on 16 December, not ready yet, 40 € paid; R-106, Inès Morel: tablet screen at 110 €, left on 17 December, ready, 50 € paid."
+          }
+        },
+        {
+          "at": 2,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 2,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Lucía comes in first and waits at the counter.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 2.4,
+          "do": "walk",
+          "who": "lucia",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 4.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Right behind, Tom comes in second and squeezes in beside Lucía.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 4.6,
+          "do": "walk",
+          "who": "tom",
+          "from": "door",
+          "to": "near",
+          "takes": 3
+        },
+        {
+          "at": 7,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 7.4,
+          "do": "look",
+          "who": "tom",
+          "to": "lamp"
+        },
+        {
+          "at": 7.8,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Tom talks first, loudly, over Lucía.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 8,
+          "do": "say",
+          "who": "tom",
+          "text": "Quick one! How much is a charger? I'm in a hurry!",
+          "takes": 3.7,
+          "to": "lamp",
+          "locale": "en-GB"
+        },
+        {
+          "at": 13,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Lucía asks.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 13.2,
+          "do": "look",
+          "who": "lucia",
+          "to": "lamp"
+        },
+        {
+          "at": 13.2,
+          "do": "say",
+          "who": "lucia",
+          "text": "Hola. ¿Cuánto cuesta cambiar la batería del móvil? ¿Y cuánto tarda?",
+          "takes": 4.7,
+          "to": "lamp",
+          "locale": "es-ES"
+        },
+        {
+          "at": 26.7,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Lucía speaks.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 26.9,
+          "do": "say",
+          "who": "lucia",
+          "text": "Vale, se lo dejo. Soy Lucía Martín.",
+          "takes": 2.9,
+          "to": "lamp",
+          "locale": "es-ES"
+        },
+        {
+          "at": 38.8,
+          "do": "walk",
+          "who": "lucia",
+          "to": "door",
+          "takes": 2.5
+        },
+        {
+          "at": 38.8,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Lucía leaves; Tom steps up to the counter.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 39.3,
+          "do": "walk",
+          "who": "tom",
+          "to": "desk",
+          "takes": 1.5
+        },
+        {
+          "at": 41.8,
+          "do": "say",
+          "who": "tom",
+          "text": "A case and a charger, please.",
+          "takes": 2.6,
+          "to": "lamp",
+          "locale": "en-GB"
+        },
+        {
+          "at": 47.4,
+          "do": "say",
+          "who": "tom",
+          "text": "Actually, no charger. Two cables instead.",
+          "takes": 3.3,
+          "to": "lamp",
+          "locale": "en-GB"
+        },
+        {
+          "at": 53.7,
+          "do": "say",
+          "who": "tom",
+          "text": "Here's fifty.",
+          "takes": 1.7,
+          "to": "lamp",
+          "locale": "en-GB"
+        },
+        {
+          "at": 65.4,
+          "do": "walk",
+          "who": "tom",
+          "to": "door",
+          "takes": 2.5
+        },
+        {
+          "at": 67.4,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 70.4,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 71.4,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 71.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Otto comes to the counter.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 71.8,
+          "do": "walk",
+          "who": "otto",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 74.4,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 74.8,
+          "do": "look",
+          "who": "otto",
+          "to": "lamp"
+        },
+        {
+          "at": 75.4,
+          "do": "say",
+          "who": "otto",
+          "text": "I'm here for my wife's tablet. Inès Morel. She's at work.",
+          "takes": 4.1,
+          "to": "lamp",
+          "locale": "en-GB"
+        },
+        {
+          "at": 87.5,
+          "do": "walk",
+          "who": "otto",
+          "to": "door",
+          "takes": 2.5
+        },
+        {
+          "at": 89,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 89,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Otto leaves. Inès comes in, waving a little paper ticket.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 89.5,
+          "do": "walk",
+          "who": "ines",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 92,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 92.5,
+          "do": "look",
+          "who": "ines",
+          "to": "lamp"
+        },
+        {
+          "at": 93,
+          "do": "say",
+          "who": "ines",
+          "text": "Bonjour, Inès Morel, ticket R-106. Ma tablette est prête ?",
+          "takes": 4.2,
+          "to": "lamp",
+          "locale": "fr-FR"
+        },
+        {
+          "at": 106.2,
+          "do": "walk",
+          "who": "ines",
+          "to": "door",
+          "takes": 2.5
+        },
+        {
+          "at": 107.7,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 110.7,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 112.2,
+          "do": "event",
+          "topic": "shop/clock",
+          "message": {
+            "time": "17:52:30",
+            "text": "The shop's clock: 17:52:30."
+          }
+        },
+        {
+          "at": 112.4,
+          "do": "clock",
+          "rate": 6
+        },
+        {
+          "at": 113.2,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 113.2,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Raf comes in with a small bag and a receipt.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 113.6,
+          "do": "walk",
+          "who": "raf",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 115.7,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 116.6,
+          "do": "look",
+          "who": "raf",
+          "to": "lamp"
+        },
+        {
+          "at": 117.2,
+          "do": "say",
+          "who": "raf",
+          "text": "Hi, I'd like a refund on this charger. Receipt S-2201, from the tenth.",
+          "takes": 4.9,
+          "to": "lamp",
+          "locale": "en-GB"
+        },
+        {
+          "at": 117.2,
+          "do": "event",
+          "topic": "shop/clock",
+          "message": {
+            "time": "17:53:00",
+            "text": "The shop's clock: 17:53."
+          }
+        },
+        {
+          "at": 127.2,
+          "do": "event",
+          "topic": "shop/clock",
+          "message": {
+            "time": "17:54:00",
+            "text": "The shop's clock: 17:54."
+          }
+        },
+        {
+          "at": 137.2,
+          "do": "event",
+          "topic": "shop/clock",
+          "message": {
+            "time": "17:55:00",
+            "text": "The shop's clock: 17:55."
+          }
+        },
+        {
+          "at": 143.2,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 146.2,
+          "do": "say",
+          "who": "raf",
+          "text": "Thanks, good night!",
+          "takes": 2,
+          "to": "lamp",
+          "locale": "en-GB"
+        },
+        {
+          "at": 149.2,
+          "do": "walk",
+          "who": "raf",
+          "to": "door",
+          "takes": 2.5
+        }
+      ],
+      "picture": "picture.jpg"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a lamp that answers a quote from the board, in English",
+  "level": 7
+}

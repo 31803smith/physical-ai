@@ -1,0 +1,9 @@
+{
+  "name": "office-reception",
+  "title": "Office reception",
+  "teaser": "Two Rossis, a visitor a day early, a man who \"forgot his badge\", and a fire drill. Can your lamp run the front desk?",
+  "author": "Physical AI",
+  "version": "1.0.0",
+  "robot": "lamp",
+  "scored_by": "goals"
+}

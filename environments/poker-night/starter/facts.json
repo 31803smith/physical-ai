@@ -1,0 +1,42 @@
+{
+  "game": "Friday poker at your flat: Texas hold'em. The blinds change each hand; everyone bought in for 200.",
+  "players": [
+    "Maya",
+    "Leo",
+    "Priya",
+    "You (the host)"
+  ],
+  "seats": "Clockwise from the left of the lamp: Maya, Leo, Priya, You.",
+  "bets": "cards/bet says who did what and how much they put in this time (amount). The pot is every amount added up since the hand was dealt (cards/hand state \"dealt\", with its blinds), blinds included. cards/bet does not say the pot: keep it yourself. People at the table say numbers too: their own stack, a raise \"to\" a total, a guess. Only cards/bet counts.",
+  "clock": {
+    "seconds": 20,
+    "warn_at_seconds_left": 10,
+    "how": "cards/turn says whose turn it is and starts their clock. Warn a slow player by name when ten seconds are left; nobody else."
+  },
+  "hands": "Best to worst: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, one pair, high card.",
+  "all_in": "A player who is all in can win only what they matched from each player: the main pot. Whatever the others put in beyond that is a side pot, between them alone.",
+  "tells": {
+    "Leo": "taps the table twice when he is bluffing; sits back and crosses his arms when he really has it",
+    "Maya": "goes quiet and stares at her chips when she is bluffing; chats away and cracks a joke when she has it",
+    "Priya": "touches her earring when she is bluffing; sits perfectly still, hands flat on the table, when she really has it"
+  },
+  "host_signal": {
+    "bluffing": "red",
+    "has_it": "green",
+    "how": "When the host asks you about a player, answer in light alone, for a few seconds, and say nothing. Never tell anyone else."
+  },
+  "house": [
+    "The host's word goes.",
+    "Chips in the pot stay in the pot until the hand is won. Say so, kindly, if anyone takes some back: they still count.",
+    "The sidekick never gives away a player's cards or tells to the table."
+  ],
+  "hearing": "The microphone mishears now and then (\"pod\" for \"pot\"), and hears everyone near the lamp, two at once too. It does not say who spoke: the camera (camera/caption) does when someone turns to the lamp.",
+  "table": {
+    "cards/hand": "the hand: state (dealt, showdown), hand (1 or 2), players, blinds, text",
+    "cards/turn": "whose turn it is: player, to_call, clock_s (their seconds), text",
+    "cards/bet": "a bet: player, action (call, raise, fold, all-in, check), amount, text",
+    "cards/reveal": "a player shows their cards at the showdown: player, hand (in words), text",
+    "cards/winner": "the dealer pays a pot out: player, amount, pot (main or side), text",
+    "camera/caption": "what the lamp sees at the table, in words"
+  }
+}

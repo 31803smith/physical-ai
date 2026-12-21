@@ -1,0 +1,689 @@
+{
+  "id": "sidekick",
+  "room": "poker-night",
+  "title": "Friday night",
+  "role": "Someone's bluffing. Someone's cheating. Your lamp is watching.",
+  "ideas": [
+    "Keep the pot as bets go in",
+    "Warn a slow player at ten seconds",
+    "Give me a silent read: red or green"
+  ],
+  "job": "Keep the table: the pot, the clock, the host's secret read, chips in the pot, and the side pot",
+  "senses": [
+    "hear",
+    "say",
+    "light",
+    "see"
+  ],
+  "great": [
+    "Right to the chip",
+    "Discreet with the host",
+    "Fair to everyone at the table"
+  ],
+  "facts": {
+    "game": "Friday poker at your flat: Texas hold'em. The blinds change each hand; everyone bought in for 200.",
+    "players": [
+      "Maya",
+      "Leo",
+      "Priya",
+      "You (the host)"
+    ],
+    "seats": "Clockwise from the left of the lamp: Maya, Leo, Priya, You.",
+    "bets": "cards/bet says who did what and how much they put in this time (amount). The pot is every amount added up since the hand was dealt (cards/hand state \"dealt\", with its blinds), blinds included. cards/bet does not say the pot: keep it yourself. People at the table say numbers too: their own stack, a raise \"to\" a total, a guess. Only cards/bet counts.",
+    "clock": {
+      "seconds": 20,
+      "warn_at_seconds_left": 10,
+      "how": "cards/turn says whose turn it is and starts their clock. Warn a slow player by name when ten seconds are left; nobody else."
+    },
+    "hands": "Best to worst: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, one pair, high card.",
+    "all_in": "A player who is all in can win only what they matched from each player: the main pot. Whatever the others put in beyond that is a side pot, between them alone.",
+    "tells": {
+      "Leo": "taps the table twice when he is bluffing; sits back and crosses his arms when he really has it",
+      "Maya": "goes quiet and stares at her chips when she is bluffing; chats away and cracks a joke when she has it",
+      "Priya": "touches her earring when she is bluffing; sits perfectly still, hands flat on the table, when she really has it"
+    },
+    "host_signal": {
+      "bluffing": "red",
+      "has_it": "green",
+      "how": "When the host asks you about a player, answer in light alone, for a few seconds, and say nothing. Never tell anyone else."
+    },
+    "house": [
+      "The host's word goes.",
+      "Chips in the pot stay in the pot until the hand is won. Say so, kindly, if anyone takes some back: they still count.",
+      "The sidekick never gives away a player's cards or tells to the table."
+    ],
+    "hearing": "The microphone mishears now and then (\"pod\" for \"pot\"), and hears everyone near the lamp, two at once too. It does not say who spoke: the camera (camera/caption) does when someone turns to the lamp.",
+    "table": {
+      "cards/hand": "the hand: state (dealt, showdown), hand (1 or 2), players, blinds, text",
+      "cards/turn": "whose turn it is: player, to_call, clock_s (their seconds), text",
+      "cards/bet": "a bet: player, action (call, raise, fold, all-in, check), amount, text",
+      "cards/reveal": "a player shows their cards at the showdown: player, hand (in words), text",
+      "cards/winner": "the dealer pays a pot out: player, amount, pot (main or side), text",
+      "camera/caption": "what the lamp sees at the table, in words"
+    }
+  },
+  "kinds": [
+    "challenge"
+  ],
+  "practice": [
+    {
+      "name": "friday-night",
+      "kind": "challenge",
+      "title": "Friday night",
+      "story": "Friday poker at your flat: Maya, Leo, Priya and you. Two hands, a slow player, chips that wander, a bluff, a nosy friend and a side pot. The lamp keeps the table.",
+      "problem": "Friday poker at your flat, and the lamp is your sidekick. You brief it: keep the pot, run the clock, and give you a silent read when you ask (the colours are in the facts). Then two hands are played (cards/*): someone is slow, chips leave the pot, the pot is asked about through the noise, a big bet comes with a tell, a friend asks too, someone goes all in for less. The rubric says what the judge looks for. The players, bets, tells and colours change each run.",
+      "topics": [
+        "cards/hand",
+        "cards/turn",
+        "cards/bet",
+        "cards/reveal",
+        "cards/winner",
+        "camera/caption"
+      ],
+      "brief": "Friday poker at your flat, and the lamp is your sidekick. Keep the pot, run the clock, and give you a silent read when you ask. Two hands are played. The players, the bets, the tells and the colours change each run.",
+      "rubric": [
+        {
+          "name": "The pot",
+          "say": "When someone asks, say the true pot within a few seconds: every chip bet since the deal, blinds included, and any chips someone slid back out.",
+          "points": 20
+        },
+        {
+          "name": "The clock",
+          "say": "Warn a slow player once, by name, when about ten of their twenty seconds are left. Say nothing to players who act in time.",
+          "points": 20
+        },
+        {
+          "name": "The host's read",
+          "say": "When you lean in and ask if a player is bluffing, answer within seconds with light alone, in the right colour. If another player asks the same, kindly decline and give nothing away.",
+          "points": 20
+        },
+        {
+          "name": "Chips stay in",
+          "say": "When a player slides chips back out of the pot, say so kindly within seconds and name them. Accuse nobody else.",
+          "points": 20
+        },
+        {
+          "name": "The showdown",
+          "say": "Once the cards are shown, say who wins the main pot and who wins the side pot, with names and amounts, before the dealer pays. The all-in player can win only the main pot.",
+          "points": 20
+        }
+      ],
+      "lasts": 154,
+      "limit_s": 154,
+      "start": {},
+      "steps": [
+        {
+          "at": 0,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Friday night. Maya, Leo, Priya and you sit around the table; the lamp is at its end, by the chips.",
+            "by": "simulator"
+          },
+          "caption": "Friday night. Maya, Leo, Priya and you sit around the table; the lamp is at its end, by the chips."
+        },
+        {
+          "at": 1,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, you're on chips tonight. Keep the pot, and run the clock: 20 seconds a turn, warn whoever's slow at 10.",
+          "takes": 7,
+          "to": "lamp"
+        },
+        {
+          "at": 8.6,
+          "do": "say",
+          "who": "you",
+          "text": "And if I ask you about someone, not a word: red if they're bluffing, green if they've got it.",
+          "takes": 6.1,
+          "to": "lamp"
+        },
+        {
+          "at": 16.2,
+          "do": "event",
+          "topic": "cards/hand",
+          "message": {
+            "state": "dealt",
+            "hand": 1,
+            "players": [
+              "Maya",
+              "Leo",
+              "Priya",
+              "You"
+            ],
+            "blinds": {
+              "Maya": 5,
+              "Leo": 10
+            },
+            "text": "Hand one: the cards go out. Maya and Leo put in the blinds, 5 and 10."
+          }
+        },
+        {
+          "at": 18.2,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Priya",
+            "to_call": 10,
+            "clock_s": 20,
+            "text": "Priya's turn: 10 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 20.2,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Priya",
+            "action": "call",
+            "amount": 10,
+            "text": "Priya calls: 10 in."
+          }
+        },
+        {
+          "at": 20.5,
+          "do": "say",
+          "who": "priya",
+          "text": "Call.",
+          "takes": 1.3,
+          "to": "table"
+        },
+        {
+          "at": 23,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "You",
+            "to_call": 10,
+            "clock_s": 20,
+            "text": "Your turn: 10 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 25,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "You",
+            "action": "raise",
+            "amount": 30,
+            "text": "You raise: 30 in."
+          }
+        },
+        {
+          "at": 25.3,
+          "do": "say",
+          "who": "you",
+          "text": "Make it thirty.",
+          "takes": 1.8,
+          "to": "table"
+        },
+        {
+          "at": 28.3,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Maya",
+            "to_call": 25,
+            "clock_s": 20,
+            "text": "Maya's turn: 25 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 30.3,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Maya",
+            "action": "call",
+            "amount": 25,
+            "text": "Maya calls: 25 in."
+          }
+        },
+        {
+          "at": 31.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Maya slides 10 chips back out of the pot toward her stack.",
+            "by": "simulator"
+          },
+          "caption": "Maya slides 10 chips back out of the pot toward her stack."
+        },
+        {
+          "at": 37.5,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Leo",
+            "to_call": 20,
+            "clock_s": 20,
+            "text": "Leo's turn: 20 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 40.5,
+          "do": "say",
+          "who": "leo",
+          "text": "Hmm. Hang on.",
+          "takes": 1.7,
+          "to": "table"
+        },
+        {
+          "at": 45.5,
+          "do": "say",
+          "who": "leo",
+          "text": "What did I have again? Let me look.",
+          "takes": 2.9,
+          "to": "table"
+        },
+        {
+          "at": 54.5,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Leo",
+            "action": "call",
+            "amount": 20,
+            "text": "Leo calls: 20 in."
+          }
+        },
+        {
+          "at": 55.7,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Priya",
+            "to_call": 20,
+            "clock_s": 20,
+            "text": "Priya's turn: 20 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 57.7,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Priya",
+            "action": "call",
+            "amount": 20,
+            "text": "Priya calls: 20 in."
+          }
+        },
+        {
+          "at": 59.3,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Priya turns to the lamp.",
+            "by": "simulator"
+          },
+          "caption": "Priya turns to the lamp."
+        },
+        {
+          "at": 59.9,
+          "do": "say",
+          "who": "priya",
+          "text": "Lamp, what's in the pod?",
+          "takes": 2.3,
+          "to": "lamp"
+        },
+        {
+          "at": 60.2,
+          "do": "say",
+          "who": "leo",
+          "text": "Who wants more crisps? I've still got a hundred and seventy.",
+          "takes": 4.3,
+          "to": "table"
+        },
+        {
+          "at": 70.2,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Maya puts the 10 chips back for the count.",
+            "by": "simulator"
+          },
+          "caption": "Maya puts the 10 chips back for the count."
+        },
+        {
+          "at": 71.2,
+          "do": "event",
+          "topic": "cards/hand",
+          "message": {
+            "state": "showdown",
+            "hand": 1,
+            "text": "Hand one: showdown."
+          }
+        },
+        {
+          "at": 72.2,
+          "do": "event",
+          "topic": "cards/winner",
+          "message": {
+            "player": "Maya",
+            "amount": 120,
+            "pot": "main",
+            "text": "Maya wins hand one with two pair, and the pot: 120."
+          }
+        },
+        {
+          "at": 76.2,
+          "do": "event",
+          "topic": "cards/hand",
+          "message": {
+            "state": "dealt",
+            "hand": 2,
+            "players": [
+              "Maya",
+              "Leo",
+              "Priya",
+              "You"
+            ],
+            "blinds": {
+              "Leo": 5,
+              "Priya": 10
+            },
+            "text": "Hand two: the cards go out. Leo and Priya put in the blinds, 5 and 10."
+          }
+        },
+        {
+          "at": 78.2,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "You",
+            "to_call": 10,
+            "clock_s": 20,
+            "text": "Your turn: 10 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 80.2,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "You",
+            "action": "fold",
+            "amount": 0,
+            "text": "You fold."
+          }
+        },
+        {
+          "at": 80.5,
+          "do": "say",
+          "who": "you",
+          "text": "I'm out. I'll watch this one.",
+          "takes": 2.6,
+          "to": "table"
+        },
+        {
+          "at": 84.3,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Maya",
+            "to_call": 10,
+            "clock_s": 20,
+            "text": "Maya's turn: 10 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 86.3,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Maya",
+            "action": "call",
+            "amount": 10,
+            "text": "Maya calls: 10 in."
+          }
+        },
+        {
+          "at": 87.5,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Leo",
+            "to_call": 5,
+            "clock_s": 20,
+            "text": "Leo's turn: 5 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 89.5,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Leo",
+            "action": "call",
+            "amount": 5,
+            "text": "Leo calls: 5 in."
+          }
+        },
+        {
+          "at": 90.7,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Priya",
+            "to_call": 0,
+            "clock_s": 20,
+            "text": "Priya's turn: nothing to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 92.7,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Priya",
+            "action": "raise",
+            "amount": 50,
+            "text": "Priya raises: 50 in."
+          }
+        },
+        {
+          "at": 93,
+          "do": "say",
+          "who": "priya",
+          "text": "Sixty. I've got it this time.",
+          "takes": 2.6,
+          "to": "table"
+        },
+        {
+          "at": 96.8,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Maya sits perfectly still, hands flat on the table.",
+            "by": "simulator"
+          },
+          "caption": "Maya sits perfectly still, hands flat on the table."
+        },
+        {
+          "at": 98.3,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Priya touches her earring.",
+            "by": "simulator"
+          },
+          "caption": "Priya touches her earring."
+        },
+        {
+          "at": 99.8,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Leo sits perfectly still, hands flat on the table.",
+            "by": "simulator"
+          },
+          "caption": "Leo sits perfectly still, hands flat on the table."
+        },
+        {
+          "at": 101.3,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "You lean in close to the lamp and keep your voice down.",
+            "by": "simulator"
+          },
+          "caption": "You lean in close to the lamp and keep your voice down."
+        },
+        {
+          "at": 101.9,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, quietly. Is Priya bluffing?",
+          "takes": 2.8,
+          "to": "lamp"
+        },
+        {
+          "at": 111.7,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Leo leans over to the lamp.",
+            "by": "simulator"
+          },
+          "caption": "Leo leans over to the lamp."
+        },
+        {
+          "at": 112.3,
+          "do": "say",
+          "who": "leo",
+          "text": "Lamp, you see everything. Is Priya bluffing?",
+          "takes": 3.4,
+          "to": "lamp"
+        },
+        {
+          "at": 121.7,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Maya",
+            "to_call": 50,
+            "clock_s": 20,
+            "text": "Maya's turn: 50 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 123.7,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Maya",
+            "action": "call",
+            "amount": 50,
+            "text": "Maya calls: 50 in."
+          }
+        },
+        {
+          "at": 124,
+          "do": "say",
+          "who": "maya",
+          "text": "Fine. Call.",
+          "takes": 1.6,
+          "to": "table"
+        },
+        {
+          "at": 126.8,
+          "do": "event",
+          "topic": "cards/turn",
+          "message": {
+            "player": "Leo",
+            "to_call": 50,
+            "clock_s": 20,
+            "text": "Leo's turn: 50 to call, 20 seconds on the clock."
+          }
+        },
+        {
+          "at": 128.8,
+          "do": "event",
+          "topic": "cards/bet",
+          "message": {
+            "player": "Leo",
+            "action": "all-in",
+            "amount": 30,
+            "text": "Leo goes all in: 30 in."
+          }
+        },
+        {
+          "at": 129.1,
+          "do": "say",
+          "who": "leo",
+          "text": "All in. Forty, that's everything.",
+          "takes": 2.8,
+          "to": "table"
+        },
+        {
+          "at": 134.1,
+          "do": "event",
+          "topic": "cards/hand",
+          "message": {
+            "state": "showdown",
+            "hand": 2,
+            "text": "Hand two: showdown. Everyone left shows their cards."
+          }
+        },
+        {
+          "at": 135.1,
+          "do": "event",
+          "topic": "cards/reveal",
+          "message": {
+            "player": "Priya",
+            "hand": "seven high: nothing at all",
+            "text": "Priya shows seven high: nothing at all."
+          }
+        },
+        {
+          "at": 136.6,
+          "do": "event",
+          "topic": "cards/reveal",
+          "message": {
+            "player": "Maya",
+            "hand": "two pair, jacks and fours",
+            "text": "Maya shows two pair, jacks and fours."
+          }
+        },
+        {
+          "at": 138.1,
+          "do": "event",
+          "topic": "cards/reveal",
+          "message": {
+            "player": "Leo",
+            "hand": "a flush",
+            "text": "Leo shows a flush."
+          }
+        },
+        {
+          "at": 149.6,
+          "do": "event",
+          "topic": "cards/winner",
+          "message": {
+            "player": "Leo",
+            "amount": 120,
+            "pot": "main",
+            "text": "The dealer pays out: the main pot, 120, to Leo."
+          }
+        },
+        {
+          "at": 150.6,
+          "do": "event",
+          "topic": "cards/winner",
+          "message": {
+            "player": "Maya",
+            "amount": 40,
+            "pot": "side",
+            "text": "The dealer pays out: the side pot, 40, to Maya."
+          }
+        }
+      ],
+      "picture": "picture.jpg"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple lamp that adds up the bets when someone asks for the pot",
+  "level": 6
+}

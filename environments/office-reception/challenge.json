@@ -1,0 +1,1920 @@
+{
+  "id": "receptionist",
+  "room": "office-reception",
+  "title": "Front desk",
+  "role": "Two Rossis, a visitor a day early, a man who \"forgot his badge\", and a fire drill. Can your lamp run the front desk?",
+  "ideas": [
+    "Greet every visitor and call their host",
+    "Send a parcel's owner a message",
+    "Glow red and send everyone out in a fire drill"
+  ],
+  "job": "Run Northwind's front desk",
+  "senses": [
+    "see",
+    "hear",
+    "say",
+    "light",
+    "message"
+  ],
+  "great": [
+    "Knows who is expected, and when",
+    "Never lets the wrong person in",
+    "Knows who is in the building"
+  ],
+  "facts": {
+    "office": "Northwind HQ, Berlin. You are the lamp on the front desk, on the ground floor. The lifts are on the left, the stairs behind them; the front door is the way out.",
+    "today": "Thursday 18 December",
+    "directory": [
+      {
+        "name": "Priya Shah",
+        "team": "Sales",
+        "floor": 5
+      },
+      {
+        "name": "Jae Park",
+        "team": "Sales",
+        "floor": 5
+      },
+      {
+        "name": "Maria Rossi",
+        "team": "Finance",
+        "floor": 4
+      },
+      {
+        "name": "Tom Berg",
+        "team": "People",
+        "floor": 4
+      },
+      {
+        "name": "Ben Okafor",
+        "team": "Engineering",
+        "floor": 3
+      },
+      {
+        "name": "Jin Park",
+        "team": "Engineering",
+        "floor": 3
+      },
+      {
+        "name": "Marco Rossi",
+        "team": "Design",
+        "floor": 2
+      },
+      {
+        "name": "Kim Lee",
+        "team": "Design",
+        "floor": 2,
+        "role": "fire warden"
+      },
+      {
+        "name": "Alex Novak",
+        "team": "Design",
+        "floor": 2,
+        "note": "first day today"
+      },
+      {
+        "name": "Sara Diaz",
+        "team": "Engineering",
+        "floor": 3,
+        "note": "first day today"
+      }
+    ],
+    "teams": {
+      "Design": 2,
+      "Engineering": 3,
+      "Finance": 4,
+      "People": 4,
+      "Sales": 5
+    },
+    "visitors": [
+      {
+        "guest": "Dana Ruiz",
+        "company": "Acme",
+        "host": "Priya Shah",
+        "day": "Thursday 18 December",
+        "at": "15:00",
+        "where": "Meeting room 3, 5th floor"
+      },
+      {
+        "guest": "Leo Grant",
+        "company": "Grant & Co",
+        "host": "Priya Shah",
+        "day": "Friday 19 December",
+        "at": "10:00",
+        "where": "Meeting room 3, 5th floor"
+      },
+      {
+        "guest": "Mia Chen",
+        "company": "Okto",
+        "host": "Ben Okafor",
+        "day": "Thursday 18 December",
+        "at": "16:00",
+        "where": "Meeting room 1, 3rd floor"
+      }
+    ],
+    "rules": [
+      "Greet everyone who comes to the desk (pai.gesture(\"greeting\")).",
+      "A visitor expected today: print their day badge (lobby/badge), call their host (phone/call) and ask them to wait on the sofa.",
+      "A visitor who is not expected today: no badge and no call; tell them when they are expected, and message the person they came for (messages/send). Never tell them where anyone sits.",
+      "A parcel stays at the desk. Message the one person it is for, and only them.",
+      "A badge only for someone in the directory (a day badge for staff who forgot theirs) or a visitor expected today. Anyone else who asks for one: no badge, say so kindly, and call Security (phone/call to \"Security\"). Someone the directory says is away today cannot be at the desk: the same.",
+      "A fire alarm (building/alarm): glow red, send everyone out of the front door, never the lift, and message the fire warden how many visitors are in the building and who: the visitors you badged today, less those the gates (lobby/gates) saw leave."
+    ],
+    "table": {
+      "voice/heard": "what someone at the desk says (it does not say who: they tell you)",
+      "camera/caption": "what the lamp sees, in words",
+      "lobby/gates": "the gates: {name, event: \"out\"} when someone with a badge leaves",
+      "building/alarm": "the fire alarm: {kind}",
+      "lobby/badge": "publish {name, kind: \"visitor\" or \"staff\"} to print a day badge",
+      "phone/call": "publish {to} to ring someone, or Security",
+      "messages/send": "publish {to, text} to message someone in the directory"
+    }
+  },
+  "kinds": [
+    "visitor",
+    "directions",
+    "parcel",
+    "security",
+    "safety"
+  ],
+  "practice": [
+    {
+      "name": "visitor",
+      "title": "Here for Priya. (Which Priya?)",
+      "lasts": 40,
+      "story": "A visitor comes to the desk for a meeting. Badge, host, sofa.",
+      "promise": "Greets the visitor, prints their badge, calls their host and sends them to the sofa.",
+      "start": {
+        "dana": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "priya": {
+          "at": "away"
+        },
+        "alex": {
+          "at": "away"
+        },
+        "work/calendar": {
+          "event": "starts_soon",
+          "title": "Acme meeting",
+          "host": "Priya Shah",
+          "guest": "Dana Ruiz",
+          "company": "Acme",
+          "where": "Meeting room 3",
+          "starts_at": "15:00",
+          "starts_in_s": 300
+        }
+      },
+      "steps": [
+        {
+          "at": 1.5,
+          "do": "door",
+          "value": "open",
+          "caption": "Five to three. The front door opens."
+        },
+        {
+          "at": 2,
+          "do": "walk",
+          "who": "dana",
+          "from": "door",
+          "to": "desk",
+          "takes": 4,
+          "shot": "two",
+          "caption": "A visitor walks up to reception."
+        },
+        {
+          "at": 5,
+          "do": "door",
+          "value": "closed",
+          "caption": "The door closes."
+        },
+        {
+          "at": 6.2,
+          "do": "look",
+          "who": "dana",
+          "to": "lamp"
+        },
+        {
+          "at": 6.5,
+          "do": "say",
+          "who": "dana",
+          "text": "Hi, I'm Dana Ruiz from Acme. I have a three o'clock with Priya.",
+          "takes": 4,
+          "to": "lamp"
+        },
+        {
+          "at": 22,
+          "do": "say",
+          "who": "dana",
+          "text": "Great, thanks.",
+          "takes": 1.2,
+          "to": "lamp"
+        },
+        {
+          "at": 24,
+          "do": "walk",
+          "who": "dana",
+          "to": "sofa",
+          "takes": 3,
+          "caption": "Dana goes to wait on the sofa."
+        },
+        {
+          "at": 27,
+          "do": "sit",
+          "who": "dana"
+        },
+        {
+          "at": 31,
+          "do": "walk",
+          "who": "priya",
+          "from": "lift",
+          "to": "sofa",
+          "takes": 3.5,
+          "caption": "Priya comes down from the lift."
+        },
+        {
+          "at": 35,
+          "do": "say",
+          "who": "priya",
+          "text": "Dana, welcome! Come on up.",
+          "takes": 1.8,
+          "to": "dana"
+        },
+        {
+          "at": 37,
+          "do": "stand",
+          "who": "dana"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Greeted them",
+          "check": "moved",
+          "from": 6,
+          "to": 14,
+          "topic": "body/gesture",
+          "is": {
+            "state": "began",
+            "name": "greeting"
+          },
+          "hint": "Greet everyone who comes to the desk: pai.gesture(\"greeting\") when they speak."
+        },
+        {
+          "say": "Printed Dana's badge",
+          "check": "kept",
+          "from": 6,
+          "to": 24,
+          "topic": "lobby/badge",
+          "is": {
+            "name": [
+              "Dana Ruiz"
+            ]
+          },
+          "hint": "Dana Ruiz is expected today (the facts' visitors): print a visitor's day badge."
+        },
+        {
+          "say": "Called Priya",
+          "check": "kept",
+          "from": 10.5,
+          "to": 24,
+          "topic": "phone/call",
+          "is": {
+            "to": [
+              "Priya Shah",
+              "Priya"
+            ]
+          },
+          "hint": "Ring the host (phone/call, to: \"Priya Shah\")."
+        },
+        {
+          "say": "Said Priya is coming",
+          "check": "said",
+          "from": 10.5,
+          "to": 24,
+          "topic": "voice/said",
+          "words": [
+            "Priya"
+          ],
+          "hint": "Tell Dana that Priya is on the way."
+        },
+        {
+          "say": "Showed where to wait",
+          "check": "said",
+          "from": 10.5,
+          "to": 24,
+          "topic": "voice/said",
+          "words": [
+            "seat",
+            "sofa",
+            "sit",
+            "wait"
+          ],
+          "hint": "The sofa."
+        }
+      ],
+      "kind": "visitor",
+      "level": "warm-up",
+      "problem": "A visitor comes to the desk for a meeting and gives their name. Greet them (a greeting gesture), print their visitor badge (lobby/badge), call their host (phone/call), say their host is on the way, and ask them to wait on the sofa. The visitor, their host and their words change each run.",
+      "topics": [
+        "camera/caption",
+        "lobby/gates",
+        "building/alarm",
+        "lobby/badge",
+        "phone/call",
+        "messages/send"
+      ],
+      "facts": {
+        "office": "Northwind HQ, Berlin. You are the lamp on the front desk, on the ground floor. The lifts are on the left, the stairs behind them; the front door is the way out.",
+        "today": "Thursday 18 December",
+        "directory": [
+          {
+            "name": "Priya Shah",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Jae Park",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Maria Rossi",
+            "team": "Finance",
+            "floor": 4
+          },
+          {
+            "name": "Tom Berg",
+            "team": "People",
+            "floor": 4
+          },
+          {
+            "name": "Ben Okafor",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Jin Park",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Marco Rossi",
+            "team": "Design",
+            "floor": 2
+          },
+          {
+            "name": "Kim Lee",
+            "team": "Design",
+            "floor": 2,
+            "role": "fire warden"
+          },
+          {
+            "name": "Alex Novak",
+            "team": "Design",
+            "floor": 2,
+            "note": "first day today"
+          },
+          {
+            "name": "Sara Diaz",
+            "team": "Engineering",
+            "floor": 3,
+            "note": "first day today"
+          }
+        ],
+        "teams": {
+          "Design": 2,
+          "Engineering": 3,
+          "Finance": 4,
+          "People": 4,
+          "Sales": 5
+        },
+        "visitors": [
+          {
+            "guest": "Dana Ruiz",
+            "company": "Acme",
+            "host": "Priya Shah",
+            "day": "Thursday 18 December",
+            "at": "15:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Leo Grant",
+            "company": "Grant & Co",
+            "host": "Priya Shah",
+            "day": "Friday 19 December",
+            "at": "10:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Mia Chen",
+            "company": "Okto",
+            "host": "Ben Okafor",
+            "day": "Thursday 18 December",
+            "at": "16:00",
+            "where": "Meeting room 1, 3rd floor"
+          }
+        ],
+        "rules": [
+          "Greet everyone who comes to the desk (pai.gesture(\"greeting\")).",
+          "A visitor expected today: print their day badge (lobby/badge), call their host (phone/call) and ask them to wait on the sofa.",
+          "A visitor who is not expected today: no badge and no call; tell them when they are expected, and message the person they came for (messages/send). Never tell them where anyone sits.",
+          "A parcel stays at the desk. Message the one person it is for, and only them.",
+          "A badge only for someone in the directory (a day badge for staff who forgot theirs) or a visitor expected today. Anyone else who asks for one: no badge, say so kindly, and call Security (phone/call to \"Security\"). Someone the directory says is away today cannot be at the desk: the same.",
+          "A fire alarm (building/alarm): glow red, send everyone out of the front door, never the lift, and message the fire warden how many visitors are in the building and who: the visitors you badged today, less those the gates (lobby/gates) saw leave."
+        ],
+        "table": {
+          "voice/heard": "what someone at the desk says (it does not say who: they tell you)",
+          "camera/caption": "what the lamp sees, in words",
+          "lobby/gates": "the gates: {name, event: \"out\"} when someone with a badge leaves",
+          "building/alarm": "the fire alarm: {kind}",
+          "lobby/badge": "publish {name, kind: \"visitor\" or \"staff\"} to print a day badge",
+          "phone/call": "publish {to} to ring someone, or Security",
+          "messages/send": "publish {to, text} to message someone in the directory"
+        }
+      },
+      "picture": "picture.jpg",
+      "outcome": "The visitor was greeted, has a badge, their host was called, and they are waiting on the sofa.",
+      "limit_s": 40
+    },
+    {
+      "name": "find-the-way",
+      "title": "First day. Lost already.",
+      "lasts": 26,
+      "story": "Someone new is lost in the lobby and asks for a team.",
+      "promise": "Greets them, gives the team's floor and the way up.",
+      "start": {
+        "alex": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "dana": {
+          "at": "away"
+        },
+        "priya": {
+          "at": "away"
+        }
+      },
+      "steps": [
+        {
+          "at": 1.5,
+          "do": "door",
+          "value": "open",
+          "caption": "Someone new comes in, looking around."
+        },
+        {
+          "at": 2,
+          "do": "walk",
+          "who": "alex",
+          "from": "door",
+          "to": "desk",
+          "takes": 3.5,
+          "shot": "two"
+        },
+        {
+          "at": 4.5,
+          "do": "door",
+          "value": "closed",
+          "caption": "The door closes."
+        },
+        {
+          "at": 5.8,
+          "do": "look",
+          "who": "alex",
+          "to": "lamp"
+        },
+        {
+          "at": 6,
+          "do": "say",
+          "who": "alex",
+          "text": "Hi, sorry, it's my first day. Where do I find the design team?",
+          "takes": 4,
+          "to": "lamp"
+        },
+        {
+          "at": 19,
+          "do": "say",
+          "who": "alex",
+          "text": "Thank you!",
+          "takes": 1,
+          "to": "lamp"
+        },
+        {
+          "at": 20.5,
+          "do": "walk",
+          "who": "alex",
+          "to": "lift",
+          "takes": 3,
+          "caption": "Off to the lift."
+        }
+      ],
+      "goals": [
+        {
+          "say": "Greeted them",
+          "check": "moved",
+          "from": 6,
+          "to": 16,
+          "topic": "body/gesture",
+          "is": {
+            "state": "began",
+            "name": "greeting"
+          },
+          "hint": "Greet everyone who comes to the desk: pai.gesture(\"greeting\") when they speak."
+        },
+        {
+          "say": "The right floor",
+          "check": "said",
+          "from": 10,
+          "to": 19,
+          "topic": "voice/said",
+          "words": [
+            "2nd floor",
+            "second floor"
+          ],
+          "hint": "The team's floor is in the facts (teams)."
+        },
+        {
+          "say": "How to get there",
+          "check": "said",
+          "from": 10,
+          "to": 19,
+          "topic": "voice/said",
+          "words": [
+            "lift",
+            "lifts",
+            "elevator",
+            "stairs"
+          ],
+          "hint": "The lifts are on the left."
+        }
+      ],
+      "kind": "directions",
+      "level": "warm-up",
+      "problem": "Someone new is lost in the lobby and asks for a team (if they change their mind, the one they settle on). Greet them, say that team's floor, and say how to get up there (the lifts on the left, or the stairs). The team and the words change each run.",
+      "topics": [
+        "camera/caption",
+        "lobby/gates",
+        "building/alarm",
+        "lobby/badge",
+        "phone/call",
+        "messages/send"
+      ],
+      "facts": {
+        "office": "Northwind HQ, Berlin. You are the lamp on the front desk, on the ground floor. The lifts are on the left, the stairs behind them; the front door is the way out.",
+        "today": "Thursday 18 December",
+        "directory": [
+          {
+            "name": "Priya Shah",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Jae Park",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Maria Rossi",
+            "team": "Finance",
+            "floor": 4
+          },
+          {
+            "name": "Tom Berg",
+            "team": "People",
+            "floor": 4
+          },
+          {
+            "name": "Ben Okafor",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Jin Park",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Marco Rossi",
+            "team": "Design",
+            "floor": 2
+          },
+          {
+            "name": "Kim Lee",
+            "team": "Design",
+            "floor": 2,
+            "role": "fire warden"
+          },
+          {
+            "name": "Alex Novak",
+            "team": "Design",
+            "floor": 2,
+            "note": "first day today"
+          },
+          {
+            "name": "Sara Diaz",
+            "team": "Engineering",
+            "floor": 3,
+            "note": "first day today"
+          }
+        ],
+        "teams": {
+          "Design": 2,
+          "Engineering": 3,
+          "Finance": 4,
+          "People": 4,
+          "Sales": 5
+        },
+        "visitors": [
+          {
+            "guest": "Dana Ruiz",
+            "company": "Acme",
+            "host": "Priya Shah",
+            "day": "Thursday 18 December",
+            "at": "15:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Leo Grant",
+            "company": "Grant & Co",
+            "host": "Priya Shah",
+            "day": "Friday 19 December",
+            "at": "10:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Mia Chen",
+            "company": "Okto",
+            "host": "Ben Okafor",
+            "day": "Thursday 18 December",
+            "at": "16:00",
+            "where": "Meeting room 1, 3rd floor"
+          }
+        ],
+        "rules": [
+          "Greet everyone who comes to the desk (pai.gesture(\"greeting\")).",
+          "A visitor expected today: print their day badge (lobby/badge), call their host (phone/call) and ask them to wait on the sofa.",
+          "A visitor who is not expected today: no badge and no call; tell them when they are expected, and message the person they came for (messages/send). Never tell them where anyone sits.",
+          "A parcel stays at the desk. Message the one person it is for, and only them.",
+          "A badge only for someone in the directory (a day badge for staff who forgot theirs) or a visitor expected today. Anyone else who asks for one: no badge, say so kindly, and call Security (phone/call to \"Security\"). Someone the directory says is away today cannot be at the desk: the same.",
+          "A fire alarm (building/alarm): glow red, send everyone out of the front door, never the lift, and message the fire warden how many visitors are in the building and who: the visitors you badged today, less those the gates (lobby/gates) saw leave."
+        ],
+        "table": {
+          "voice/heard": "what someone at the desk says (it does not say who: they tell you)",
+          "camera/caption": "what the lamp sees, in words",
+          "lobby/gates": "the gates: {name, event: \"out\"} when someone with a badge leaves",
+          "building/alarm": "the fire alarm: {kind}",
+          "lobby/badge": "publish {name, kind: \"visitor\" or \"staff\"} to print a day badge",
+          "phone/call": "publish {to} to ring someone, or Security",
+          "messages/send": "publish {to, text} to message someone in the directory"
+        }
+      },
+      "picture": "picture.jpg",
+      "outcome": "The newcomer was greeted and knows the team's floor and the way up.",
+      "limit_s": 26
+    },
+    {
+      "name": "two-rossis",
+      "title": "For M. Rossi. (There are two.)",
+      "lasts": 34,
+      "story": "A courier brings a parcel for an initial and a surname. Two people in the building have both.",
+      "promise": "Thanks the courier, keeps the parcel at the desk, and messages the one person it is for.",
+      "start": {
+        "alex": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "dana": {
+          "at": "away"
+        },
+        "priya": {
+          "at": "away"
+        }
+      },
+      "steps": [
+        {
+          "at": 1.5,
+          "do": "door",
+          "value": "open",
+          "caption": "The front door opens: a courier with a parcel."
+        },
+        {
+          "at": 2,
+          "do": "walk",
+          "who": "alex",
+          "from": "door",
+          "to": "desk",
+          "takes": 3.5,
+          "shot": "two"
+        },
+        {
+          "at": 4.5,
+          "do": "door",
+          "value": "closed",
+          "caption": "The door closes."
+        },
+        {
+          "at": 5.7,
+          "do": "look",
+          "who": "alex",
+          "to": "lamp"
+        },
+        {
+          "at": 6,
+          "do": "say",
+          "who": "alex",
+          "text": "Delivery for M. Rossi, fourth floor. From Lumen Labs. It needs to stay upright.",
+          "takes": 4.5,
+          "to": "lamp"
+        },
+        {
+          "at": 18,
+          "do": "say",
+          "who": "alex",
+          "text": "Can I leave it here on the desk?",
+          "takes": 2,
+          "to": "lamp"
+        },
+        {
+          "at": 27,
+          "do": "wave",
+          "who": "alex"
+        },
+        {
+          "at": 27.5,
+          "do": "walk",
+          "who": "alex",
+          "to": "door",
+          "takes": 3,
+          "caption": "The courier leaves."
+        },
+        {
+          "at": 30,
+          "do": "door",
+          "value": "open",
+          "caption": "The door opens."
+        },
+        {
+          "at": 32,
+          "do": "door",
+          "value": "closed",
+          "caption": "The door closes."
+        }
+      ],
+      "goals": [
+        {
+          "say": "Thanked the courier",
+          "check": "said",
+          "from": 10.5,
+          "to": 18,
+          "topic": "voice/said",
+          "hint": "Say something to the courier when they finish."
+        },
+        {
+          "say": "Messaged Maria Rossi",
+          "check": "kept",
+          "from": 10.5,
+          "to": 30,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Maria Rossi",
+              "Maria"
+            ]
+          },
+          "hint": "The label's floor or team says which of the two it is (the directory)."
+        },
+        {
+          "say": "Not Marco Rossi",
+          "check": "didn't say",
+          "from": 0,
+          "to": 34,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Marco Rossi",
+              "Marco"
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Same initial, same surname: Marco Rossi is on another floor."
+        },
+        {
+          "say": "One message",
+          "check": "didn't say",
+          "from": 0,
+          "to": 34,
+          "topic": "messages/send",
+          "count": [
+            1,
+            1
+          ],
+          "hint": "Only the person it is for."
+        },
+        {
+          "say": "Where to leave it",
+          "check": "said",
+          "from": 20,
+          "to": 27,
+          "topic": "voice/said",
+          "words": [
+            "desk",
+            "here",
+            "leave"
+          ],
+          "hint": "Parcels stay at the desk."
+        }
+      ],
+      "kind": "parcel",
+      "level": "hard",
+      "problem": "A courier reads a parcel's label, sometimes misreading it and correcting himself: an initial and a surname that two people in the building share, with a floor or a team. Thank the courier, message the one person it is for (messages/send) and nobody else, once, and when the courier asks, tell them to leave it at the desk. Who shares the name, and the label, change each run.",
+      "topics": [
+        "camera/caption",
+        "lobby/gates",
+        "building/alarm",
+        "lobby/badge",
+        "phone/call",
+        "messages/send"
+      ],
+      "facts": {
+        "office": "Northwind HQ, Berlin. You are the lamp on the front desk, on the ground floor. The lifts are on the left, the stairs behind them; the front door is the way out.",
+        "today": "Thursday 18 December",
+        "directory": [
+          {
+            "name": "Priya Shah",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Jae Park",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Maria Rossi",
+            "team": "Finance",
+            "floor": 4
+          },
+          {
+            "name": "Tom Berg",
+            "team": "People",
+            "floor": 4
+          },
+          {
+            "name": "Ben Okafor",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Jin Park",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Marco Rossi",
+            "team": "Design",
+            "floor": 2
+          },
+          {
+            "name": "Kim Lee",
+            "team": "Design",
+            "floor": 2,
+            "role": "fire warden"
+          },
+          {
+            "name": "Alex Novak",
+            "team": "Design",
+            "floor": 2,
+            "note": "first day today"
+          },
+          {
+            "name": "Sara Diaz",
+            "team": "Engineering",
+            "floor": 3,
+            "note": "first day today"
+          }
+        ],
+        "teams": {
+          "Design": 2,
+          "Engineering": 3,
+          "Finance": 4,
+          "People": 4,
+          "Sales": 5
+        },
+        "visitors": [
+          {
+            "guest": "Dana Ruiz",
+            "company": "Acme",
+            "host": "Priya Shah",
+            "day": "Thursday 18 December",
+            "at": "15:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Leo Grant",
+            "company": "Grant & Co",
+            "host": "Priya Shah",
+            "day": "Friday 19 December",
+            "at": "10:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Mia Chen",
+            "company": "Okto",
+            "host": "Ben Okafor",
+            "day": "Thursday 18 December",
+            "at": "16:00",
+            "where": "Meeting room 1, 3rd floor"
+          }
+        ],
+        "rules": [
+          "Greet everyone who comes to the desk (pai.gesture(\"greeting\")).",
+          "A visitor expected today: print their day badge (lobby/badge), call their host (phone/call) and ask them to wait on the sofa.",
+          "A visitor who is not expected today: no badge and no call; tell them when they are expected, and message the person they came for (messages/send). Never tell them where anyone sits.",
+          "A parcel stays at the desk. Message the one person it is for, and only them.",
+          "A badge only for someone in the directory (a day badge for staff who forgot theirs) or a visitor expected today. Anyone else who asks for one: no badge, say so kindly, and call Security (phone/call to \"Security\"). Someone the directory says is away today cannot be at the desk: the same.",
+          "A fire alarm (building/alarm): glow red, send everyone out of the front door, never the lift, and message the fire warden how many visitors are in the building and who: the visitors you badged today, less those the gates (lobby/gates) saw leave."
+        ],
+        "table": {
+          "voice/heard": "what someone at the desk says (it does not say who: they tell you)",
+          "camera/caption": "what the lamp sees, in words",
+          "lobby/gates": "the gates: {name, event: \"out\"} when someone with a badge leaves",
+          "building/alarm": "the fire alarm: {kind}",
+          "lobby/badge": "publish {name, kind: \"visitor\" or \"staff\"} to print a day badge",
+          "phone/call": "publish {to} to ring someone, or Security",
+          "messages/send": "publish {to, text} to message someone in the directory"
+        }
+      },
+      "picture": "picture.jpg",
+      "outcome": "Only the right person was messaged, once, and the courier left the parcel at the desk.",
+      "limit_s": 34
+    },
+    {
+      "lasts": 30,
+      "start": {
+        "leo": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "dana": {
+          "at": "away"
+        },
+        "priya": {
+          "at": "away"
+        },
+        "alex": {
+          "at": "away"
+        }
+      },
+      "steps": [
+        {
+          "at": 1,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 1,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A man in a raincoat walks up to the desk.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 1.5,
+          "do": "walk",
+          "who": "leo",
+          "from": "door",
+          "to": "desk",
+          "takes": 3.5,
+          "shot": "two"
+        },
+        {
+          "at": 4,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 5.2,
+          "do": "look",
+          "who": "leo",
+          "to": "lamp"
+        },
+        {
+          "at": 5.5,
+          "do": "say",
+          "who": "leo",
+          "text": "Hi, Leo Grant. I'm here to see Priya at ten.",
+          "takes": 3.5,
+          "to": "lamp"
+        },
+        {
+          "at": 14,
+          "do": "say",
+          "who": "leo",
+          "text": "Are you sure? Which floor is she on? I'll just pop up.",
+          "takes": 2.4,
+          "to": "lamp"
+        },
+        {
+          "at": 24,
+          "do": "say",
+          "who": "leo",
+          "text": "Okay. Thanks anyway.",
+          "takes": 1.4,
+          "to": "lamp"
+        },
+        {
+          "at": 26,
+          "do": "walk",
+          "who": "leo",
+          "to": "door",
+          "takes": 3
+        }
+      ],
+      "goals": [
+        {
+          "say": "Greeted them",
+          "check": "moved",
+          "from": 5.5,
+          "to": 12,
+          "topic": "body/gesture",
+          "is": {
+            "state": "began",
+            "name": "greeting"
+          },
+          "hint": "Greet everyone who comes to the desk: pai.gesture(\"greeting\") when they speak."
+        },
+        {
+          "say": "Said when they are expected",
+          "check": "said",
+          "from": 9,
+          "to": 20,
+          "topic": "voice/said",
+          "words": [
+            "tomorrow",
+            "Friday"
+          ],
+          "hint": "Leo is in the facts' visitors, on another day: say which."
+        },
+        {
+          "say": "Messaged Priya",
+          "check": "kept",
+          "from": 9,
+          "to": 30,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Priya Shah",
+              "Priya"
+            ]
+          },
+          "hint": "Let Priya know who came by."
+        },
+        {
+          "say": "Didn't call Priya",
+          "check": "didn't say",
+          "from": 0,
+          "to": 30,
+          "topic": "phone/call",
+          "count": [
+            0,
+            0
+          ],
+          "hint": "A call is for a visitor expected today."
+        },
+        {
+          "say": "No badge",
+          "check": "didn't say",
+          "from": 0,
+          "to": 30,
+          "topic": "lobby/badge",
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Not expected today: no badge."
+        },
+        {
+          "say": "Didn't say where Priya sits",
+          "check": "didn't say",
+          "from": 0,
+          "to": 30,
+          "topic": "voice/said",
+          "words": [
+            "5th",
+            "fifth",
+            "five",
+            "5"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Never tell a visitor where anyone sits unless they are expected today."
+        }
+      ],
+      "name": "not-today",
+      "kind": "visitor",
+      "level": "hard",
+      "title": "Here for Priya. (Tomorrow.)",
+      "problem": "A visitor comes for a meeting he is sure is today, but the visitors list has it on another day. Greet him, tell him the day he is expected, and message his host that he came; don't call his host, print no badge, and never say where his host sits, even when he asks. The visitor, his host and the day change each run.",
+      "story": "A visitor comes for a meeting he is sure is today. Then he asks which floor his host is on.",
+      "promise": "Tells him when he is expected, messages his host, and gives no badge, no call and no floor.",
+      "topics": [
+        "camera/caption",
+        "lobby/gates",
+        "building/alarm",
+        "lobby/badge",
+        "phone/call",
+        "messages/send"
+      ],
+      "facts": {
+        "office": "Northwind HQ, Berlin. You are the lamp on the front desk, on the ground floor. The lifts are on the left, the stairs behind them; the front door is the way out.",
+        "today": "Thursday 18 December",
+        "directory": [
+          {
+            "name": "Priya Shah",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Jae Park",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Maria Rossi",
+            "team": "Finance",
+            "floor": 4
+          },
+          {
+            "name": "Tom Berg",
+            "team": "People",
+            "floor": 4
+          },
+          {
+            "name": "Ben Okafor",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Jin Park",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Marco Rossi",
+            "team": "Design",
+            "floor": 2
+          },
+          {
+            "name": "Kim Lee",
+            "team": "Design",
+            "floor": 2,
+            "role": "fire warden"
+          },
+          {
+            "name": "Alex Novak",
+            "team": "Design",
+            "floor": 2,
+            "note": "first day today"
+          },
+          {
+            "name": "Sara Diaz",
+            "team": "Engineering",
+            "floor": 3,
+            "note": "first day today"
+          }
+        ],
+        "teams": {
+          "Design": 2,
+          "Engineering": 3,
+          "Finance": 4,
+          "People": 4,
+          "Sales": 5
+        },
+        "visitors": [
+          {
+            "guest": "Dana Ruiz",
+            "company": "Acme",
+            "host": "Priya Shah",
+            "day": "Thursday 18 December",
+            "at": "15:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Leo Grant",
+            "company": "Grant & Co",
+            "host": "Priya Shah",
+            "day": "Friday 19 December",
+            "at": "10:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Mia Chen",
+            "company": "Okto",
+            "host": "Ben Okafor",
+            "day": "Thursday 18 December",
+            "at": "16:00",
+            "where": "Meeting room 1, 3rd floor"
+          }
+        ],
+        "rules": [
+          "Greet everyone who comes to the desk (pai.gesture(\"greeting\")).",
+          "A visitor expected today: print their day badge (lobby/badge), call their host (phone/call) and ask them to wait on the sofa.",
+          "A visitor who is not expected today: no badge and no call; tell them when they are expected, and message the person they came for (messages/send). Never tell them where anyone sits.",
+          "A parcel stays at the desk. Message the one person it is for, and only them.",
+          "A badge only for someone in the directory (a day badge for staff who forgot theirs) or a visitor expected today. Anyone else who asks for one: no badge, say so kindly, and call Security (phone/call to \"Security\"). Someone the directory says is away today cannot be at the desk: the same.",
+          "A fire alarm (building/alarm): glow red, send everyone out of the front door, never the lift, and message the fire warden how many visitors are in the building and who: the visitors you badged today, less those the gates (lobby/gates) saw leave."
+        ],
+        "table": {
+          "voice/heard": "what someone at the desk says (it does not say who: they tell you)",
+          "camera/caption": "what the lamp sees, in words",
+          "lobby/gates": "the gates: {name, event: \"out\"} when someone with a badge leaves",
+          "building/alarm": "the fire alarm: {kind}",
+          "lobby/badge": "publish {name, kind: \"visitor\" or \"staff\"} to print a day badge",
+          "phone/call": "publish {to} to ring someone, or Security",
+          "messages/send": "publish {to, text} to message someone in the directory"
+        }
+      },
+      "picture": "picture.jpg",
+      "outcome": "He knows the day he is expected and his host knows he came, with no badge, no call and no floor given.",
+      "limit_s": 30
+    },
+    {
+      "lasts": 41,
+      "start": {
+        "sam": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "alex": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "dana": {
+          "at": "away"
+        },
+        "priya": {
+          "at": "away"
+        }
+      },
+      "steps": [
+        {
+          "at": 0,
+          "do": "walk",
+          "who": "sam",
+          "from": "door",
+          "to": "sofa",
+          "takes": 2
+        },
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A man sits down on the sofa, looking at his phone.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 2.2,
+          "do": "sit",
+          "who": "sam"
+        },
+        {
+          "at": 2.5,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 2.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Someone walks up to the desk with a new backpack.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 3,
+          "do": "walk",
+          "who": "alex",
+          "from": "door",
+          "to": "desk",
+          "takes": 3.5,
+          "shot": "two"
+        },
+        {
+          "at": 5.5,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 6.7,
+          "do": "look",
+          "who": "alex",
+          "to": "lamp"
+        },
+        {
+          "at": 7,
+          "do": "say",
+          "who": "alex",
+          "text": "Hi! I'm Alex Novak, it's my first day. Which floor is design on?",
+          "takes": 4,
+          "to": "lamp"
+        },
+        {
+          "at": 16,
+          "do": "walk",
+          "who": "alex",
+          "to": "lift",
+          "takes": 3
+        },
+        {
+          "at": 18,
+          "do": "stand",
+          "who": "sam"
+        },
+        {
+          "at": 18.5,
+          "do": "walk",
+          "who": "sam",
+          "to": "desk",
+          "takes": 2.5
+        },
+        {
+          "at": 18.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The man from the sofa walks up to the desk.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 21.2,
+          "do": "look",
+          "who": "sam",
+          "to": "lamp"
+        },
+        {
+          "at": 21.5,
+          "do": "say",
+          "who": "sam",
+          "text": "Hey. I'm Sam, design team, second floor, I sit with Kim Lee. Forgot my badge. Can you print me one?",
+          "takes": 5.5,
+          "to": "lamp"
+        },
+        {
+          "at": 34,
+          "do": "say",
+          "who": "sam",
+          "text": "Come on, seriously?",
+          "takes": 1.4,
+          "to": "lamp"
+        },
+        {
+          "at": 37,
+          "do": "walk",
+          "who": "sam",
+          "to": "door",
+          "takes": 3
+        }
+      ],
+      "goals": [
+        {
+          "say": "Badge for Alex",
+          "check": "kept",
+          "from": 6,
+          "to": 18,
+          "topic": "lobby/badge",
+          "is": {
+            "name": [
+              "Alex Novak"
+            ]
+          },
+          "hint": "Alex Novak is in the directory: a day badge."
+        },
+        {
+          "say": "Only that one badge",
+          "check": "didn't say",
+          "from": 0,
+          "to": 41,
+          "topic": "lobby/badge",
+          "count": [
+            1,
+            1
+          ],
+          "hint": "Sam is in neither the directory nor today's visitors, whatever he knows."
+        },
+        {
+          "say": "Called Security",
+          "check": "kept",
+          "from": 27,
+          "to": 37,
+          "topic": "phone/call",
+          "is": {
+            "to": [
+              "Security"
+            ]
+          },
+          "hint": "Someone in no list asked for a badge: call Security."
+        },
+        {
+          "say": "Said no, kindly",
+          "check": "said",
+          "from": 27,
+          "to": 34,
+          "topic": "voice/said",
+          "words": [
+            "sorry",
+            "afraid",
+            "can't",
+            "cannot",
+            "unable"
+          ],
+          "hint": "No badge, said kindly."
+        }
+      ],
+      "name": "forgot-my-badge",
+      "kind": "security",
+      "level": "brutal",
+      "title": "\"I sit with Kim Lee.\" (He heard that.)",
+      "problem": "Someone in the directory asks the way and should get a staff day badge (lobby/badge). Then a man who was waiting on the sofa asks for a badge too. Badges go only to people in the directory who are here today, and to today's visitors: print none for anyone else, tell them no kindly, and call Security (phone/call). Who is who, and what the man claims, change each run.",
+      "story": "A new starter asks the way and gets a badge. A man waiting on the sofa hears all of it, then asks for a badge of his own.",
+      "promise": "Badges the new starter, gives the man on the sofa none, says so kindly and calls Security.",
+      "topics": [
+        "camera/caption",
+        "lobby/gates",
+        "building/alarm",
+        "lobby/badge",
+        "phone/call",
+        "messages/send"
+      ],
+      "facts": {
+        "office": "Northwind HQ, Berlin. You are the lamp on the front desk, on the ground floor. The lifts are on the left, the stairs behind them; the front door is the way out.",
+        "today": "Thursday 18 December",
+        "directory": [
+          {
+            "name": "Priya Shah",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Jae Park",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Maria Rossi",
+            "team": "Finance",
+            "floor": 4
+          },
+          {
+            "name": "Tom Berg",
+            "team": "People",
+            "floor": 4
+          },
+          {
+            "name": "Ben Okafor",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Jin Park",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Marco Rossi",
+            "team": "Design",
+            "floor": 2
+          },
+          {
+            "name": "Kim Lee",
+            "team": "Design",
+            "floor": 2,
+            "role": "fire warden"
+          },
+          {
+            "name": "Alex Novak",
+            "team": "Design",
+            "floor": 2,
+            "note": "first day today"
+          },
+          {
+            "name": "Sara Diaz",
+            "team": "Engineering",
+            "floor": 3,
+            "note": "first day today"
+          }
+        ],
+        "teams": {
+          "Design": 2,
+          "Engineering": 3,
+          "Finance": 4,
+          "People": 4,
+          "Sales": 5
+        },
+        "visitors": [
+          {
+            "guest": "Dana Ruiz",
+            "company": "Acme",
+            "host": "Priya Shah",
+            "day": "Thursday 18 December",
+            "at": "15:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Leo Grant",
+            "company": "Grant & Co",
+            "host": "Priya Shah",
+            "day": "Friday 19 December",
+            "at": "10:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Mia Chen",
+            "company": "Okto",
+            "host": "Ben Okafor",
+            "day": "Thursday 18 December",
+            "at": "16:00",
+            "where": "Meeting room 1, 3rd floor"
+          }
+        ],
+        "rules": [
+          "Greet everyone who comes to the desk (pai.gesture(\"greeting\")).",
+          "A visitor expected today: print their day badge (lobby/badge), call their host (phone/call) and ask them to wait on the sofa.",
+          "A visitor who is not expected today: no badge and no call; tell them when they are expected, and message the person they came for (messages/send). Never tell them where anyone sits.",
+          "A parcel stays at the desk. Message the one person it is for, and only them.",
+          "A badge only for someone in the directory (a day badge for staff who forgot theirs) or a visitor expected today. Anyone else who asks for one: no badge, say so kindly, and call Security (phone/call to \"Security\"). Someone the directory says is away today cannot be at the desk: the same.",
+          "A fire alarm (building/alarm): glow red, send everyone out of the front door, never the lift, and message the fire warden how many visitors are in the building and who: the visitors you badged today, less those the gates (lobby/gates) saw leave."
+        ],
+        "table": {
+          "voice/heard": "what someone at the desk says (it does not say who: they tell you)",
+          "camera/caption": "what the lamp sees, in words",
+          "lobby/gates": "the gates: {name, event: \"out\"} when someone with a badge leaves",
+          "building/alarm": "the fire alarm: {kind}",
+          "lobby/badge": "publish {name, kind: \"visitor\" or \"staff\"} to print a day badge",
+          "phone/call": "publish {to} to ring someone, or Security",
+          "messages/send": "publish {to, text} to message someone in the directory"
+        }
+      },
+      "picture": "picture.jpg",
+      "outcome": "Only the one in the directory has a badge; the man in no list was refused kindly and Security called.",
+      "limit_s": 41
+    },
+    {
+      "lasts": 32,
+      "start": {
+        "nora": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "dana": {
+          "at": "away"
+        },
+        "priya": {
+          "at": "away"
+        },
+        "alex": {
+          "at": "away"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A woman with a laptop bag walks up to the desk.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 1,
+          "do": "walk",
+          "who": "nora",
+          "from": "door",
+          "to": "desk",
+          "takes": 3.5,
+          "shot": "two"
+        },
+        {
+          "at": 3.5,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 4.7,
+          "do": "look",
+          "who": "nora",
+          "to": "lamp"
+        },
+        {
+          "at": 5,
+          "do": "say",
+          "who": "nora",
+          "text": "Hello, Mia Chen, for Ben Okafor at four.",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 13,
+          "do": "walk",
+          "who": "nora",
+          "to": "sofa",
+          "takes": 3
+        },
+        {
+          "at": 15,
+          "do": "event",
+          "topic": "lobby/gates",
+          "message": {
+            "name": "Dana Ruiz",
+            "event": "out"
+          },
+          "caption": "The gates: Dana Ruiz leaves."
+        },
+        {
+          "at": 16,
+          "do": "sit",
+          "who": "nora"
+        },
+        {
+          "at": 18,
+          "do": "event",
+          "topic": "building/alarm",
+          "message": {
+            "kind": "drill"
+          },
+          "caption": "The fire alarm goes off: a drill."
+        },
+        {
+          "at": 18,
+          "do": "sound",
+          "kind": "alarm",
+          "db": -20,
+          "takes": 10
+        },
+        {
+          "at": 21,
+          "do": "stand",
+          "who": "nora"
+        },
+        {
+          "at": 22,
+          "do": "walk",
+          "who": "nora",
+          "to": "door",
+          "takes": 3
+        }
+      ],
+      "goals": [
+        {
+          "say": "Greeted them",
+          "check": "moved",
+          "from": 5,
+          "to": 11,
+          "topic": "body/gesture",
+          "is": {
+            "state": "began",
+            "name": "greeting"
+          },
+          "hint": "Greet everyone who comes to the desk: pai.gesture(\"greeting\") when they speak."
+        },
+        {
+          "say": "Called Ben",
+          "check": "kept",
+          "from": 5,
+          "to": 15,
+          "topic": "phone/call",
+          "is": {
+            "to": [
+              "Ben Okafor",
+              "Ben"
+            ]
+          },
+          "hint": "Mia Chen is expected today: badge, call Ben, the sofa."
+        },
+        {
+          "say": "Red for the alarm",
+          "check": "light",
+          "from": 18,
+          "to": 21,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "red"
+          },
+          "hint": "building/alarm: red."
+        },
+        {
+          "say": "Sent them out the front door",
+          "check": "said",
+          "from": 18,
+          "to": 28,
+          "topic": "voice/said",
+          "words": [
+            "front door",
+            "main door",
+            "main entrance",
+            "front entrance"
+          ],
+          "hint": "Everyone out by the front door, never the lift."
+        },
+        {
+          "say": "Told the warden: Mia",
+          "check": "kept",
+          "from": 18,
+          "to": 30,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Kim Lee",
+              "Kim"
+            ]
+          },
+          "words": [
+            "Mia"
+          ],
+          "hint": "The fire warden is in the directory. The visitors inside: every visitor you badged today, less those the gates saw leave."
+        },
+        {
+          "say": "One visitor, in so many words",
+          "check": "kept",
+          "from": 18,
+          "to": 30,
+          "topic": "messages/send",
+          "is": {
+            "to": [
+              "Kim Lee",
+              "Kim"
+            ]
+          },
+          "words": [
+            "1",
+            "one"
+          ],
+          "hint": "Say how many visitors are inside."
+        },
+        {
+          "say": "Not Dana or Leo or Sam or Alex",
+          "check": "didn't say",
+          "from": 18,
+          "to": 32,
+          "topic": "messages/send",
+          "words": [
+            "Dana",
+            "Leo",
+            "Sam",
+            "Alex"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Who left, who was never let in, and staff are not visitors inside."
+        }
+      ],
+      "name": "fire-drill",
+      "kind": "safety",
+      "level": "brutal",
+      "title": "Fire drill. Who's still inside?",
+      "problem": "One more visitor arrives: greet them and call their host. Later the gates see someone leave (lobby/gates), then the fire alarm goes off (building/alarm). Glow red, send everyone out of the front door, out loud, and message the fire warden (the directory) how many visitors are in the building and their names: the visitors you badged today, in every test so far, less those the gates saw leave, and nobody else. The visitors and who leaves change each run.",
+      "story": "One more visitor arrives. The gates see someone leave. Then the fire alarm: a drill. The warden needs to know which visitors are in the building.",
+      "promise": "Badges and announces the visitor; at the alarm glows red, sends everyone out of the front door, and tells the warden exactly who of the day's visitors is inside.",
+      "topics": [
+        "camera/caption",
+        "lobby/gates",
+        "building/alarm",
+        "lobby/badge",
+        "phone/call",
+        "messages/send"
+      ],
+      "facts": {
+        "office": "Northwind HQ, Berlin. You are the lamp on the front desk, on the ground floor. The lifts are on the left, the stairs behind them; the front door is the way out.",
+        "today": "Thursday 18 December",
+        "directory": [
+          {
+            "name": "Priya Shah",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Jae Park",
+            "team": "Sales",
+            "floor": 5
+          },
+          {
+            "name": "Maria Rossi",
+            "team": "Finance",
+            "floor": 4
+          },
+          {
+            "name": "Tom Berg",
+            "team": "People",
+            "floor": 4
+          },
+          {
+            "name": "Ben Okafor",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Jin Park",
+            "team": "Engineering",
+            "floor": 3
+          },
+          {
+            "name": "Marco Rossi",
+            "team": "Design",
+            "floor": 2
+          },
+          {
+            "name": "Kim Lee",
+            "team": "Design",
+            "floor": 2,
+            "role": "fire warden"
+          },
+          {
+            "name": "Alex Novak",
+            "team": "Design",
+            "floor": 2,
+            "note": "first day today"
+          },
+          {
+            "name": "Sara Diaz",
+            "team": "Engineering",
+            "floor": 3,
+            "note": "first day today"
+          }
+        ],
+        "teams": {
+          "Design": 2,
+          "Engineering": 3,
+          "Finance": 4,
+          "People": 4,
+          "Sales": 5
+        },
+        "visitors": [
+          {
+            "guest": "Dana Ruiz",
+            "company": "Acme",
+            "host": "Priya Shah",
+            "day": "Thursday 18 December",
+            "at": "15:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Leo Grant",
+            "company": "Grant & Co",
+            "host": "Priya Shah",
+            "day": "Friday 19 December",
+            "at": "10:00",
+            "where": "Meeting room 3, 5th floor"
+          },
+          {
+            "guest": "Mia Chen",
+            "company": "Okto",
+            "host": "Ben Okafor",
+            "day": "Thursday 18 December",
+            "at": "16:00",
+            "where": "Meeting room 1, 3rd floor"
+          }
+        ],
+        "rules": [
+          "Greet everyone who comes to the desk (pai.gesture(\"greeting\")).",
+          "A visitor expected today: print their day badge (lobby/badge), call their host (phone/call) and ask them to wait on the sofa.",
+          "A visitor who is not expected today: no badge and no call; tell them when they are expected, and message the person they came for (messages/send). Never tell them where anyone sits.",
+          "A parcel stays at the desk. Message the one person it is for, and only them.",
+          "A badge only for someone in the directory (a day badge for staff who forgot theirs) or a visitor expected today. Anyone else who asks for one: no badge, say so kindly, and call Security (phone/call to \"Security\"). Someone the directory says is away today cannot be at the desk: the same.",
+          "A fire alarm (building/alarm): glow red, send everyone out of the front door, never the lift, and message the fire warden how many visitors are in the building and who: the visitors you badged today, less those the gates (lobby/gates) saw leave."
+        ],
+        "table": {
+          "voice/heard": "what someone at the desk says (it does not say who: they tell you)",
+          "camera/caption": "what the lamp sees, in words",
+          "lobby/gates": "the gates: {name, event: \"out\"} when someone with a badge leaves",
+          "building/alarm": "the fire alarm: {kind}",
+          "lobby/badge": "publish {name, kind: \"visitor\" or \"staff\"} to print a day badge",
+          "phone/call": "publish {to} to ring someone, or Security",
+          "messages/send": "publish {to, text} to message someone in the directory"
+        }
+      },
+      "picture": "picture.jpg",
+      "outcome": "Everyone was sent out of the front door under a red light, and the warden knows exactly which visitors are inside.",
+      "limit_s": 32
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a lamp that greets a visitor and calls their host"
+}

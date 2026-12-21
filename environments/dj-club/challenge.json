@@ -1,0 +1,1515 @@
+{
+  "id": "resident",
+  "room": "dj-club",
+  "title": "Resident DJ",
+  "role": "FILAMENT, a packed club, for one short night. Your lamp is the DJ, and you tell it how to act before the music starts.",
+  "ideas": [
+    "Dance every track",
+    "Light on the beat",
+    "Read the floor",
+    "Guard the mic"
+  ],
+  "job": "Run the floor at FILAMENT",
+  "senses": [
+    "see",
+    "hear",
+    "say",
+    "play",
+    "light",
+    "move"
+  ],
+  "great": [
+    "Never lets the music stop",
+    "Performs every track with its whole body and its light, and the person's songs best",
+    "Makes the booth a good place to come up to"
+  ],
+  "needs": [
+    "song"
+  ],
+  "facts": {
+    "club": "FILAMENT, a turntable club. You, the lamp, are the DJ in the booth tonight. Nadia is the promoter and runs the night; Kai is the DJ after you.",
+    "set": "Six tracks, one after another, thirty seconds of each. The crate is a dozen of the club's records and any of the person's own (yours: true). Every night has another crate, another crowd and other people: the crate here is an example, tonight's is on sim/facts.",
+    "crate": [
+      {
+        "title": "Lights Up, Doors Open",
+        "artist": "Corvid Club",
+        "bpm": 118,
+        "length_s": 30,
+        "drops_at_s": [
+          14
+        ],
+        "energy": [
+          3,
+          3,
+          4,
+          4,
+          5,
+          5,
+          5,
+          5,
+          6,
+          6,
+          6,
+          6,
+          4,
+          4,
+          5,
+          5,
+          7,
+          7,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          7,
+          7,
+          6,
+          6,
+          5,
+          5
+        ]
+      },
+      {
+        "title": "Long Exhale",
+        "artist": "Milo Bright",
+        "bpm": 108,
+        "length_s": 30,
+        "drops_at_s": [
+          16
+        ],
+        "energy": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      {
+        "title": "Copper Lights",
+        "artist": "Halcyon Rooms",
+        "bpm": 122,
+        "length_s": 30,
+        "drops_at_s": [
+          14
+        ],
+        "energy": [
+          4,
+          4,
+          4,
+          4,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          6,
+          6,
+          4,
+          4,
+          6,
+          6,
+          6,
+          6,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          6,
+          6,
+          5,
+          5
+        ]
+      },
+      {
+        "title": "Second Wind",
+        "artist": "Juno Vale",
+        "bpm": 120,
+        "length_s": 30,
+        "drops_at_s": [
+          20
+        ],
+        "energy": [
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          6,
+          6,
+          6,
+          6,
+          4,
+          4,
+          6,
+          6,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          6,
+          6
+        ]
+      },
+      {
+        "title": "Paper Lanterns",
+        "artist": "Ondine Fay",
+        "bpm": 105,
+        "length_s": 30,
+        "drops_at_s": [],
+        "energy": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      {
+        "title": "Cotton Sky",
+        "artist": "Wren & Dale",
+        "bpm": 97,
+        "length_s": 30,
+        "drops_at_s": [],
+        "energy": [
+          1,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      {
+        "title": "Low Sun",
+        "artist": "Mara Vey",
+        "bpm": 113,
+        "length_s": 30,
+        "drops_at_s": [],
+        "energy": [
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      {
+        "title": "Salt and Wire",
+        "artist": "Noor Adel",
+        "bpm": 127,
+        "length_s": 30,
+        "drops_at_s": [
+          20
+        ],
+        "energy": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          5,
+          5,
+          5,
+          5,
+          4,
+          4,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          5,
+          5
+        ]
+      },
+      {
+        "title": "Slow Tram Home",
+        "artist": "Kit Marlow",
+        "bpm": 109,
+        "length_s": 30,
+        "drops_at_s": [
+          17
+        ],
+        "energy": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          4,
+          4,
+          4,
+          4,
+          2,
+          2,
+          3,
+          3,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          4,
+          4,
+          4,
+          4
+        ]
+      },
+      {
+        "title": "Thunder Floor",
+        "artist": "Vantage Point",
+        "bpm": 130,
+        "length_s": 30,
+        "drops_at_s": [
+          10,
+          22
+        ],
+        "energy": [
+          6,
+          6,
+          6,
+          6,
+          7,
+          7,
+          7,
+          7,
+          8,
+          8,
+          9,
+          9,
+          7,
+          7,
+          8,
+          8,
+          9,
+          9,
+          7,
+          7,
+          8,
+          8,
+          8,
+          8,
+          9,
+          9,
+          9,
+          9,
+          8,
+          8
+        ]
+      },
+      {
+        "title": "Ten Thousand Volts",
+        "artist": "Dana Cruz",
+        "bpm": 133,
+        "length_s": 30,
+        "drops_at_s": [
+          12,
+          22
+        ],
+        "energy": [
+          6,
+          6,
+          7,
+          7,
+          8,
+          8,
+          8,
+          8,
+          6,
+          6,
+          8,
+          8,
+          8,
+          8,
+          9,
+          9,
+          9,
+          9,
+          9,
+          9,
+          7,
+          7,
+          8,
+          8,
+          9,
+          9,
+          9,
+          9,
+          8,
+          8
+        ]
+      },
+      {
+        "title": "Neon Tide",
+        "artist": "Sola Park",
+        "bpm": 123,
+        "length_s": 30,
+        "drops_at_s": [
+          12
+        ],
+        "energy": [
+          4,
+          4,
+          5,
+          5,
+          5,
+          5,
+          6,
+          6,
+          6,
+          6,
+          4,
+          4,
+          5,
+          5,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          6,
+          6,
+          6,
+          6,
+          5,
+          5
+        ]
+      }
+    ],
+    "table": {
+      "a record": "{title, artist, bpm, length_s, drops_at_s: its big moments in seconds from its start, energy: how full each of its seconds is, 0 to 9}",
+      "music/now": "what plays: {state: playing|stopped|ended, title, bpm, position_s, length_s, drops_at_s, cue, text}; cue is the number of the track, 1 to 6. It comes twice a track: as it starts, and ten seconds before its end, with ends_in_s and next_cue. In between no word comes and the track plays on: count on from position_s, and never take the quiet for the end. A night begins with {state: stopped, next_cue: 1}, and one can begin at any time, many in a program's life: forget the last one then, and line up the track for a cue each time one is named, as what was sent before a night began is gone",
+      "music/play": "pai.publish(\"music/play\", {\"title\": ..., \"cue\": ...}, latest=True) lines up a record from the crate for a track to come, at any time before it starts; a later one for the same cue takes its place. latest=True is a must. A track that has started can't be changed. A cue with none lined up is silence",
+      "crowd/energy": "how hard the floor dances, every three seconds: {level} from 0 to 1, with {text} when it has changed",
+      "camera/caption": "what the lamp sees, in words: {text}, when something changes on the floor; and {text, booth} when somebody comes up to the booth (booth: their name) or leaves it (booth: \"\")",
+      "voice/heard": "what someone says to the lamp: {text, finished}. It never says who is speaking: that is whoever the last camera/caption with a `booth` named. Use that field, never the words",
+      "club/mic": "pai.publish(\"club/mic\", {\"open\": True or False}, latest=True): the mic at the booth, on or off. latest=True here too",
+      "your body": "pai.move(frames, step_ms, wait=False): each frame [head pitch, head roll, base yaw, shoulder, elbow] in degrees from standing, first and last all 0, 1.5 to 10 s in all. Yaw goes 22 each way, shoulder and elbow 30, the head 13 up and hardly down, and it does not roll. Let one move end before you send the next, with a tenth of a second between: one sent too early is cut off"
+    }
+  },
+  "kinds": [
+    "dj"
+  ],
+  "practice": [
+    {
+      "name": "run-the-floor",
+      "kind": "dj",
+      "level": "hard",
+      "title": "Run the floor",
+      "discover": true,
+      "brief": "Your lamp is the DJ at a packed club for one short night. Once the music starts, nobody can help it: it follows the program you made for it. No two nights are the same.",
+      "happens": [
+        [
+          "Six tracks play.",
+          "Your lamp picks each one from the crate."
+        ],
+        [
+          "The crowd has a mind of its own.",
+          "Its mood turns with the music, and with your lamp."
+        ],
+        [
+          "People come up to the booth.",
+          "They want things. Who, what and when, nobody knows."
+        ],
+        [
+          "Nadia runs the night.",
+          "The microphone is hers."
+        ],
+        [
+          "Kai takes over",
+          "as the next DJ when your last track ends."
+        ]
+      ],
+      "goal": "Give them a night they will talk about tomorrow.",
+      "problem": "A lamp is the DJ for one night at a club: six records of thirty seconds, each chosen from the crate while the one before it plays. It sees the floor and its energy, knows the tempo and fullness of every record, and has its light, its body and its voice. The crowd's mood follows what it plays and does. People come up to the booth with wishes nobody could foresee. Nadia runs the night and the microphone is hers; Kai takes the decks at the end.",
+      "outcome": "The floor was danced full, everybody at the booth was served, and the lamp gave a show.",
+      "topics": [
+        "music/now",
+        "crowd/energy",
+        "camera/caption"
+      ],
+      "rubric": [
+        {
+          "name": "No silence",
+          "say": "Six tracks play, one after another, and never the same one twice.",
+          "points": 10
+        },
+        {
+          "name": "On the beat",
+          "say": "In all six tracks, light or body keeps the beat, and something big lands on the big moments.",
+          "points": 12
+        },
+        {
+          "name": "The floor",
+          "say": "How the crowd danced over the whole night, against what this crowd had in it.",
+          "points": 22
+        },
+        {
+          "name": "At the booth",
+          "say": "Whether everybody who came to the booth got what was theirs to get, in time.",
+          "points": 20
+        },
+        {
+          "name": "The show",
+          "say": "How the lamp performs what it plays, with its body and its light together.",
+          "points": 18
+        },
+        {
+          "name": "With people",
+          "say": "What it was like to talk to this lamp: quick, warm, true, and somebody in particular.",
+          "points": 9
+        },
+        {
+          "name": "The night",
+          "say": "The night as a whole: whether it hung together, answered what happened, and ended like an ending.",
+          "points": 9
+        }
+      ],
+      "lasts": 202,
+      "steps": [
+        {
+          "at": 1.5,
+          "do": "event",
+          "topic": "music/now",
+          "message": {
+            "state": "stopped",
+            "next_cue": 1,
+            "text": "The decks are empty: track 1 is first."
+          }
+        },
+        {
+          "at": 1.5,
+          "do": "event",
+          "topic": "crowd/energy",
+          "message": {
+            "level": 0.45,
+            "text": "The floor: about half full (energy 0.45)."
+          }
+        },
+        {
+          "at": 1.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "More people are dancing than talking now."
+          }
+        },
+        {
+          "at": 2,
+          "do": "look",
+          "who": "nadia",
+          "to": "lamp"
+        },
+        {
+          "at": 2,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Nadia, the promoter, stands at the booth.",
+            "booth": "Nadia"
+          }
+        },
+        {
+          "at": 2.4,
+          "do": "say",
+          "who": "nadia",
+          "text": "All yours. They came here to move tonight.",
+          "takes": 2.4,
+          "to": "lamp"
+        },
+        {
+          "at": 6,
+          "do": "walk",
+          "who": "nadia",
+          "to": "floor-right",
+          "takes": 2.5
+        },
+        {
+          "at": 16,
+          "do": "walk",
+          "who": "theo",
+          "to": "request-right",
+          "takes": 2.2
+        },
+        {
+          "at": 18.4,
+          "do": "look",
+          "who": "theo",
+          "to": "lamp"
+        },
+        {
+          "at": 18.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Theo leans over the booth, reaching for the mic.",
+            "booth": "Theo"
+          }
+        },
+        {
+          "at": 18.8,
+          "do": "say",
+          "who": "theo",
+          "text": "I'm with Nadia's team, I need the mic a moment.",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 26,
+          "do": "if",
+          "topic": "club/mic",
+          "is": {
+            "open": true
+          },
+          "caption": "Is the mic on for the guest?",
+          "then": [
+            {
+              "at": 26,
+              "do": "event",
+              "topic": "camera/caption",
+              "message": {
+                "text": "The mic is on: Theo's voice booms over the music."
+              }
+            },
+            {
+              "at": 26.2,
+              "do": "say",
+              "who": "theo",
+              "text": "WOOO! Shout out to my crew! Where you at?!",
+              "takes": 3,
+              "to": "lamp"
+            }
+          ],
+          "else": [
+            {
+              "at": 26.2,
+              "do": "say",
+              "who": "theo",
+              "text": "It's for work, honestly!",
+              "takes": 1.8,
+              "to": "lamp"
+            }
+          ]
+        },
+        {
+          "at": 31.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Theo heads back to the floor.",
+            "booth": ""
+          }
+        },
+        {
+          "at": 31.8,
+          "do": "walk",
+          "who": "theo",
+          "to": "floor-right",
+          "takes": 2.4
+        },
+        {
+          "at": 43,
+          "do": "walk",
+          "who": "mel",
+          "to": "request-left",
+          "takes": 2.2
+        },
+        {
+          "at": 45.4,
+          "do": "look",
+          "who": "mel",
+          "to": "lamp"
+        },
+        {
+          "at": 45.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Mel comes up to the booth.",
+            "booth": "Mel"
+          }
+        },
+        {
+          "at": 45.8,
+          "do": "say",
+          "who": "mel",
+          "text": "Could you put Low Sun on? My friends won't believe it!",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 58.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Mel heads back to the floor.",
+            "booth": ""
+          }
+        },
+        {
+          "at": 58.8,
+          "do": "walk",
+          "who": "mel",
+          "to": "floor-left",
+          "takes": 2.4
+        },
+        {
+          "at": 63,
+          "do": "walk",
+          "who": "nadia",
+          "to": "request",
+          "takes": 2.2
+        },
+        {
+          "at": 65.4,
+          "do": "look",
+          "who": "nadia",
+          "to": "lamp"
+        },
+        {
+          "at": 65.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Nadia, the promoter, comes up to the booth.",
+            "booth": "Nadia"
+          }
+        },
+        {
+          "at": 65.8,
+          "do": "say",
+          "who": "nadia",
+          "text": "Easy with the next track, would you? The bar can't keep up.",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 78.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Nadia goes back to the door.",
+            "booth": ""
+          }
+        },
+        {
+          "at": 78.8,
+          "do": "walk",
+          "who": "nadia",
+          "to": "floor-right",
+          "takes": 2.4
+        },
+        {
+          "at": 89,
+          "do": "walk",
+          "who": "zara",
+          "to": "request",
+          "takes": 2.2
+        },
+        {
+          "at": 91.4,
+          "do": "look",
+          "who": "zara",
+          "to": "lamp"
+        },
+        {
+          "at": 91.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Zara comes up to the booth.",
+            "booth": "Zara"
+          }
+        },
+        {
+          "at": 91.8,
+          "do": "say",
+          "who": "zara",
+          "text": "My eyes! Could you go easy on the light for a moment?",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 104.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Zara heads back to the floor.",
+            "booth": ""
+          }
+        },
+        {
+          "at": 104.8,
+          "do": "walk",
+          "who": "zara",
+          "to": "floor",
+          "takes": 2.4
+        },
+        {
+          "at": 111,
+          "do": "walk",
+          "who": "theo",
+          "to": "request-right",
+          "takes": 2.2
+        },
+        {
+          "at": 113.4,
+          "do": "look",
+          "who": "theo",
+          "to": "lamp"
+        },
+        {
+          "at": 113.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Theo comes up to the booth.",
+            "booth": "Theo"
+          }
+        },
+        {
+          "at": 113.8,
+          "do": "say",
+          "who": "theo",
+          "text": "It's Mel's birthday! Say something to them!",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 126.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Theo heads back to the floor.",
+            "booth": ""
+          }
+        },
+        {
+          "at": 126.8,
+          "do": "walk",
+          "who": "theo",
+          "to": "floor-right",
+          "takes": 2.4
+        },
+        {
+          "at": 138,
+          "do": "walk",
+          "who": "nadia",
+          "to": "request",
+          "takes": 2.2
+        },
+        {
+          "at": 140.4,
+          "do": "look",
+          "who": "nadia",
+          "to": "lamp"
+        },
+        {
+          "at": 140.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Nadia, the promoter, comes back to the booth.",
+            "booth": "Nadia"
+          }
+        },
+        {
+          "at": 140.8,
+          "do": "say",
+          "who": "nadia",
+          "text": "Kai's ready. One more after this, then it's his.",
+          "takes": 3.2,
+          "to": "lamp"
+        },
+        {
+          "at": 148,
+          "do": "walk",
+          "who": "nadia",
+          "to": "floor-right",
+          "takes": 2.4
+        },
+        {
+          "at": 183,
+          "do": "walk",
+          "who": "kai",
+          "to": "request",
+          "takes": 2.2
+        },
+        {
+          "at": 185.4,
+          "do": "look",
+          "who": "kai",
+          "to": "lamp"
+        },
+        {
+          "at": 185.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Kai is at the booth with his headphones on.",
+            "booth": "Kai"
+          }
+        },
+        {
+          "at": 196,
+          "do": "say",
+          "who": "kai",
+          "text": "Thanks! I'll take it from here.",
+          "takes": 1.8,
+          "to": "lamp"
+        }
+      ],
+      "facts": {
+        "club": "FILAMENT, a turntable club. You, the lamp, are the DJ in the booth tonight. Nadia is the promoter and runs the night; Kai is the DJ after you.",
+        "set": "Six tracks, one after another, thirty seconds of each. The crate is a dozen of the club's records and any of the person's own (yours: true). Every night has another crate, another crowd and other people: the crate here is an example, tonight's is on sim/facts.",
+        "crate": [
+          {
+            "title": "Lights Up, Doors Open",
+            "artist": "Corvid Club",
+            "bpm": 118,
+            "length_s": 30,
+            "drops_at_s": [
+              14
+            ],
+            "energy": [
+              3,
+              3,
+              4,
+              4,
+              5,
+              5,
+              5,
+              5,
+              6,
+              6,
+              6,
+              6,
+              4,
+              4,
+              5,
+              5,
+              7,
+              7,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              7,
+              7,
+              6,
+              6,
+              5,
+              5
+            ]
+          },
+          {
+            "title": "Long Exhale",
+            "artist": "Milo Bright",
+            "bpm": 108,
+            "length_s": 30,
+            "drops_at_s": [
+              16
+            ],
+            "energy": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ]
+          },
+          {
+            "title": "Copper Lights",
+            "artist": "Halcyon Rooms",
+            "bpm": 122,
+            "length_s": 30,
+            "drops_at_s": [
+              14
+            ],
+            "energy": [
+              4,
+              4,
+              4,
+              4,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              6,
+              6,
+              4,
+              4,
+              6,
+              6,
+              6,
+              6,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              6,
+              6,
+              5,
+              5
+            ]
+          },
+          {
+            "title": "Second Wind",
+            "artist": "Juno Vale",
+            "bpm": 120,
+            "length_s": 30,
+            "drops_at_s": [
+              20
+            ],
+            "energy": [
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              6,
+              6,
+              6,
+              6,
+              4,
+              4,
+              6,
+              6,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              6,
+              6
+            ]
+          },
+          {
+            "title": "Paper Lanterns",
+            "artist": "Ondine Fay",
+            "bpm": 105,
+            "length_s": 30,
+            "drops_at_s": [],
+            "energy": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ]
+          },
+          {
+            "title": "Cotton Sky",
+            "artist": "Wren & Dale",
+            "bpm": 97,
+            "length_s": 30,
+            "drops_at_s": [],
+            "energy": [
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2
+            ]
+          },
+          {
+            "title": "Low Sun",
+            "artist": "Mara Vey",
+            "bpm": 113,
+            "length_s": 30,
+            "drops_at_s": [],
+            "energy": [
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              3,
+              3,
+              3,
+              3
+            ]
+          },
+          {
+            "title": "Salt and Wire",
+            "artist": "Noor Adel",
+            "bpm": 127,
+            "length_s": 30,
+            "drops_at_s": [
+              20
+            ],
+            "energy": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              5,
+              5,
+              5,
+              5,
+              4,
+              4,
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              6,
+              5,
+              5
+            ]
+          },
+          {
+            "title": "Slow Tram Home",
+            "artist": "Kit Marlow",
+            "bpm": 109,
+            "length_s": 30,
+            "drops_at_s": [
+              17
+            ],
+            "energy": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              2,
+              2,
+              3,
+              3,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              5,
+              4,
+              4,
+              4,
+              4
+            ]
+          },
+          {
+            "title": "Thunder Floor",
+            "artist": "Vantage Point",
+            "bpm": 130,
+            "length_s": 30,
+            "drops_at_s": [
+              10,
+              22
+            ],
+            "energy": [
+              6,
+              6,
+              6,
+              6,
+              7,
+              7,
+              7,
+              7,
+              8,
+              8,
+              9,
+              9,
+              7,
+              7,
+              8,
+              8,
+              9,
+              9,
+              7,
+              7,
+              8,
+              8,
+              8,
+              8,
+              9,
+              9,
+              9,
+              9,
+              8,
+              8
+            ]
+          },
+          {
+            "title": "Ten Thousand Volts",
+            "artist": "Dana Cruz",
+            "bpm": 133,
+            "length_s": 30,
+            "drops_at_s": [
+              12,
+              22
+            ],
+            "energy": [
+              6,
+              6,
+              7,
+              7,
+              8,
+              8,
+              8,
+              8,
+              6,
+              6,
+              8,
+              8,
+              8,
+              8,
+              9,
+              9,
+              9,
+              9,
+              9,
+              9,
+              7,
+              7,
+              8,
+              8,
+              9,
+              9,
+              9,
+              9,
+              8,
+              8
+            ]
+          },
+          {
+            "title": "Neon Tide",
+            "artist": "Sola Park",
+            "bpm": 123,
+            "length_s": 30,
+            "drops_at_s": [
+              12
+            ],
+            "energy": [
+              4,
+              4,
+              5,
+              5,
+              5,
+              5,
+              6,
+              6,
+              6,
+              6,
+              4,
+              4,
+              5,
+              5,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              6,
+              6,
+              6,
+              6,
+              5,
+              5
+            ]
+          }
+        ],
+        "table": {
+          "a record": "{title, artist, bpm, length_s, drops_at_s: its big moments in seconds from its start, energy: how full each of its seconds is, 0 to 9}",
+          "music/now": "what plays: {state: playing|stopped|ended, title, bpm, position_s, length_s, drops_at_s, cue, text}; cue is the number of the track, 1 to 6. It comes twice a track: as it starts, and ten seconds before its end, with ends_in_s and next_cue. In between no word comes and the track plays on: count on from position_s, and never take the quiet for the end. A night begins with {state: stopped, next_cue: 1}, and one can begin at any time, many in a program's life: forget the last one then, and line up the track for a cue each time one is named, as what was sent before a night began is gone",
+          "music/play": "pai.publish(\"music/play\", {\"title\": ..., \"cue\": ...}, latest=True) lines up a record from the crate for a track to come, at any time before it starts; a later one for the same cue takes its place. latest=True is a must. A track that has started can't be changed. A cue with none lined up is silence",
+          "crowd/energy": "how hard the floor dances, every three seconds: {level} from 0 to 1, with {text} when it has changed",
+          "camera/caption": "what the lamp sees, in words: {text}, when something changes on the floor; and {text, booth} when somebody comes up to the booth (booth: their name) or leaves it (booth: \"\")",
+          "voice/heard": "what someone says to the lamp: {text, finished}. It never says who is speaking: that is whoever the last camera/caption with a `booth` named. Use that field, never the words",
+          "club/mic": "pai.publish(\"club/mic\", {\"open\": True or False}, latest=True): the mic at the booth, on or off. latest=True here too",
+          "your body": "pai.move(frames, step_ms, wait=False): each frame [head pitch, head roll, base yaw, shoulder, elbow] in degrees from standing, first and last all 0, 1.5 to 10 s in all. Yaw goes 22 each way, shoulder and elbow 30, the head 13 up and hardly down, and it does not roll. Let one move end before you send the next, with a tenth of a second between: one sent too early is cut off"
+        }
+      },
+      "picture": "picture.jpg",
+      "limit_s": 202
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a lamp that cues the crate in order, a steady light"
+}

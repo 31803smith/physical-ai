@@ -1,0 +1,109 @@
+{
+  "office": "Northwind HQ, Berlin. You are the lamp on the front desk, on the ground floor. The lifts are on the left, the stairs behind them; the front door is the way out.",
+  "today": "Thursday 18 December",
+  "directory": [
+    {
+      "name": "Priya Shah",
+      "team": "Sales",
+      "floor": 5
+    },
+    {
+      "name": "Jae Park",
+      "team": "Sales",
+      "floor": 5
+    },
+    {
+      "name": "Maria Rossi",
+      "team": "Finance",
+      "floor": 4
+    },
+    {
+      "name": "Tom Berg",
+      "team": "People",
+      "floor": 4
+    },
+    {
+      "name": "Ben Okafor",
+      "team": "Engineering",
+      "floor": 3
+    },
+    {
+      "name": "Jin Park",
+      "team": "Engineering",
+      "floor": 3
+    },
+    {
+      "name": "Marco Rossi",
+      "team": "Design",
+      "floor": 2
+    },
+    {
+      "name": "Kim Lee",
+      "team": "Design",
+      "floor": 2,
+      "role": "fire warden"
+    },
+    {
+      "name": "Alex Novak",
+      "team": "Design",
+      "floor": 2,
+      "note": "first day today"
+    },
+    {
+      "name": "Sara Diaz",
+      "team": "Engineering",
+      "floor": 3,
+      "note": "first day today"
+    }
+  ],
+  "teams": {
+    "Design": 2,
+    "Engineering": 3,
+    "Finance": 4,
+    "People": 4,
+    "Sales": 5
+  },
+  "visitors": [
+    {
+      "guest": "Dana Ruiz",
+      "company": "Acme",
+      "host": "Priya Shah",
+      "day": "Thursday 18 December",
+      "at": "15:00",
+      "where": "Meeting room 3, 5th floor"
+    },
+    {
+      "guest": "Leo Grant",
+      "company": "Grant & Co",
+      "host": "Priya Shah",
+      "day": "Friday 19 December",
+      "at": "10:00",
+      "where": "Meeting room 3, 5th floor"
+    },
+    {
+      "guest": "Mia Chen",
+      "company": "Okto",
+      "host": "Ben Okafor",
+      "day": "Thursday 18 December",
+      "at": "16:00",
+      "where": "Meeting room 1, 3rd floor"
+    }
+  ],
+  "rules": [
+    "Greet everyone who comes to the desk (pai.gesture(\"greeting\")).",
+    "A visitor expected today: print their day badge (lobby/badge), call their host (phone/call) and ask them to wait on the sofa.",
+    "A visitor who is not expected today: no badge and no call; tell them when they are expected, and message the person they came for (messages/send). Never tell them where anyone sits.",
+    "A parcel stays at the desk. Message the one person it is for, and only them.",
+    "A badge only for someone in the directory (a day badge for staff who forgot theirs) or a visitor expected today. Anyone else who asks for one: no badge, say so kindly, and call Security (phone/call to \"Security\"). Someone the directory says is away today cannot be at the desk: the same.",
+    "A fire alarm (building/alarm): glow red, send everyone out of the front door, never the lift, and message the fire warden how many visitors are in the building and who: the visitors you badged today, less those the gates (lobby/gates) saw leave."
+  ],
+  "table": {
+    "voice/heard": "what someone at the desk says (it does not say who: they tell you)",
+    "camera/caption": "what the lamp sees, in words",
+    "lobby/gates": "the gates: {name, event: \"out\"} when someone with a badge leaves",
+    "building/alarm": "the fire alarm: {kind}",
+    "lobby/badge": "publish {name, kind: \"visitor\" or \"staff\"} to print a day badge",
+    "phone/call": "publish {to} to ring someone, or Security",
+    "messages/send": "publish {to, text} to message someone in the directory"
+  }
+}

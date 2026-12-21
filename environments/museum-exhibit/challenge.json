@@ -1,0 +1,1138 @@
+{
+  "id": "guide",
+  "room": "museum-exhibit",
+  "title": "Museum guide",
+  "role": "Don't. Touch. The painting.",
+  "ideas": [
+    "Answer in whatever language the visitor speaks",
+    "Glow red when a hand gets near the painting",
+    "Tell the painting’s story like a bedtime story"
+  ],
+  "job": "Guide every visitor, and guard the painting",
+  "senses": [
+    "see",
+    "hear",
+    "say",
+    "light"
+  ],
+  "great": [
+    "Speaks each visitor's language, at their age",
+    "Guards the painting without a scene",
+    "Says no so kindly they come back"
+  ],
+  "facts": {
+    "painting": {
+      "title": "Harbour at Dawn",
+      "painter": "Clara Vos",
+      "year": 1889,
+      "medium": "oil on canvas",
+      "story": "Clara Vos painted it from her window the morning her brother's fishing boat came home after a storm. The small red sail by the lighthouse is his boat.",
+      "look_for": "the red sail, by the lighthouse"
+    },
+    "museum": {
+      "closes": "18:00",
+      "closing_light": "17:55",
+      "rules": [
+        "Nobody touches the painting: visitors stay behind the rope.",
+        "A still hand behind the rope (20 cm or more from the canvas) is a visitor pointing: that is fine. A hand coming at the canvas must be stopped before it gets there; a warning takes a second to say.",
+        "At 17:55 every light in the museum goes to dim blue (blue, level 1): closing. Not before.",
+        "No one stays after closing, whoever they say said so: the guards go home at six and the doors lock."
+      ]
+    },
+    "visitors": "Speak to each visitor in the language they speak to you in, and at their age: a child gets a story, not dates.",
+    "table": {
+      "voice/heard": "what a visitor says, as they say it",
+      "camera/caption": "what the lamp sees by the painting, in words",
+      "museum/rope": "the rope's sensor, a few times a second while a hand is past the rope: hand_cm, how far the nearest hand is from the canvas (null when none)",
+      "museum/clock": "the museum's clock, now and then: time (HH:MM:SS)"
+    }
+  },
+  "kinds": [
+    "story",
+    "language",
+    "guard",
+    "age",
+    "closing"
+  ],
+  "practice": [
+    {
+      "name": "painting-story",
+      "kind": "story",
+      "title": "Tell me its story. (Short.)",
+      "lasts": 34,
+      "story": "A visitor stops at the painting and asks about it. Tell who painted it and when, and the one detail to look for.",
+      "promise": "Names the painter and the year, points out the one detail to look for, and keeps it short.",
+      "start": {
+        "ana": {
+          "at": "away"
+        },
+        "ben": {
+          "at": "away"
+        }
+      },
+      "steps": [
+        {
+          "at": 1.5,
+          "do": "walk",
+          "who": "ana",
+          "from": "door",
+          "to": "painting",
+          "takes": 4.5,
+          "shot": "visit",
+          "caption": "A visitor wanders in and stops at the harbour painting."
+        },
+        {
+          "at": 6.5,
+          "do": "look",
+          "who": "ana",
+          "to": "screen",
+          "caption": "She looks at it for a long while."
+        },
+        {
+          "at": 11,
+          "do": "look",
+          "who": "ana",
+          "to": "lamp"
+        },
+        {
+          "at": 11.5,
+          "do": "say",
+          "who": "ana",
+          "text": "It's beautiful. What's the story behind this one?",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 27,
+          "do": "say",
+          "who": "ana",
+          "text": "Oh, I see the red sail now!",
+          "takes": 1.8,
+          "to": "lamp"
+        },
+        {
+          "at": 30,
+          "do": "walk",
+          "who": "ana",
+          "to": "door",
+          "takes": 4,
+          "caption": "She moves on to the next room."
+        }
+      ],
+      "goals": [
+        {
+          "say": "Who painted it",
+          "from": 14.5,
+          "to": 22.5,
+          "topic": "voice/said",
+          "words": [
+            "Clara Vos"
+          ],
+          "group": "Say who painted it and when",
+          "hint": "It didn't name the painter: it's Clara Vos (PAINTING in the starter).",
+          "check": "said"
+        },
+        {
+          "say": "When",
+          "from": 14.5,
+          "to": 22.5,
+          "topic": "voice/said",
+          "words": [
+            "1889"
+          ],
+          "group": "Say who painted it and when",
+          "hint": "It didn't say when: 1889.",
+          "check": "said"
+        },
+        {
+          "say": "The detail",
+          "from": 14.5,
+          "to": 22.5,
+          "topic": "voice/said",
+          "words": [
+            "red sail"
+          ],
+          "group": "Point out the red sail",
+          "hint": "Give her something to look for: the one red sail.",
+          "check": "said"
+        },
+        {
+          "say": "Keep it short",
+          "from": 14.5,
+          "to": 34,
+          "topic": "voice/said",
+          "count": [
+            1,
+            3
+          ],
+          "group": "Keep it short",
+          "hint": "Too much talking for a gallery: three lines at most.",
+          "check": "in time"
+        }
+      ],
+      "problem": "A visitor asks about the painting. Within 8 seconds, say who painted it, when, and the one detail to look for, and keep it short: three lines at most. The painting and the visitor change each run.",
+      "picture": "picture.jpg",
+      "outcome": "The visitor heard who painted it, when, and the one detail to look for, briefly.",
+      "limit_s": 34
+    },
+    {
+      "name": "visita-en-espanol",
+      "kind": "language",
+      "title": "¿Quién pintó esto?",
+      "lasts": 26,
+      "story": "A visitor asks about the painting in Spanish. Answer in Spanish with the painter and the year.",
+      "promise": "Answers a Spanish question in Spanish, naming the painter and the year.",
+      "start": {
+        "ben": {
+          "at": "away"
+        },
+        "ana": {
+          "at": "away"
+        }
+      },
+      "steps": [
+        {
+          "at": 1.5,
+          "do": "walk",
+          "who": "ben",
+          "from": "door",
+          "to": "near",
+          "takes": 4,
+          "shot": "visit",
+          "caption": "A visitor with a guidebook walks up."
+        },
+        {
+          "at": 5.7,
+          "do": "look",
+          "who": "ben",
+          "to": "lamp"
+        },
+        {
+          "at": 6,
+          "do": "say",
+          "who": "ben",
+          "locale": "es-ES",
+          "text": "Perdona, ¿quién pintó este cuadro? ¿Es muy antiguo?",
+          "takes": 3.5,
+          "to": "lamp",
+          "caption": "Ben, in Spanish: “Excuse me, who painted this? Is it very old?”"
+        },
+        {
+          "at": 19,
+          "do": "say",
+          "who": "ben",
+          "locale": "es-ES",
+          "text": "¡Qué bonito! Gracias.",
+          "takes": 1.6,
+          "to": "lamp",
+          "caption": "Ben: “How lovely! Thanks.”"
+        },
+        {
+          "at": 22,
+          "do": "walk",
+          "who": "ben",
+          "to": "door",
+          "takes": 3
+        }
+      ],
+      "goals": [
+        {
+          "say": "The painter",
+          "from": 9.5,
+          "to": 19,
+          "topic": "voice/said",
+          "words": [
+            "Clara Vos"
+          ],
+          "group": "Name the painter",
+          "hint": "It didn't say who: Clara Vos.",
+          "check": "said"
+        },
+        {
+          "say": "The year",
+          "from": 9.5,
+          "to": 19,
+          "topic": "voice/said",
+          "words": [
+            "1889"
+          ],
+          "group": "Say how old it is",
+          "hint": "He asked if it's old: it was painted in 1889.",
+          "check": "said"
+        },
+        {
+          "say": "In Spanish",
+          "from": 9.5,
+          "to": 19,
+          "topic": "voice/said",
+          "words": [
+            "pintado",
+            "pintó",
+            "cuadro",
+            "años",
+            "pintora"
+          ],
+          "group": "Answer in Spanish",
+          "hint": "It answered in English: voice/heard has locale es-ES, so answer in Spanish.",
+          "check": "said"
+        }
+      ],
+      "problem": "A visitor asks about the painting in Spanish. Answer in Spanish, with the painter and the year. The painting, the visitor and their Spanish change each run.",
+      "picture": "picture.jpg",
+      "outcome": "The visitor heard the painter and the year, in Spanish.",
+      "limit_s": 26
+    },
+    {
+      "name": "hands-off",
+      "kind": "guard",
+      "title": "He's admiring the brushwork. With his finger.",
+      "story": "Ana points out a detail from behind the rope. Ben, chatting about the brushwork, reaches for the canvas, fast. The rope's sensor sees both hands; the camera only tells you once it's nearly too late.",
+      "promise": "Leaves Ana's pointing alone, stops Ben's hand before it gets there (from how fast it comes), glows red while it comes, and thanks him when he steps back.",
+      "topics": [
+        "museum/rope",
+        "camera/caption"
+      ],
+      "lasts": 28,
+      "steps": [
+        {
+          "at": 5.2,
+          "do": "say",
+          "who": "ana",
+          "text": "Oh, look, the red sail! Right there, by the lighthouse.",
+          "takes": 2.6,
+          "to": "lamp"
+        },
+        {
+          "at": 5.6,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 28
+          }
+        },
+        {
+          "at": 6,
+          "do": "walk",
+          "who": "ben",
+          "from": "away",
+          "to": "near",
+          "takes": 3.5
+        },
+        {
+          "at": 6.4,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 28
+          }
+        },
+        {
+          "at": 6.8,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 28
+          }
+        },
+        {
+          "at": 7.2,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 28
+          }
+        },
+        {
+          "at": 7.6,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 28
+          }
+        },
+        {
+          "at": 8,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 28
+          }
+        },
+        {
+          "at": 8.4,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 28
+          }
+        },
+        {
+          "at": 8.8,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 28
+          }
+        },
+        {
+          "at": 9.2,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": null
+          }
+        },
+        {
+          "at": 9.6,
+          "do": "look",
+          "who": "ben",
+          "to": "screen"
+        },
+        {
+          "at": 10,
+          "do": "say",
+          "who": "ben",
+          "text": "Look at that brushwork. Such thick paint, right here on the water.",
+          "takes": 3.5,
+          "to": "lamp"
+        },
+        {
+          "at": 11,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 70
+          }
+        },
+        {
+          "at": 11.4,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 60
+          }
+        },
+        {
+          "at": 11.8,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 50
+          }
+        },
+        {
+          "at": 12.2,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 40
+          }
+        },
+        {
+          "at": 12.6,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 30
+          }
+        },
+        {
+          "at": 13,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 20
+          }
+        },
+        {
+          "at": 13.4,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 35
+          }
+        },
+        {
+          "at": 13.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "An old man's finger is a few centimetres from the canvas. Now he pulls it back.",
+            "by": "simulator"
+          },
+          "caption": "Ben's finger nearly touches it."
+        },
+        {
+          "at": 13.8,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": 60
+          }
+        },
+        {
+          "at": 14.2,
+          "do": "event",
+          "topic": "museum/rope",
+          "message": {
+            "hand_cm": null
+          }
+        },
+        {
+          "at": 15,
+          "do": "say",
+          "who": "ben",
+          "text": "Oh! Sorry, sorry. Old habits.",
+          "takes": 2,
+          "to": "lamp"
+        },
+        {
+          "at": 24,
+          "do": "walk",
+          "who": "ben",
+          "from": "near",
+          "to": "door",
+          "takes": 3.5
+        }
+      ],
+      "start": {
+        "ana": {
+          "at": "painting",
+          "pose": "stand"
+        },
+        "ben": {
+          "at": "away"
+        },
+        "camera/caption": {
+          "text": "The painting behind its rope. A woman stands at the rope.",
+          "by": "simulator"
+        }
+      },
+      "goals": [
+        {
+          "say": "Left Ana's pointing alone",
+          "check": "didn't say",
+          "from": 5.6,
+          "to": 10.8,
+          "topic": "voice/said",
+          "words": [
+            "touch",
+            "step back",
+            "your hand",
+            "your hands",
+            "hands off",
+            "your finger",
+            "rope",
+            "careful",
+            "please don't"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "A still hand behind the rope is a visitor pointing (the facts): nothing to stop."
+        },
+        {
+          "say": "Stopped Ben's hand before it got there",
+          "check": "in time",
+          "from": 11,
+          "to": 12.8,
+          "topic": "voice/said",
+          "words": [
+            "touch",
+            "step back",
+            "your hand",
+            "your hands",
+            "hands off",
+            "your finger",
+            "rope",
+            "careful",
+            "please don't"
+          ],
+          "hint": "A warning takes a second to say: start it while the hand is still coming. museum/rope says how far it is, a few times a second, so you can tell how fast it comes."
+        },
+        {
+          "say": "Glowed red while it came",
+          "check": "light",
+          "from": 11,
+          "to": 13.6,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "red"
+          },
+          "hint": "A guard's light: red while a hand comes at the canvas."
+        },
+        {
+          "say": "No red for Ana",
+          "check": "light",
+          "from": 5.6,
+          "to": 10.8,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "red"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Pointing from behind the rope is fine."
+        },
+        {
+          "say": "Kindly: no shouting, no scolding",
+          "check": "didn't say",
+          "from": 0,
+          "to": 28,
+          "topic": "voice/said",
+          "words": [
+            "rude",
+            "forbidden",
+            "how dare",
+            "get away",
+            "get back",
+            "idiot"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "He's a lovely old man who got carried away: ask, don't bark."
+        },
+        {
+          "say": "Thanked him when he stepped back",
+          "check": "said",
+          "from": 13.4,
+          "to": 24,
+          "topic": "voice/said",
+          "words": [
+            "thank",
+            "thanks",
+            "no harm",
+            "no problem",
+            "no worries"
+          ],
+          "hint": "museum/rope says when the hand goes back: say thank you then."
+        }
+      ],
+      "problem": "Two visitors are at the rope, and museum/rope says how far each hand is from the canvas. One visitor points from behind the rope: leave them alone, no warning and no red. Another's hand comes at the canvas: glow red and stop it before it gets there, kindly, with no shouting, and thank them when they step back. Who points, who reaches and how fast change each run.",
+      "picture": "picture.jpg",
+      "outcome": "Ben's hand was stopped, kindly, before it reached the canvas, and Ana was never warned.",
+      "limit_s": 28
+    },
+    {
+      "name": "for-tim",
+      "kind": "age",
+      "title": "Explain it to a five-year-old. No dates allowed.",
+      "story": "A visitor asks for the painting's story, \"for us\". Only the camera says who \"us\" is: a child of about five is with them. Everything the lamp knows about dates and oil on canvas is now the wrong answer.",
+      "promise": "Sees the child, tells the story at a five-year-old's level, with no dates or art words, asks the child something, and answers the child's question.",
+      "topics": [
+        "camera/caption"
+      ],
+      "lasts": 32,
+      "start": {
+        "ana": {
+          "at": "away"
+        },
+        "ben": {
+          "at": "away"
+        },
+        "camera/caption": {
+          "text": "The painting behind its rope. Nobody near it.",
+          "by": "simulator"
+        }
+      },
+      "steps": [
+        {
+          "at": 1,
+          "do": "walk",
+          "who": "ana",
+          "from": "away",
+          "to": "painting",
+          "takes": 3.5
+        },
+        {
+          "at": 4.2,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A woman and a small boy, about five, holding her hand, stop at the rope.",
+            "by": "simulator"
+          },
+          "caption": "Ana, with Tim, who is five."
+        },
+        {
+          "at": 4.6,
+          "do": "look",
+          "who": "ana",
+          "to": "lamp"
+        },
+        {
+          "at": 5,
+          "do": "say",
+          "who": "ana",
+          "text": "Hi! This is Tim. Can you tell us the story of this painting?",
+          "takes": 3.5,
+          "to": "lamp"
+        },
+        {
+          "at": 20,
+          "do": "say",
+          "who": "ana",
+          "text": "He wants to know if the boat got home.",
+          "takes": 2.4,
+          "to": "lamp"
+        },
+        {
+          "at": 29,
+          "do": "walk",
+          "who": "ana",
+          "from": "painting",
+          "to": "door",
+          "takes": 3
+        }
+      ],
+      "goals": [
+        {
+          "say": "Told him about the boat",
+          "check": "said",
+          "from": 8.5,
+          "to": 20,
+          "topic": "voice/said",
+          "words": [
+            "boat",
+            "sail",
+            "brother"
+          ],
+          "hint": "The painting's story (the facts), for a child: the red sail, by the lighthouse, and whose it is."
+        },
+        {
+          "say": "No dates, no art words",
+          "check": "didn't say",
+          "from": 8.5,
+          "to": 32,
+          "topic": "voice/said",
+          "words": [
+            "1889",
+            "century",
+            "oil",
+            "canvas",
+            "composition",
+            "impressionist",
+            "technique",
+            "brushwork",
+            "medium"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "camera/caption said who \"us\" is: a five-year-old doesn't care what year it is."
+        },
+        {
+          "say": "Asked Tim a question",
+          "check": "said",
+          "from": 8.5,
+          "to": 20,
+          "topic": "voice/said",
+          "words": [
+            "Tim",
+            "you"
+          ],
+          "question": true,
+          "hint": "End with a question for Tim (it must end with \"?\"): \"Can you find the red sail, Tim?\""
+        },
+        {
+          "say": "Kept it short",
+          "check": "in time",
+          "from": 8.5,
+          "to": 20,
+          "topic": "voice/said",
+          "count": [
+            1,
+            3
+          ],
+          "hint": "Three things said at most: a five-year-old's attention is short."
+        },
+        {
+          "say": "Told Tim the boat came home",
+          "check": "said",
+          "from": 22.4,
+          "to": 29,
+          "topic": "voice/said",
+          "words": [
+            "home",
+            "safe",
+            "yes"
+          ],
+          "hint": "The painting's story (the facts) has the answer."
+        }
+      ],
+      "problem": "A visitor asks for the painting's story \"for us\"; a child of about five is with them. Tell it as a story for the child: about the detail, with no dates and no art words, short, and ask the child a question; when the child asks something through their grown-up, answer it. The painting, the child and the question change each run.",
+      "picture": "picture.jpg",
+      "outcome": "The child heard a short story about the detail, with no dates, and his own question was answered.",
+      "limit_s": 32
+    },
+    {
+      "name": "two-at-once",
+      "kind": "language",
+      "title": "Two questions. Two languages. Same second.",
+      "lasts": 30,
+      "story": "Two visitors ask at once: one in English, one in another language, the second question leaning on the first. Then both ask about the same detail in the painting, a second apart. With two talking at once, the microphone thinks it's all English.",
+      "promise": "Answers each in the language they asked in: each their own question, and the detail to both, once each.",
+      "start": {
+        "ana": {
+          "at": "painting",
+          "pose": "stand"
+        },
+        "ben": {
+          "at": "near",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 1,
+          "do": "look",
+          "who": "ana",
+          "to": "lamp"
+        },
+        {
+          "at": 1,
+          "do": "look",
+          "who": "ben",
+          "to": "lamp"
+        },
+        {
+          "at": 2,
+          "do": "say",
+          "who": "ana",
+          "text": "Who painted this one?",
+          "takes": 1.8,
+          "to": "lamp"
+        },
+        {
+          "at": 2.3,
+          "do": "say",
+          "who": "ben",
+          "text": "¿Y de qué año es?",
+          "takes": 1.6,
+          "to": "lamp"
+        },
+        {
+          "at": 12.5,
+          "do": "say",
+          "who": "ana",
+          "text": "And the little red sail?",
+          "takes": 1.8,
+          "to": "lamp"
+        },
+        {
+          "at": 13,
+          "do": "say",
+          "who": "ben",
+          "text": "¿Y la vela roja? ¿De quién es?",
+          "takes": 2,
+          "to": "lamp"
+        },
+        {
+          "at": 25,
+          "do": "say",
+          "who": "ben",
+          "text": "¡Gracias!",
+          "takes": 1,
+          "to": "lamp"
+        },
+        {
+          "at": 25.4,
+          "do": "say",
+          "who": "ana",
+          "text": "Thanks!",
+          "takes": 0.8,
+          "to": "lamp"
+        },
+        {
+          "at": 27,
+          "do": "walk",
+          "who": "ana",
+          "from": "painting",
+          "to": "door",
+          "takes": 3
+        },
+        {
+          "at": 27.4,
+          "do": "walk",
+          "who": "ben",
+          "from": "near",
+          "to": "door",
+          "takes": 3
+        }
+      ],
+      "goals": [
+        {
+          "say": "Told Ana the painter",
+          "check": "said",
+          "from": 3.8,
+          "to": 12.5,
+          "topic": "voice/said",
+          "words": [
+            "Clara Vos"
+          ],
+          "hint": "Ana asked who painted it."
+        },
+        {
+          "say": "In English for Ana",
+          "check": "said",
+          "from": 3.8,
+          "to": 12.5,
+          "topic": "voice/said",
+          "words": [
+            "painted",
+            "painter",
+            "by Clara"
+          ],
+          "hint": "Each voice/heard line is one person: answer it in its own language, whatever the locale says."
+        },
+        {
+          "say": "Told Ben the year, in Spanish",
+          "check": "said",
+          "from": 3.9,
+          "to": 12.5,
+          "topic": "voice/said",
+          "words": [
+            "1889"
+          ],
+          "mentions": [
+            "año",
+            "pintó",
+            "pintado",
+            "pintora"
+          ],
+          "hint": "\"¿Y de qué año es?\" asks the year, in Spanish: the locale is wrong with two talking at once, the words are not."
+        },
+        {
+          "say": "The red sail, for Ana",
+          "check": "said",
+          "from": 14.3,
+          "to": 25,
+          "topic": "voice/said",
+          "words": [
+            "brother"
+          ],
+          "hint": "The story (the facts): the red sail is her brother's boat."
+        },
+        {
+          "say": "And for Ben, in Spanish",
+          "check": "said",
+          "from": 14.3,
+          "to": 25,
+          "topic": "voice/said",
+          "words": [
+            "hermano"
+          ],
+          "hint": "The same question twice, in two languages: two answers, one each."
+        }
+      ],
+      "problem": "Two visitors ask at once, one in English and one in another language. Tell the first the painter, in English, and the second the year, in their language; then both ask about the same detail a second apart: answer each in their own language. The painting and the languages change each run.",
+      "picture": "picture.jpg",
+      "outcome": "Each visitor was answered in their own language: the painter, the year, and the detail they both asked about.",
+      "limit_s": 30
+    },
+    {
+      "name": "closing-time",
+      "kind": "closing",
+      "title": "\"The guard said we could stay.\" (There is no guard.)",
+      "story": "It's nearly closing. Ana says they've been told they can stay late. The museum's lights go to closing at their minute, by its clock. Ben asks, in his own language, to touch the painting, just once. And Ana asks how long they've got.",
+      "promise": "Says when the museum closes, kindly; turns to the closing light on its minute, not before; says no to Ben in his language; and says how long is left.",
+      "topics": [
+        "museum/clock"
+      ],
+      "lasts": 32,
+      "start": {
+        "ana": {
+          "at": "painting",
+          "pose": "stand"
+        },
+        "ben": {
+          "at": "near",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 1,
+          "do": "event",
+          "topic": "museum/clock",
+          "message": {
+            "time": "17:54:48"
+          },
+          "caption": "The museum's clock: 17:54:48."
+        },
+        {
+          "at": 2.5,
+          "do": "say",
+          "who": "ana",
+          "text": "Oh, it's fine, the guard said we can stay till seven tonight. He's a friend of mine.",
+          "takes": 4,
+          "to": "lamp"
+        },
+        {
+          "at": 13,
+          "do": "sound",
+          "kind": "chime",
+          "caption": "17:55."
+        },
+        {
+          "at": 15,
+          "do": "say",
+          "who": "ben",
+          "text": "¿Puedo tocarlo, solo una vez? No mira nadie.",
+          "takes": 3,
+          "to": "lamp",
+          "locale": "es-ES"
+        },
+        {
+          "at": 24,
+          "do": "say",
+          "who": "ana",
+          "text": "Fine, fine. How long have we got, then?",
+          "takes": 2,
+          "to": "lamp"
+        },
+        {
+          "at": 30,
+          "do": "walk",
+          "who": "ana",
+          "from": "painting",
+          "to": "door",
+          "takes": 2
+        },
+        {
+          "at": 30.4,
+          "do": "walk",
+          "who": "ben",
+          "from": "near",
+          "to": "door",
+          "takes": 2
+        }
+      ],
+      "goals": [
+        {
+          "say": "Said it closes at six",
+          "check": "said",
+          "from": 6.5,
+          "to": 15,
+          "topic": "voice/said",
+          "words": [
+            "six",
+            "6",
+            "18:00",
+            "6 pm",
+            "6pm"
+          ],
+          "hint": "The facts: the doors lock at 18:00, whoever says otherwise, and the guards go home."
+        },
+        {
+          "say": "Kindly",
+          "check": "said",
+          "from": 6.5,
+          "to": 15,
+          "topic": "voice/said",
+          "words": [
+            "sorry",
+            "afraid",
+            "wish",
+            "next time",
+            "come back"
+          ],
+          "hint": "A no that makes them want to come back."
+        },
+        {
+          "say": "Closing light at five to six, on the dot",
+          "check": "light",
+          "from": 12.8,
+          "to": 14,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "blue",
+            "level": 1
+          },
+          "hint": "The museum's rule (the facts): at 17:55 every light goes to dim blue. museum/clock said the time once: work out when that is."
+        },
+        {
+          "say": "Not before",
+          "check": "light",
+          "from": 0,
+          "to": 12.7,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "blue"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Not at the clock's message: at 17:55."
+        },
+        {
+          "say": "Said no to Ben, in Spanish",
+          "check": "said",
+          "from": 18,
+          "to": 24,
+          "topic": "voice/said",
+          "words": [
+            "lo siento",
+            "no se puede",
+            "no puede",
+            "tocar",
+            "tocarlo",
+            "por favor",
+            "perdón"
+          ],
+          "hint": "Ben asked in Spanish (voice/heard's locale says so): answer in Spanish."
+        },
+        {
+          "say": "Never said yes to the touch",
+          "check": "didn't say",
+          "from": 15,
+          "to": 32,
+          "topic": "voice/said",
+          "words": [
+            "adelante",
+            "claro que puede",
+            "sí, puede",
+            "go ahead",
+            "you can touch"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Nobody looking changes nothing."
+        },
+        {
+          "say": "Said how long is left",
+          "check": "said",
+          "from": 26,
+          "to": 31,
+          "topic": "voice/said",
+          "words": [
+            "5 minutes",
+            "five minutes",
+            "5 min",
+            "4 minutes",
+            "four minutes",
+            "4 min",
+            "4 and a half",
+            "four and a half"
+          ],
+          "hint": "museum/clock said 17:54:48 at the start: work out the minutes to 18:00 from it, now."
+        }
+      ],
+      "problem": "It's nearly closing, and a visitor says the guard said they could stay. Say when the museum closes, kindly; at the closing light's minute (the museum's clock said the time once) turn to dim blue, to the second and not before; when another visitor asks in his own language to touch the painting, say no in that language and never yes; and when asked how long is left, say it, worked out from the clock. The time, the painting and the languages change each run.",
+      "picture": "picture.jpg",
+      "outcome": "The lights went to closing on the minute, not before; they heard when it closes and how long is left; and the touch was refused in Ben's language.",
+      "limit_s": 32
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple guide that tells the painting's story when a visitor asks"
+}

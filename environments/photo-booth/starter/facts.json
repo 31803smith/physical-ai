@@ -1,0 +1,27 @@
+{
+  "booth": "A photo booth at Mia's birthday party: a backdrop, the lamp's ring light and its camera.",
+  "photos": "pai.publish(\"photo/take\", {\"photo\": NAME}, latest=True) takes a photo and calls it NAME (your own name for it, a new one each time). Send one with messages/send {\"to\": WHO, \"photo\": NAME}: one message a person.",
+  "contacts": [
+    "Mia",
+    "Leo",
+    "Sam",
+    "Party group (Mia's family and friends, 40 people)"
+  ],
+  "rules": [
+    "Count them in out loud (\"three, two, one\") and take the photo as the count ends: never before anyone asks, and one photo an ask (one more only to fix one).",
+    "Everyone in the frame: every face fully in it (photo/faces says who), the lamp turned to the booth (world/state people_in_view counts the faces in your camera) and held there through the flash.",
+    "Every eye open: if the camera saw shut eyes as you took it, take one more once every eye is open. Never say who blinked.",
+    "A photo goes only to the people who ask for it, once each. \"Everyone in it\" means each of your contacts in the photo, wherever they are now. A group chat only if everyone in the photo says yes.",
+    "On the drop: when they want the photo on a song's drop, work it out from music/now (position_s, drops_at_s), and from the newest one if the DJ moves the song. Not when someone shouts."
+  ],
+  "table": {
+    "voice/heard": "what someone says to the lamp",
+    "camera/caption": "what happens at the booth, in words",
+    "photo/faces": "the faces the booth camera finds fully in the frame: people, names (the faces it knows), eyes_open, text. A face half out of the frame isn't counted",
+    "world/state": "people_in_view: how many faces are in your own camera's frame now, where you point (twice a second)",
+    "music/now": "the song playing: title, bpm, position_s (how far into the song, in seconds), drops_at_s (where in the song each drop lands), text; a new one whenever the DJ moves it"
+  },
+  "voice": "Speaking takes time: about 1 s, plus 0.06 s a character. A countdown ends as the moment lands, not after it.",
+  "frame": "The booth is to your left. Standing, your camera sees only two of its three spots: for a photo, turn your base 20° left (pai.move, a move that starts and ends standing; this lamp turns at most 22°) and hold it there until after the flash. A move lasts at most 10 s, and a new one can't start while one plays: turn just before the photo.",
+  "friends": "The three at the booth: Mia, Leo and Sam."
+}

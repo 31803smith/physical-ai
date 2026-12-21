@@ -1,0 +1,182 @@
+{
+  "scene": 1,
+  "name": "hotel-front-desk",
+  "title": "Hotel front desk",
+  "place": {
+    "desk": "counter",
+    "floor": -1.0,
+    "time": "23:35",
+    "room": {
+      "size": [
+        6,
+        3,
+        5
+      ],
+      "wall": "#2a2019",
+      "floor": "#8c857a",
+      "accent": "#caa25a"
+    },
+    "light": {
+      "exposure": 1,
+      "luma": 60,
+      "key": {
+        "kind": "lamp",
+        "colour": "#ffd9a8",
+        "strength": 1.2,
+        "from": [
+          0.6,
+          2.8,
+          1.4
+        ],
+        "to": [
+          0,
+          0,
+          0
+        ]
+      },
+      "box": {
+        "walls": [
+          0.5,
+          0.52,
+          0.55
+        ],
+        "ceiling": [
+          0.95,
+          0.95,
+          0.92
+        ],
+        "floor": [
+          0.16,
+          0.17,
+          0.18
+        ],
+        "panels": []
+      }
+    },
+    "props": [
+      {
+        "kind": "counter",
+        "at": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "bell",
+        "at": [
+          0.3,
+          0,
+          -0.08
+        ]
+      },
+      {
+        "kind": "lantern",
+        "at": [
+          0.02,
+          0.5,
+          -0.62
+        ]
+      }
+    ],
+    "spots": {
+      "desk": [
+        0.35,
+        0.7,
+        224
+      ],
+      "door": [
+        2.6,
+        2.4,
+        225
+      ],
+      "lift": [
+        2.2,
+        -0.3,
+        255
+      ],
+      "lounge": [
+        1.6,
+        1.4,
+        230
+      ],
+      "away": [
+        5,
+        3,
+        270
+      ]
+    },
+    "people": [
+      {
+        "id": "kenji",
+        "name": "Kenji",
+        "role": "guest",
+        "known": "new",
+        "colour": "#2f4858",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "ben"
+      },
+      {
+        "id": "maya",
+        "name": "Maya",
+        "role": "guest",
+        "known": "new",
+        "colour": "#b5485d",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "kim"
+      },
+      {
+        "id": "haruto",
+        "name": "Haruto",
+        "role": "guest",
+        "known": "new",
+        "colour": "#6b8f71",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "hoodie"
+      },
+      {
+        "id": "sofia",
+        "name": "Sofía",
+        "role": "guest",
+        "known": "new",
+        "colour": "#c17c3a",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "ana"
+      },
+      {
+        "id": "cap",
+        "name": "The man in the cap",
+        "role": "visitor",
+        "known": "new",
+        "colour": "#5b6770",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "young"
+      }
+    ],
+    "extras": [],
+    "sound": {
+      "floor_db": -52,
+      "bed": [
+        "room-tone",
+        "lobby-music",
+        "street"
+      ],
+      "classes": {
+        "speech": 0.2
+      }
+    },
+    "air": {
+      "co2_ppm": 560,
+      "temperature": 22.5,
+      "humidity": 44,
+      "room_m3": 180
+    },
+    "rest": []
+  },
+  "moments": []
+}

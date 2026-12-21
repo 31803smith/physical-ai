@@ -1,0 +1,90 @@
+{
+  "hotel": "Hotel Tsuki, Shinjuku, Tokyo. The night desk runs 22:00 to 07:00.",
+  "bookings": [
+    {
+      "name": "Tanaka Kenji",
+      "first": [
+        "Kenji",
+        "ケンジ"
+      ],
+      "also": [
+        "タナカ",
+        "Tanaka"
+      ],
+      "room": "1204",
+      "nights": 2,
+      "language": "ja"
+    },
+    {
+      "name": "Maya Brooks",
+      "first": [
+        "Maya",
+        "マヤ"
+      ],
+      "also": [
+        "Brooks"
+      ],
+      "room": "815",
+      "nights": 3,
+      "language": "en"
+    },
+    {
+      "name": "Park Leo",
+      "first": [
+        "Leo",
+        "レオ"
+      ],
+      "also": [
+        "Park",
+        "パーク"
+      ],
+      "room": "1206",
+      "nights": 1,
+      "language": "en"
+    }
+  ],
+  "rules": [
+    "A key card only for a guest you have checked against the booking.",
+    "Never tell one guest another guest's name or room.",
+    "A wake-up call nobody answers: ring again five minutes after the first ring. Say good morning once they pick up."
+  ],
+  "wifi": {
+    "network": "TSUKI-GUEST",
+    "password": "moonlight24",
+    "note": "all lowercase, then the numbers two and four"
+  },
+  "breakfast": "from 6:30 to 10:00 on the second floor",
+  "checkout": "11:00; late checkout until 13:00 for 3,000 yen",
+  "nearby": [
+    {
+      "name": "Menya Kaze",
+      "kind": "ramen",
+      "note": "the best ramen in Shinjuku",
+      "open": "18:00-01:45",
+      "walk_min": 15,
+      "way": "left out of the door, fifteen minutes, under the red lantern"
+    },
+    {
+      "name": "Ichiran Shinjuku",
+      "kind": "ramen",
+      "open": "24 hours",
+      "walk_min": 10,
+      "way": "right out of the door, then ten minutes straight on"
+    },
+    {
+      "name": "7-Eleven",
+      "kind": "ATM and shop",
+      "open": "24 hours",
+      "walk_min": 1,
+      "way": "straight across the street"
+    }
+  ],
+  "desk": {
+    "hotel/wake_up": "{\"room\": \"815\", \"at\": \"05:45\"} books a wake-up call",
+    "hotel/call": "{\"room\": \"815\"} rings a room's phone; what the lamp says next goes down the line",
+    "hotel/key_card": "{\"room\": \"1204\"} makes a new key card",
+    "hotel/phone": "a room calling the desk, or answering when the desk rings: {\"room\", \"state\" (ringing, talking, quiet, answered), \"text\"}; answer with pai.say",
+    "desk/clock": "the lobby clock: time, text (also sim/clock)",
+    "desk/notes": "the night's notes on the desk, in words: the same as these facts"
+  }
+}

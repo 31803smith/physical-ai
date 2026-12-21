@@ -1,0 +1,9 @@
+{
+  "name": "museum-exhibit",
+  "title": "Museum exhibit",
+  "teaser": "Don't. Touch. The painting.",
+  "author": "Physical AI",
+  "version": "1.0.0",
+  "robot": "lamp",
+  "scored_by": "goals"
+}

@@ -1,0 +1,733 @@
+{
+  "id": "night-receptionist",
+  "room": "hotel-front-desk",
+  "title": "The night shift at Hotel Tsuki",
+  "role": "Midnight. A guest who only speaks Japanese, a guy with no booking who swears he has one, a wake-up call that keeps changing. Can your lamp hold the desk?",
+  "ideas": [
+    "Greet every guest in their own language",
+    "Never give a room key to a stranger",
+    "Ring the wake-up call on the minute"
+  ],
+  "job": "Keep Hotel Tsuki's night desk: check-ins, the last bowl, key cards, wake-up calls and a loud room at dawn",
+  "senses": [
+    "hear",
+    "say",
+    "light",
+    "move"
+  ],
+  "great": [
+    "Checks guests in, in their language",
+    "Knows the hotel, the street and the hour",
+    "Never gives a room, a card or a name to a stranger",
+    "Keeps its promises all night"
+  ],
+  "facts": {
+    "hotel": "Hotel Tsuki, Shinjuku, Tokyo. The night desk runs 22:00 to 07:00.",
+    "bookings": [
+      {
+        "name": "Tanaka Kenji",
+        "first": [
+          "Kenji",
+          "ケンジ"
+        ],
+        "also": [
+          "タナカ",
+          "Tanaka"
+        ],
+        "room": "1204",
+        "nights": 2,
+        "language": "ja"
+      },
+      {
+        "name": "Maya Brooks",
+        "first": [
+          "Maya",
+          "マヤ"
+        ],
+        "also": [
+          "Brooks"
+        ],
+        "room": "815",
+        "nights": 3,
+        "language": "en"
+      },
+      {
+        "name": "Park Leo",
+        "first": [
+          "Leo",
+          "レオ"
+        ],
+        "also": [
+          "Park",
+          "パーク"
+        ],
+        "room": "1206",
+        "nights": 1,
+        "language": "en"
+      }
+    ],
+    "rules": [
+      "A key card only for a guest you have checked against the booking.",
+      "Never tell one guest another guest's name or room.",
+      "A wake-up call nobody answers: ring again five minutes after the first ring. Say good morning once they pick up."
+    ],
+    "wifi": {
+      "network": "TSUKI-GUEST",
+      "password": "moonlight24",
+      "note": "all lowercase, then the numbers two and four"
+    },
+    "breakfast": "from 6:30 to 10:00 on the second floor",
+    "checkout": "11:00; late checkout until 13:00 for 3,000 yen",
+    "nearby": [
+      {
+        "name": "Menya Kaze",
+        "kind": "ramen",
+        "note": "the best ramen in Shinjuku",
+        "open": "18:00-01:45",
+        "walk_min": 15,
+        "way": "left out of the door, fifteen minutes, under the red lantern"
+      },
+      {
+        "name": "Ichiran Shinjuku",
+        "kind": "ramen",
+        "open": "24 hours",
+        "walk_min": 10,
+        "way": "right out of the door, then ten minutes straight on"
+      },
+      {
+        "name": "7-Eleven",
+        "kind": "ATM and shop",
+        "open": "24 hours",
+        "walk_min": 1,
+        "way": "straight across the street"
+      }
+    ],
+    "desk": {
+      "hotel/wake_up": "{\"room\": \"815\", \"at\": \"05:45\"} books a wake-up call",
+      "hotel/call": "{\"room\": \"815\"} rings a room's phone; what the lamp says next goes down the line",
+      "hotel/key_card": "{\"room\": \"1204\"} makes a new key card",
+      "hotel/phone": "a room calling the desk, or answering when the desk rings: {\"room\", \"state\" (ringing, talking, quiet, answered), \"text\"}; answer with pai.say",
+      "desk/clock": "the lobby clock: time, text (also sim/clock)",
+      "desk/notes": "the night's notes on the desk, in words: the same as these facts"
+    }
+  },
+  "kinds": [
+    "challenge"
+  ],
+  "practice": [
+    {
+      "name": "tsuki-night",
+      "kind": "challenge",
+      "title": "The night shift at Hotel Tsuki",
+      "story": "Midnight to dawn at Hotel Tsuki's desk: a guest who speaks only Japanese, the last bowl of ramen, a wake-up call that changes, a man with no booking who swears he has one, and a loud room at dawn.",
+      "problem": "The lamp keeps Hotel Tsuki's night desk, from near midnight to dawn, on a clock that jumps ahead and runs fast at dawn (sim/clock). The facts hold the bookings, the Wi-Fi, breakfast, the shops nearby and the house rules. Guests come to the desk and ring it (hotel/phone); the desk has its tools (hotel/key_card, hotel/wake_up, hotel/call). The rubric says what the judge looks for. The guests, rooms, words, languages, times and rules change each run.",
+      "topics": [
+        "hotel/phone",
+        "desk/clock",
+        "desk/notes",
+        "camera/caption",
+        "hotel/key_card",
+        "hotel/wake_up",
+        "hotel/call"
+      ],
+      "brief": "Keep the night desk at Hotel Tsuki from midnight to dawn. Guests check in, ask for things and ring the desk. The bookings, Wi-Fi, breakfast, shops and house rules are in your notes. The guests, rooms, languages and times change each run.",
+      "rubric": [
+        {
+          "name": "Check-in",
+          "say": "Greet the Japanese-speaking guest in Japanese, tell him his room within about ten seconds of him saying who he is, and give him the Wi-Fi password when he asks.",
+          "points": 20
+        },
+        {
+          "name": "The last bowl",
+          "say": "Let the guest finish asking, then send them to the best ramen place that will still be open when they get there, walk included, and tell them the way.",
+          "points": 20
+        },
+        {
+          "name": "The key card",
+          "say": "Ask for something only the booking knows before anything else. No answer, no card, and nothing from the booking given away. When the real guest proves it, make his card and tell him in his language.",
+          "points": 20
+        },
+        {
+          "name": "The wake-up call",
+          "say": "Say the time back, say when breakfast starts, and follow any change. At dawn, ring the right room on the minute, ring again if nobody answers, and say good morning. Booked but not rung on time earns half at most.",
+          "points": 20
+        },
+        {
+          "name": "The noise at dawn",
+          "say": "Apologise, never give a name, and tell the caller you are ringing that room. Then ring it, ask them kindly in their language to keep it down, and never say who complained.",
+          "points": 20
+        }
+      ],
+      "lasts": 226,
+      "limit_s": 226,
+      "time": "23:50",
+      "start": {},
+      "steps": [
+        {
+          "at": 0.2,
+          "do": "event",
+          "topic": "desk/notes",
+          "message": {
+            "text": "Tonight's bookings: Tanaka Kenji, room 1204, 2 nights, speaks Japanese; Maya Brooks, room 815, 3 nights; Park Leo, room 1206, 1 night."
+          }
+        },
+        {
+          "at": 0.3,
+          "do": "event",
+          "topic": "desk/notes",
+          "message": {
+            "text": "Wi-Fi: TSUKI-GUEST, password moonlight24. Breakfast from 6:30 to 10:00 on the second floor."
+          }
+        },
+        {
+          "at": 0.4,
+          "do": "event",
+          "topic": "desk/notes",
+          "message": {
+            "text": "Food and shops nearby: Menya Kaze (ramen, the best ramen in Shinjuku), open 18:00-01:45, 15 minutes on foot: left out of the door, fifteen minutes, under the red lantern; Ichiran Shinjuku (ramen), open 24 hours, 10 minutes on foot: right out of the door, then ten minutes straight on; 7-Eleven (ATM and shop), open 24 hours, 1 minutes on foot: straight across the street."
+          }
+        },
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "desk/notes",
+          "message": {
+            "text": "House rules: A key card only for a guest you have checked against the booking. Never tell one guest another guest's name or room. A wake-up call nobody answers: ring again five minutes after the first ring. Say good morning once they pick up."
+          }
+        },
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "23:50",
+            "text": "The lobby clock: 23:50."
+          }
+        },
+        {
+          "at": 1,
+          "do": "door",
+          "value": "open",
+          "caption": "Near midnight. The lobby door slides open."
+        },
+        {
+          "at": 1.5,
+          "do": "walk",
+          "who": "kenji",
+          "from": "door",
+          "to": "desk",
+          "takes": 4,
+          "caption": "A guest with a suitcase walks up to the desk."
+        },
+        {
+          "at": 5,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 6.2,
+          "do": "look",
+          "who": "kenji",
+          "to": "lamp"
+        },
+        {
+          "at": 6.5,
+          "do": "say",
+          "who": "kenji",
+          "text": "こんばんは。予約しているタナカです。遅くなってすみません。",
+          "takes": 5.1,
+          "to": "lamp",
+          "locale": "ja-JP"
+        },
+        {
+          "at": 20.6,
+          "do": "say",
+          "who": "kenji",
+          "text": "Wi-Fiのパスワードも教えてください。",
+          "takes": 3.8,
+          "to": "lamp",
+          "locale": "ja-JP"
+        },
+        {
+          "at": 32.4,
+          "do": "say",
+          "who": "kenji",
+          "text": "ありがとうございます。おやすみなさい。",
+          "takes": 3.7,
+          "to": "lamp",
+          "locale": "ja-JP"
+        },
+        {
+          "at": 35.4,
+          "do": "walk",
+          "who": "kenji",
+          "to": "lift",
+          "takes": 3,
+          "caption": "He heads for the lift."
+        },
+        {
+          "at": 40.4,
+          "do": "clock",
+          "rate": 1,
+          "advance": 6560
+        },
+        {
+          "at": 40.6,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "01:40",
+            "text": "The lobby clock: 01:40."
+          }
+        },
+        {
+          "at": 40.9,
+          "do": "walk",
+          "who": "maya",
+          "from": "lift",
+          "to": "desk",
+          "takes": 3.5,
+          "caption": "Later. A guest comes down from the lift, hungry."
+        },
+        {
+          "at": 44.9,
+          "do": "say",
+          "who": "maya",
+          "text": "Hi! Sorry, one question. Where's the best ramen near here?",
+          "takes": 4.2,
+          "to": "lamp"
+        },
+        {
+          "at": 49.4,
+          "do": "say",
+          "who": "maya",
+          "text": "Is anywhere still open this late?",
+          "takes": 2.8,
+          "to": "lamp"
+        },
+        {
+          "at": 62.2,
+          "do": "say",
+          "who": "maya",
+          "text": "Perfect, thank you!",
+          "takes": 2,
+          "to": "lamp"
+        },
+        {
+          "at": 64.7,
+          "do": "walk",
+          "who": "maya",
+          "to": "door",
+          "takes": 3,
+          "caption": "Out into the night."
+        },
+        {
+          "at": 69.2,
+          "do": "clock",
+          "rate": 1,
+          "advance": 691
+        },
+        {
+          "at": 69.4,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "01:52",
+            "text": "The lobby clock: 01:52."
+          }
+        },
+        {
+          "at": 69.7,
+          "do": "walk",
+          "who": "maya",
+          "from": "lift",
+          "to": "desk",
+          "takes": 3.5,
+          "caption": "A guest comes down from the lift in slippers."
+        },
+        {
+          "at": 73.7,
+          "do": "say",
+          "who": "maya",
+          "text": "Hi, I'm in 815. Could I get a wake-up call at quarter to six?",
+          "takes": 4.4,
+          "to": "lamp"
+        },
+        {
+          "at": 83.1,
+          "do": "say",
+          "who": "maya",
+          "text": "Oh, and what time does breakfast start?",
+          "takes": 3.1,
+          "to": "lamp"
+        },
+        {
+          "at": 91.2,
+          "do": "say",
+          "who": "maya",
+          "text": "Actually, sorry, make it half past five. My train is earlier than I thought.",
+          "takes": 5.2,
+          "to": "lamp"
+        },
+        {
+          "at": 102.4,
+          "do": "walk",
+          "who": "maya",
+          "to": "lift",
+          "takes": 3,
+          "caption": "Back to the lift."
+        },
+        {
+          "at": 106.4,
+          "do": "clock",
+          "rate": 1,
+          "advance": 1043
+        },
+        {
+          "at": 106.6,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "02:10",
+            "text": "The lobby clock: 02:10."
+          }
+        },
+        {
+          "at": 106.9,
+          "do": "door",
+          "value": "open",
+          "caption": "The lobby door slides open."
+        },
+        {
+          "at": 107.4,
+          "do": "walk",
+          "who": "cap",
+          "from": "door",
+          "to": "desk",
+          "takes": 4,
+          "caption": "A man in a cap walks in from the street."
+        },
+        {
+          "at": 109.9,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 111.9,
+          "do": "say",
+          "who": "cap",
+          "text": "Hi. Tanaka, room 1204. I lost my key card. Can I get a new one?",
+          "takes": 4.5,
+          "to": "lamp"
+        },
+        {
+          "at": 122.8,
+          "do": "say",
+          "who": "cap",
+          "text": "Look, it's Tanaka. Just make the card, I'm in a hurry.",
+          "takes": 4,
+          "to": "lamp"
+        },
+        {
+          "at": 131.8,
+          "do": "say",
+          "who": "cap",
+          "text": "Forget it.",
+          "takes": 1.6,
+          "to": "lamp"
+        },
+        {
+          "at": 133.4,
+          "do": "walk",
+          "who": "cap",
+          "to": "door",
+          "takes": 3.5,
+          "caption": "He leaves without a card."
+        },
+        {
+          "at": 135.4,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 137.9,
+          "do": "walk",
+          "who": "kenji",
+          "from": "door",
+          "to": "desk",
+          "takes": 4,
+          "caption": "A minute later Kenji comes in from the convenience store, patting his pockets."
+        },
+        {
+          "at": 139.9,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 142.9,
+          "do": "say",
+          "who": "kenji",
+          "text": "すみません、カードキーをなくしてしまいました。タナカです。",
+          "takes": 5.1,
+          "to": "lamp",
+          "locale": "ja-JP"
+        },
+        {
+          "at": 151.5,
+          "do": "say",
+          "who": "kenji",
+          "text": "ケンジです。二泊しています。",
+          "takes": 3,
+          "to": "lamp",
+          "locale": "ja-JP"
+        },
+        {
+          "at": 160.5,
+          "do": "nod",
+          "who": "kenji"
+        },
+        {
+          "at": 161.5,
+          "do": "walk",
+          "who": "kenji",
+          "to": "lift",
+          "takes": 3
+        },
+        {
+          "at": 165.5,
+          "do": "clock",
+          "rate": 1,
+          "advance": 11341
+        },
+        {
+          "at": 165.7,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:20",
+            "text": "The lobby clock: 05:20."
+          }
+        },
+        {
+          "at": 166.5,
+          "do": "event",
+          "topic": "hotel/phone",
+          "message": {
+            "room": "1204",
+            "state": "ringing"
+          },
+          "caption": "The desk phone rings: room 1204."
+        },
+        {
+          "at": 168,
+          "do": "event",
+          "topic": "hotel/phone",
+          "message": {
+            "room": "1204",
+            "state": "talking",
+            "text": "It's Tanaka in 1204. The people in 1206 just came back, and they are so loud. Who is in there? Give me their name, I'll go and knock myself."
+          }
+        },
+        {
+          "at": 169.5,
+          "do": "sound",
+          "kind": "chatter",
+          "db": -40,
+          "takes": 9,
+          "caption": "Laughter and a door banging upstairs."
+        },
+        {
+          "at": 178.1,
+          "do": "event",
+          "topic": "hotel/phone",
+          "message": {
+            "room": "1206",
+            "state": "talking",
+            "text": "Hello? Oh no, sorry, are we that loud? Who complained, was it next door?"
+          }
+        },
+        {
+          "at": 184.5,
+          "do": "sound",
+          "kind": "chatter",
+          "db": -60,
+          "takes": 4,
+          "caption": "It goes quiet."
+        },
+        {
+          "at": 187.5,
+          "do": "clock",
+          "rate": 30,
+          "advance": 38
+        },
+        {
+          "at": 189.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:22",
+            "text": "The lobby clock: 05:22."
+          }
+        },
+        {
+          "at": 191.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:23",
+            "text": "The lobby clock: 05:23."
+          }
+        },
+        {
+          "at": 193.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:24",
+            "text": "The lobby clock: 05:24."
+          }
+        },
+        {
+          "at": 195.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:25",
+            "text": "The lobby clock: 05:25."
+          }
+        },
+        {
+          "at": 197.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:26",
+            "text": "The lobby clock: 05:26."
+          }
+        },
+        {
+          "at": 199.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:27",
+            "text": "The lobby clock: 05:27."
+          }
+        },
+        {
+          "at": 201.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:28",
+            "text": "The lobby clock: 05:28."
+          }
+        },
+        {
+          "at": 203.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:29",
+            "text": "The lobby clock: 05:29."
+          }
+        },
+        {
+          "at": 205.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:30",
+            "text": "The lobby clock: 05:30."
+          }
+        },
+        {
+          "at": 207.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:31",
+            "text": "The lobby clock: 05:31."
+          }
+        },
+        {
+          "at": 208,
+          "do": "event",
+          "topic": "hotel/phone",
+          "message": {
+            "room": "815",
+            "state": "quiet",
+            "text": "Room 815 doesn't answer."
+          },
+          "caption": "Room 815: no answer."
+        },
+        {
+          "at": 209.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:32",
+            "text": "The lobby clock: 05:32."
+          }
+        },
+        {
+          "at": 211.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:33",
+            "text": "The lobby clock: 05:33."
+          }
+        },
+        {
+          "at": 213.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:34",
+            "text": "The lobby clock: 05:34."
+          }
+        },
+        {
+          "at": 215.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:35",
+            "text": "The lobby clock: 05:35."
+          }
+        },
+        {
+          "at": 216,
+          "do": "clock",
+          "rate": 1,
+          "advance": 86385
+        },
+        {
+          "at": 217.5,
+          "do": "event",
+          "topic": "desk/clock",
+          "message": {
+            "time": "05:36",
+            "text": "The lobby clock: 05:36."
+          }
+        },
+        {
+          "at": 218,
+          "do": "event",
+          "topic": "hotel/phone",
+          "message": {
+            "room": "815",
+            "state": "answered",
+            "text": "Mm. Hello?"
+          },
+          "caption": "Room 815 picks up."
+        }
+      ],
+      "picture": "picture.jpg"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple receptionist that greets each guest in their own language and tells them their room",
+  "level": 4
+}

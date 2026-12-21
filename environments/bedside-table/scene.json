@@ -1,0 +1,207 @@
+{
+  "scene": 1,
+  "name": "bedside-table",
+  "title": "Bedside table",
+  "place": {
+    "desk": "nightstand",
+    "floor": -0.7,
+    "room": {
+      "size": [
+        4,
+        2.6,
+        4
+      ],
+      "wall": "#3b3f4a",
+      "floor": "#7a6250",
+      "accent": "#c9a46a"
+    },
+    "light": {
+      "exposure": 1,
+      "luma": 20,
+      "key": {
+        "kind": "window",
+        "colour": "#9fb4d8",
+        "strength": 0.6,
+        "from": [
+          -1.4,
+          1.6,
+          -0.4
+        ],
+        "to": [
+          0,
+          0,
+          0
+        ],
+        "panes": [
+          2,
+          2
+        ]
+      },
+      "box": {
+        "walls": [
+          0.12,
+          0.13,
+          0.16
+        ],
+        "ceiling": [
+          0.1,
+          0.1,
+          0.12
+        ],
+        "floor": [
+          0.08,
+          0.07,
+          0.07
+        ],
+        "panels": [
+          {
+            "at": [
+              -1.6,
+              1.1,
+              -0.4
+            ],
+            "size": [
+              0.1,
+              1.2,
+              1.0
+            ],
+            "light": [
+              1.2,
+              1.4,
+              2
+            ]
+          }
+        ]
+      },
+      "ring": {
+        "on": false,
+        "colour": "warm",
+        "level": 1
+      }
+    },
+    "props": [
+      {
+        "kind": "nightstand",
+        "at": [
+          -0.35,
+          -0.7,
+          -0.08
+        ]
+      },
+      {
+        "kind": "bed",
+        "at": [
+          0.85,
+          -0.7,
+          0.6
+        ]
+      },
+      {
+        "kind": "window",
+        "at": [
+          -1.5,
+          0.6,
+          0.3
+        ]
+      },
+      {
+        "kind": "rug",
+        "at": [
+          0.6,
+          -0.7,
+          1.6
+        ]
+      }
+    ],
+    "spots": {
+      "bed": [
+        0.55,
+        0.2,
+        256
+      ],
+      "door": [
+        2.4,
+        1.8,
+        230
+      ],
+      "away": [
+        3.6,
+        1.8,
+        270
+      ],
+      "bed-far": [
+        1.15,
+        0.55,
+        256
+      ],
+      "you-side": [
+        -0.15,
+        0.75,
+        120
+      ],
+      "jo-side": [
+        1.95,
+        0.55,
+        270
+      ],
+      "foot": [
+        0.85,
+        2.1,
+        90
+      ]
+    },
+    "people": [
+      {
+        "id": "you",
+        "name": "You",
+        "role": "owner",
+        "known": "close",
+        "colour": "#6b7fa8",
+        "at": "bed",
+        "pose": "lean"
+      },
+      {
+        "id": "jo",
+        "name": "Jo",
+        "role": "partner",
+        "known": "close",
+        "colour": "#b5485d",
+        "at": "bed-far",
+        "pose": "lean",
+        "appearance": "kim"
+      },
+      {
+        "id": "max",
+        "name": "Max",
+        "role": "child",
+        "known": "close",
+        "colour": "#e0a458",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "young"
+      }
+    ],
+    "extras": [],
+    "sound": {
+      "floor_db": -68,
+      "bed": [
+        "room-tone",
+        "far-traffic"
+      ]
+    },
+    "air": {
+      "co2_ppm": 700,
+      "temperature": 21,
+      "humidity": 48,
+      "room_m3": 30
+    },
+    "rest": [
+      {
+        "at": 30,
+        "do": "yawn",
+        "who": "you"
+      }
+    ]
+  },
+  "moments": []
+}

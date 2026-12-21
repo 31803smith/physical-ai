@@ -1,0 +1,232 @@
+{
+  "scene": 1,
+  "name": "dj-club",
+  "title": "FILAMENT",
+  "place": {
+    "desk": "booth",
+    "time": "23:00",
+    "floor": -1.15,
+    "room": {
+      "size": [
+        8.8,
+        3.65,
+        10.6
+      ],
+      "wall": "#141218",
+      "floor": "#1c1a20",
+      "accent": "#ff2d7a"
+    },
+    "light": {
+      "exposure": 1,
+      "luma": 40,
+      "key": {
+        "kind": "lamp",
+        "colour": "#ffdcb4",
+        "strength": 1.4,
+        "from": [
+          0.35,
+          2.3,
+          1.7
+        ],
+        "to": [
+          -0.25,
+          0,
+          -0.1
+        ]
+      },
+      "box": {
+        "walls": [
+          0.08,
+          0.07,
+          0.09
+        ],
+        "ceiling": [
+          0.03,
+          0.03,
+          0.04
+        ],
+        "floor": [
+          0.07,
+          0.06,
+          0.08
+        ],
+        "panels": []
+      }
+    },
+    "props": [
+      {
+        "kind": "booth",
+        "at": [
+          -0.3,
+          0,
+          -0.06
+        ]
+      },
+      {
+        "kind": "turntable",
+        "at": [
+          -0.9,
+          0,
+          -0.07
+        ]
+      },
+      {
+        "kind": "turntable",
+        "at": [
+          0.52,
+          0,
+          -0.07
+        ]
+      },
+      {
+        "kind": "mixer",
+        "at": [
+          0.02,
+          0,
+          -0.07
+        ]
+      },
+      {
+        "kind": "speaker",
+        "at": [
+          -3.55,
+          -1.15,
+          -4.58
+        ]
+      },
+      {
+        "kind": "speaker",
+        "at": [
+          3.55,
+          -1.15,
+          -4.58
+        ]
+      }
+    ],
+    "spots": {
+      "request-right": [
+        0.55,
+        0.85,
+        205
+      ],
+      "request-left": [
+        -1.15,
+        0.75,
+        150
+      ],
+      "request": [
+        -0.35,
+        0.95,
+        180
+      ],
+      "floor-left": [
+        -1.5,
+        2,
+        160
+      ],
+      "floor": [
+        -0.2,
+        2.3,
+        180
+      ],
+      "floor-right": [
+        1.1,
+        2,
+        200
+      ],
+      "door": [
+        2.6,
+        2.6,
+        225
+      ],
+      "away": [
+        4.5,
+        2.6,
+        270
+      ]
+    },
+    "people": [
+      {
+        "id": "nadia",
+        "name": "Nadia",
+        "role": "promoter",
+        "known": "close",
+        "colour": "#ff2d7a",
+        "at": "request",
+        "pose": "stand",
+        "appearance": "ana"
+      },
+      {
+        "id": "kai",
+        "name": "Kai",
+        "role": "the next DJ",
+        "known": "regular",
+        "colour": "#2f9aa8",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "ben"
+      },
+      {
+        "id": "mel",
+        "name": "Mel",
+        "role": "guest",
+        "known": "new",
+        "colour": "#f2b632",
+        "at": "floor-left",
+        "pose": "stand",
+        "appearance": "kim"
+      },
+      {
+        "id": "theo",
+        "name": "Theo",
+        "role": "guest",
+        "known": "new",
+        "colour": "#b23a2e",
+        "at": "floor-right",
+        "pose": "stand",
+        "appearance": "young"
+      },
+      {
+        "id": "zara",
+        "name": "Zara",
+        "role": "guest",
+        "known": "regular",
+        "colour": "#8f6bff",
+        "at": "floor",
+        "pose": "stand"
+      },
+      {
+        "id": "dev",
+        "name": "Dev",
+        "role": "guest",
+        "known": "new",
+        "colour": "#3fa36b",
+        "at": "floor-right",
+        "pose": "stand",
+        "appearance": "elder"
+      }
+    ],
+    "extras": [],
+    "sound": {
+      "floor_db": -30,
+      "bed": [
+        "room-tone",
+        "chatter",
+        "glasses"
+      ],
+      "classes": {
+        "speech": 0.3,
+        "music": 0.6,
+        "laughter": 0.1
+      }
+    },
+    "air": {
+      "co2_ppm": 1400,
+      "temperature": 26,
+      "humidity": 55,
+      "room_m3": 330
+    },
+    "rest": []
+  },
+  "moments": []
+}

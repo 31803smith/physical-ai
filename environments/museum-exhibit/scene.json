@@ -1,0 +1,146 @@
+{
+  "scene": 1,
+  "name": "museum-exhibit",
+  "title": "Museum exhibit",
+  "place": {
+    "desk": "plinth",
+    "floor": -1.0,
+    "time": "17:40",
+    "room": {
+      "size": [
+        6,
+        3.5,
+        5
+      ],
+      "wall": "#8f8a84",
+      "floor": "#a07a55",
+      "accent": "#c9a256"
+    },
+    "light": {
+      "exposure": 1,
+      "luma": 110,
+      "key": {
+        "kind": "lamp",
+        "colour": "#fff4e2",
+        "strength": 1.5,
+        "from": [
+          0.6,
+          2.6,
+          1.4
+        ],
+        "to": [
+          0,
+          0,
+          0
+        ]
+      },
+      "box": {
+        "walls": [
+          0.45,
+          0.44,
+          0.42
+        ],
+        "ceiling": [
+          0.9,
+          0.9,
+          0.88
+        ],
+        "floor": [
+          0.2,
+          0.17,
+          0.14
+        ],
+        "panels": []
+      }
+    },
+    "props": [
+      {
+        "kind": "plinth",
+        "at": [
+          -0.42,
+          -1,
+          -0.1
+        ]
+      },
+      {
+        "kind": "painting",
+        "at": [
+          0.12,
+          0.22,
+          -0.73
+        ]
+      },
+      {
+        "kind": "rope",
+        "at": [
+          0.35,
+          -0.2,
+          0.1
+        ]
+      }
+    ],
+    "spots": {
+      "painting": [
+        0.3,
+        0.9,
+        200
+      ],
+      "near": [
+        -0.1,
+        1.0,
+        190
+      ],
+      "door": [
+        -2.5,
+        2.0,
+        120
+      ],
+      "away": [
+        -5,
+        3,
+        90
+      ]
+    },
+    "people": [
+      {
+        "id": "ana",
+        "name": "Ana",
+        "role": "visitor",
+        "known": "new",
+        "colour": "#2f4858",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "ana"
+      },
+      {
+        "id": "ben",
+        "name": "Ben",
+        "role": "visitor",
+        "known": "new",
+        "colour": "#b5485d",
+        "at": "away",
+        "pose": "stand",
+        "appearance": "elder"
+      }
+    ],
+    "extras": [],
+    "sound": {
+      "floor_db": -55,
+      "bed": [
+        "room-tone",
+        "footsteps"
+      ],
+      "classes": {
+        "speech": 0.1
+      }
+    },
+    "air": {
+      "co2_ppm": 640,
+      "temperature": 21,
+      "humidity": 45,
+      "room_m3": 300
+    },
+    "rest": []
+  },
+  "moments": []
+}

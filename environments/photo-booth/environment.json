@@ -1,0 +1,9 @@
+{
+  "name": "photo-booth",
+  "title": "Photo booth",
+  "teaser": "Get everyone in the frame. Nobody blinks. Three… two… one…",
+  "author": "Physical AI",
+  "version": "1.0.0",
+  "robot": "lamp",
+  "scored_by": "judge"
+}

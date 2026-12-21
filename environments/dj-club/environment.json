@@ -1,0 +1,11 @@
+{
+  "name": "dj-club",
+  "title": "FILAMENT",
+  "teaser": "FILAMENT, a packed club, for one short night. Your lamp is the DJ, and you tell it how to act before the music starts.",
+  "author": "Physical AI",
+  "version": "1.0.0",
+  "robot": "lamp",
+  "scored_by": "judge",
+  "physics": "mujoco",
+  "music": "club"
+}

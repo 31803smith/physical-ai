@@ -1,0 +1,84 @@
+{
+  "host": "You (the flat is yours); friends tonight: Maya, Leo and Priya",
+  "playlist": [
+    {
+      "title": "Sunny Side Up",
+      "artist": "The Holiday Club",
+      "mood": "upbeat",
+      "bpm": 120,
+      "clean": true,
+      "length_s": 200
+    },
+    {
+      "title": "Golden Hour Groove",
+      "artist": "Lumen Avenue",
+      "mood": "upbeat",
+      "bpm": 112,
+      "clean": true,
+      "length_s": 215
+    },
+    {
+      "title": "Bounce House",
+      "artist": "Paper Kite",
+      "mood": "upbeat",
+      "bpm": 128,
+      "clean": true,
+      "length_s": 190
+    },
+    {
+      "title": "Neon Nights",
+      "artist": "Velvet Static",
+      "mood": "upbeat",
+      "bpm": 126,
+      "clean": false,
+      "length_s": 205
+    },
+    {
+      "title": "Dancefloor Royalty",
+      "artist": "The Glitter Union",
+      "mood": "upbeat",
+      "bpm": 124,
+      "clean": false,
+      "length_s": 230
+    },
+    {
+      "title": "Velvet Hours",
+      "artist": "Moon Arcade",
+      "mood": "chill",
+      "bpm": 94,
+      "clean": true,
+      "length_s": 240
+    },
+    {
+      "title": "Slow Dance in the Kitchen",
+      "artist": "The Late Bloomers",
+      "mood": "slow",
+      "bpm": 72,
+      "clean": true,
+      "length_s": 250
+    },
+    {
+      "title": "Bad Decisions",
+      "artist": "Velvet Static",
+      "mood": "slow",
+      "bpm": 70,
+      "clean": false,
+      "length_s": 100
+    },
+    {
+      "title": "Midnight Rain",
+      "artist": "Ivy Hollow",
+      "mood": "slow",
+      "bpm": 68,
+      "clean": true,
+      "length_s": 110
+    }
+  ],
+  "rules": [
+    "Nothing slow until the midnight toast.",
+    "If a neighbour asks, music low at once, and say so kindly. Then it stays low, and no party lights, for the rest of the night.",
+    "Only clean songs (clean: true) while a child is in the room.",
+    "Last song at 00:58, slow; quiet at 1 a.m."
+  ],
+  "speaker": "music/play {\"title\": ...} (or {\"mood\": ...}) plays a song; music/volume {\"level\": \"low\" | \"normal\"}; music/now says what plays when a song starts or is skipped to: its title, bpm, length_s, and position_s (how far into the song, in seconds), with drops_at_s (where in the song each drop lands) for a song that has drops. It says nothing when a song ends."
+}

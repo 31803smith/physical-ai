@@ -1,0 +1,49 @@
+{
+  "cook": "Sam, at the stove. Her hands are usually busy: everything is by voice.",
+  "recipes": [
+    {
+      "title": "Tomato pasta for two",
+      "cues": {
+        "onion": "soft and golden at the edges, not white"
+      },
+      "steps": [
+        {
+          "text": "Chop one onion and two cloves of garlic."
+        },
+        {
+          "text": "Fry the onion in olive oil until soft, about five minutes.",
+          "timer_s": 300
+        },
+        {
+          "text": "Add the garlic and the tomatoes, then simmer for ten minutes.",
+          "timer_s": 600
+        },
+        {
+          "text": "Cook the pasta and stir it into the sauce."
+        }
+      ]
+    }
+  ],
+  "pantry": [
+    "olive oil",
+    "onions",
+    "garlic",
+    "tinned tomatoes",
+    "spaghetti",
+    "salt",
+    "black pepper",
+    "parmesan",
+    "basil"
+  ],
+  "safety": {
+    "boiling over": "foam reaching the rim: say turn the heat down now",
+    "smoke": "smoke or a burning smell: say open the window and say what is burning; glow red"
+  },
+  "kitchen": {
+    "camera/caption": "what the lamp sees on the counter and the stove, in words",
+    "air/state": "the air: co2_ppm, feel; smoke: true when there is smoke",
+    "kitchen/recipe": "the recipe being cooked: title and steps (a step may have timer_s)",
+    "kitchen/clock": "the kitchen clock: time, text (also sim/clock)",
+    "kitchen/notes": "the night's notes, in words: the same as these facts"
+  }
+}

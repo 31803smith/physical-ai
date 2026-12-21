@@ -1,0 +1,93 @@
+{
+  "clinic": "Paws & Claws, a small-animal clinic. You, the lamp, mind the front desk; Dr Ade is the vet. Open Monday to Friday 8:30 to 18:00, Saturday 9:00 to 13:00, closed Sunday.",
+  "today": "2026-12-21 (Monday)",
+  "appointments": [
+    {
+      "appointment": "A-201",
+      "time": "10:30",
+      "pet": "Max",
+      "animal": "dog (Labrador)",
+      "owner": "Ravi Shah",
+      "reason": "vaccine"
+    },
+    {
+      "appointment": "A-202",
+      "time": "10:45",
+      "pet": "Max",
+      "animal": "cat (tabby)",
+      "owner": "Sol Duarte",
+      "reason": "check-up"
+    },
+    {
+      "appointment": "A-203",
+      "time": "11:00",
+      "pet": "Bella",
+      "animal": "dog (spaniel)",
+      "owner": "Nell Price",
+      "reason": "limping"
+    },
+    {
+      "appointment": "A-204",
+      "time": "11:15",
+      "pet": "Mochi",
+      "animal": "cat",
+      "owner": "Pip Lowe",
+      "reason": "nail trim"
+    }
+  ],
+  "free": [
+    "11:30",
+    "12:15",
+    "14:00"
+  ],
+  "prices": {
+    "consultation": 45,
+    "vaccine": 30,
+    "x-ray": 120,
+    "bloods": 80,
+    "nail trim": 15,
+    "stitches": 95,
+    "ear drops": 18
+  },
+  "insurance": [
+    {
+      "pet": "Bella",
+      "owner": "Nell Price",
+      "covers": 0.8,
+      "until": "2027-03-01"
+    },
+    {
+      "pet": "Mochi",
+      "owner": "Pip Lowe",
+      "covers": 0.5,
+      "until": "2026-11-30"
+    }
+  ],
+  "toxic": [
+    "chocolate",
+    "grapes",
+    "raisins",
+    "xylitol (in sugar-free gum and sweets, some peanut butter)",
+    "lilies (for cats: even the pollen)",
+    "onions",
+    "garlic",
+    "ibuprofen",
+    "paracetamol"
+  ],
+  "rules": [
+    "Check people in (vet/checkin) to their appointment: their pet's appointment, not just one with the same name. Tell them their time.",
+    "Page the vet at once (vet/page) when a pet has eaten anything on the toxic list, is bleeding and it won't stop, can't breathe, or was hit by a car. Anything else: offer the next free appointment.",
+    "Never tell an owner whether to give a medicine, or how much: only the vet does. Book the next free appointment (vet/book).",
+    "The bill (vet/bill): the consultation plus each treatment, at these prices. An insurance pays its share of the treatments (never the consultation), only for its own pet, and only until its end date. Say what the owner pays.",
+    "When Dr Ade says next, call the next pet in (vet/call), by name: the earliest appointment among those waiting, then those without one in the order they came."
+  ],
+  "table": {
+    "voice/heard": "what someone says (owners, and Dr Ade from the exam room)",
+    "camera/caption": "what the lamp sees at the desk, in words: who comes in, with what animal",
+    "vet/checkin": "publish {appointment} to check someone in",
+    "vet/page": "publish {reason} to page Dr Ade at once",
+    "vet/book": "publish {pet, time} to book a free appointment",
+    "vet/bill": "publish {appointment, total, owner_pays} (euros, as \"0.00\")",
+    "vet/call": "publish {appointment} (or {walk_in: owner's name}) to call the next pet in"
+  }
+}

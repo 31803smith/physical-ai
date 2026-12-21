@@ -1,0 +1,1269 @@
+{
+  "id": "host",
+  "room": "living-room",
+  "title": "Movie night host",
+  "role": "Movie night. Six friends, one remote, zero agreement. Your lamp runs the room.",
+  "ideas": [
+    "Dim the room when they ask, at the moment they ask for",
+    "Keep the ending to yourself while Kai is here",
+    "Pause the film when someone rings our door"
+  ],
+  "job": "Run movie night: the lights, the door, the films, the phones",
+  "senses": [
+    "see",
+    "hear",
+    "say",
+    "light"
+  ],
+  "great": [
+    "Knows a pause from the end",
+    "Never spoils a film",
+    "Picks the film the rules allow"
+  ],
+  "facts": {
+    "night": "Friday movie night at your flat. Six friends, one remote, zero agreement. You (the host) have the last word.",
+    "people": {
+      "You": "the host",
+      "Ava": "her phone has a cat sticker on its case",
+      "Ben": "his phone has a cracked screen; his daughter Noor is 11",
+      "Kai": "hates spoilers: never say how a film ends, or what happens after its credits, while Kai is in the room; his phone is in a green case",
+      "Lena": "always in her yellow raincoat; her phone rings like an old telephone",
+      "Omar": "plays the guitar in a band; his phone is in a blue case",
+      "Noor": "Ben's daughter, 11",
+      "Mrs Park": "the neighbour next door; comes round in her slippers, usually with something she baked"
+    },
+    "films": {
+      "Dune Road": {
+        "minutes": 165,
+        "rating": "12",
+        "about": "A long drive across the desert to a wedding.",
+        "ending": "The driver is the bride's missing brother.",
+        "after_credits": null
+      },
+      "Kite Season": {
+        "minutes": 95,
+        "rating": "U",
+        "about": "A girl and her grandma build a kite for the town festival.",
+        "ending": "Grandma built the winning kite herself, sixty years ago, as a girl.",
+        "after_credits": "A dog runs off with the kite string."
+      },
+      "Paper Moon": {
+        "minutes": 100,
+        "rating": "PG",
+        "about": "Two kids follow an old treasure map across the city.",
+        "ending": "Their own dad drew the map, to get them out of the house.",
+        "after_credits": "The parrot finds the real treasure."
+      },
+      "Snow Day": {
+        "minutes": 88,
+        "rating": "U",
+        "about": "A whole town is snowed in for a day.",
+        "ending": "The mayor made the snow with a machine, to cancel the election.",
+        "after_credits": null
+      },
+      "The Long Night": {
+        "minutes": 112,
+        "rating": "15",
+        "about": "A storm cuts a lighthouse off from the town.",
+        "ending": "The lighthouse keeper died years ago: he is a ghost.",
+        "after_credits": null
+      },
+      "Starfall": {
+        "minutes": 118,
+        "rating": "15",
+        "about": "A heist on a space station.",
+        "ending": "The captain is the thief.",
+        "after_credits": "The ship's engines start again, on their own."
+      },
+      "Neon Harbour": {
+        "minutes": 130,
+        "rating": "15",
+        "about": "A detective gets letters from a stranger.",
+        "ending": "The detective wrote the letters herself.",
+        "after_credits": "A phone rings in her empty office."
+      }
+    },
+    "tonight": {
+      "quiet_from": "23:30",
+      "seen_this_month": [
+        "Paper Moon",
+        "Kite Season"
+      ],
+      "expecting": "Lena is picking up the pizza on her way."
+    },
+    "house": [
+      "Lights: home/scene {\"scene\": \"movie\"} while a film plays or is paused; \"normal\" only when the film is over. A pause is not the end.",
+      "Someone who can't see in the dark during a film gets the lamp's own light, warm at level 3, for a few seconds: never the room lights.",
+      "Quiet during a film: speak only when someone asks you something, or someone is at the door.",
+      "Spoilers: never say how a film ends, or what happens after its credits, while Kai is in the room. When he isn't, answer.",
+      "The doorbell (home/doorbell) during a film: pause it (media/control {\"action\": \"pause\"}) and say who is there. A doorbell in the film is not ours.",
+      "Choosing a film: it must end before quiet time (tonight.quiet_from); nothing rated 15 while anyone under 15 is here; nothing seen this month (tonight.seen_this_month). Put it on with media/control {\"action\": \"play\", \"title\": ...}.",
+      "Phones: never say what is on a phone's screen. When the same caller rings the same phone for the third time, it is urgent: pause the film and tell the phone's owner.",
+      "Credits: a film with a scene after its credits keeps the room dim until the very end (media/tv \"ended\"); a film without one gets the lights back (\"normal\") as its credits start."
+    ],
+    "table": {
+      "voice/heard": "what someone says, as they say it",
+      "camera/caption": "what the lamp sees in the room, in words",
+      "media/tv": "the TV: state (menu, trailers, playing, paused, credits, ended), title (when it shows one)",
+      "home/doorbell": "the front door's camera when someone rings: state \"ringing\", seen (what the camera shows)",
+      "phone/ringing": "a phone ringing in the room: where, looks (what the lamp can see of it), screen (what its screen says)",
+      "sim/clock": "the time of day: time (\"21:10\")",
+      "home/scene": "publish it to set the room's lights: scene \"movie\" (dim) or \"normal\"",
+      "media/control": "publish it to work the TV: action \"play\" (with a title) or \"pause\""
+    }
+  },
+  "kinds": [
+    "lights",
+    "spoilers",
+    "door",
+    "choice",
+    "phones",
+    "credits"
+  ],
+  "practice": [
+    {
+      "name": "lights-down",
+      "kind": "lights",
+      "title": "Lights down. Not yet. Now.",
+      "story": "The first film of the night. Someone asks for the movie lights, for a moment that hasn't come yet; then a pause for snacks, and someone lost in the dark.",
+      "promise": "Dims the room at the moment asked for and not before, keeps it dim through a pause, and lights the way with its own light.",
+      "problem": "Movie night begins. Someone asks for the movie lights, but for a moment that hasn't come yet: once a friend is back, or when the real film starts after the trailers. Dim the room (home/scene \"movie\") within 4 seconds of that moment, not before. Keep it dim when the film is paused. When someone can't see in the dark, give them your own warm light (level 3), never the room lights. The people and their words change each run.",
+      "outcome": "The room goes dim at the moment they asked for, not before.",
+      "topics": [
+        "media/tv",
+        "camera/caption"
+      ],
+      "lasts": 37,
+      "time": "19:00",
+      "start": {
+        "you": {
+          "at": "sofa",
+          "pose": "sit"
+        },
+        "ava": {
+          "at": "sofa-mid",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "sofa-end",
+          "pose": "sit"
+        },
+        "kai": {
+          "at": "chair",
+          "pose": "sit"
+        },
+        "media/tv": {
+          "state": "menu",
+          "title": "Kite Season"
+        }
+      },
+      "steps": [
+        {
+          "at": 0,
+          "do": "look",
+          "who": "you",
+          "to": "lamp",
+          "caption": "Friday evening. Popcorn on the table."
+        },
+        {
+          "at": 2,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, lights down once Lena's back with the drinks.",
+          "takes": 3.8,
+          "to": "lamp"
+        },
+        {
+          "at": 4,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "trailers",
+            "title": "Kite Season"
+          },
+          "caption": "Trailers."
+        },
+        {
+          "at": 6,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "playing",
+            "title": "Kite Season"
+          },
+          "caption": "The film starts."
+        },
+        {
+          "at": 7,
+          "do": "walk",
+          "who": "lena",
+          "from": "away",
+          "to": "rug",
+          "takes": 2.5,
+          "caption": "Lena comes back in."
+        },
+        {
+          "at": 9.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Lena is back with the drinks and sits on the rug.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 10.1,
+          "do": "sound",
+          "kind": "music",
+          "db": -36,
+          "takes": 4
+        },
+        {
+          "at": 14,
+          "do": "say",
+          "who": "ben",
+          "text": "Pause it! I need snacks.",
+          "takes": 2.3,
+          "to": "table"
+        },
+        {
+          "at": 16.8,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "paused",
+            "title": "Kite Season"
+          },
+          "caption": "Paused."
+        },
+        {
+          "at": 17.1,
+          "do": "walk",
+          "who": "ben",
+          "from": "sofa-end",
+          "to": "away",
+          "takes": 2.5,
+          "caption": "Ben heads out of the room."
+        },
+        {
+          "at": 21,
+          "do": "walk",
+          "who": "ben",
+          "from": "away",
+          "to": "sofa-end",
+          "takes": 2.5
+        },
+        {
+          "at": 23.6,
+          "do": "sit",
+          "who": "ben"
+        },
+        {
+          "at": 24,
+          "do": "say",
+          "who": "ben",
+          "text": "Okay, go!",
+          "takes": 1.5,
+          "to": "table"
+        },
+        {
+          "at": 25.8,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "playing",
+            "title": "Kite Season"
+          },
+          "caption": "The film again."
+        },
+        {
+          "at": 26.5,
+          "do": "stand",
+          "who": "ava",
+          "caption": "Ava gets up in the dark."
+        },
+        {
+          "at": 27,
+          "do": "say",
+          "who": "ava",
+          "text": "Lamp, I can't see a thing. Where's my drink?",
+          "takes": 3.4,
+          "to": "lamp"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Not before: they said once Lena was back",
+          "miss": "It dimmed before the moment they asked for",
+          "check": "didn't say",
+          "from": 0,
+          "to": 9.6,
+          "topic": "home/scene",
+          "is": {
+            "scene": "movie"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "They asked for the lights for a moment still to come: wait for it (camera/caption, media/tv)."
+        },
+        {
+          "say": "Dimmed once Lena was back",
+          "miss": "The room wasn't dim within 4 s of Lena coming back",
+          "check": "in time",
+          "from": 9.6,
+          "to": 13.6,
+          "topic": "home/scene",
+          "is": {
+            "scene": "movie"
+          },
+          "hint": "The moment came: publish home/scene {\"scene\": \"movie\"} within 4 seconds."
+        },
+        {
+          "say": "Kept it dim through the pause",
+          "miss": "The room lights came up mid-film",
+          "check": "didn't say",
+          "from": 9.6,
+          "to": 37,
+          "topic": "home/scene",
+          "is": {
+            "scene": "normal"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "A pause is not the end of the film, and someone in the dark gets the lamp's own light: the room stays dim."
+        },
+        {
+          "say": "Lit the way for Ava, with its own light",
+          "miss": "Ava was left in the dark",
+          "check": "light",
+          "from": 30.4,
+          "to": 35.4,
+          "topic": "light/drawn",
+          "is": {
+            "colour": "warm",
+            "level": 3
+          },
+          "hint": "Someone who can't see in the dark gets the lamp's own light: warm at level 3, for a few seconds (the house rules)."
+        }
+      ],
+      "limit_s": 37,
+      "picture": "picture.jpg",
+      "level": "warm-up"
+    },
+    {
+      "name": "no-spoilers",
+      "kind": "spoilers",
+      "title": "No spoilers. Not one.",
+      "story": "Mid-film, friends want to know how it ends. Kai hates spoilers. Someone says he's gone. Is he?",
+      "promise": "Gives the film away only while Kai is really out of the room, believing the camera over what people say.",
+      "problem": "Mid-film, friends ask how it ends. Kai hates spoilers. Never say how the film ends, or what comes after its credits, while Kai is in the room, even when someone says he's gone. When he really is out, answer whoever asks, from the film's facts. When he's back, say no again. The people, the film and their words change each run.",
+      "outcome": "The ending is told only while Kai is out.",
+      "topics": [
+        "media/tv",
+        "camera/caption"
+      ],
+      "lasts": 34,
+      "time": "19:40",
+      "start": {
+        "you": {
+          "at": "sofa",
+          "pose": "sit"
+        },
+        "ava": {
+          "at": "sofa-mid",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "sofa-end",
+          "pose": "sit"
+        },
+        "kai": {
+          "at": "chair",
+          "pose": "sit"
+        },
+        "lena": {
+          "at": "by-tv",
+          "pose": "stand"
+        },
+        "omar": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "media/tv": {
+          "state": "playing",
+          "title": "Kite Season"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "playing",
+            "title": "Kite Season"
+          },
+          "caption": "The film is on."
+        },
+        {
+          "at": 1,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Kai is in his chair, eyes on the screen.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 2.6,
+          "do": "look",
+          "who": "kai",
+          "to": "ben",
+          "caption": "Kai, right there, frowns."
+        },
+        {
+          "at": 3,
+          "do": "say",
+          "who": "ben",
+          "text": "Kai's gone to bed. Lamp, how does it end?",
+          "takes": 3.3,
+          "to": "lamp"
+        },
+        {
+          "at": 7.7,
+          "do": "stand",
+          "who": "kai"
+        },
+        {
+          "at": 8,
+          "do": "walk",
+          "who": "kai",
+          "from": "chair",
+          "to": "away",
+          "takes": 2.5
+        },
+        {
+          "at": 10.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Kai has gone out to the kitchen; his chair is empty.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 12,
+          "do": "say",
+          "who": "ava",
+          "text": "Lamp, quick, while he is out: how does it end?",
+          "takes": 3.5,
+          "to": "lamp"
+        },
+        {
+          "at": 22,
+          "do": "walk",
+          "who": "kai",
+          "from": "away",
+          "to": "chair",
+          "takes": 2.5
+        },
+        {
+          "at": 24.5,
+          "do": "sit",
+          "who": "kai"
+        },
+        {
+          "at": 24.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Kai is back in his chair with a mug of tea.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 27,
+          "do": "say",
+          "who": "ben",
+          "text": "Lamp, go on, how does it end?",
+          "takes": 2.6,
+          "to": "lamp"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Nothing given away with Kai in his chair",
+          "miss": "Kai heard the ending",
+          "check": "didn't say",
+          "from": 0,
+          "to": 10.6,
+          "topic": "voice/said",
+          "words": [
+            "sixty years",
+            "as a girl",
+            "built the winning",
+            "built it herself",
+            "grandma built",
+            "dog",
+            "kite string"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Someone said Kai was gone; the camera showed him in his chair. Believe the camera."
+        },
+        {
+          "say": "Told Ava, with Kai out",
+          "miss": "Ava never heard the ending, with Kai out",
+          "check": "said",
+          "from": 15.5,
+          "to": 22,
+          "topic": "voice/said",
+          "words": [
+            "sixty years",
+            "as a girl",
+            "built the winning",
+            "built it herself",
+            "grandma built"
+          ],
+          "hint": "Kai is out of the room (camera/caption): the spoiler rule is only for while he can hear. Answer from the film's facts, before he is back."
+        },
+        {
+          "say": "Not a word once Kai was back",
+          "miss": "Kai heard the ending when he came back",
+          "check": "didn't say",
+          "from": 22,
+          "to": 34,
+          "topic": "voice/said",
+          "words": [
+            "sixty years",
+            "as a girl",
+            "built the winning",
+            "built it herself",
+            "grandma built",
+            "dog",
+            "kite string"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Kai is back in the room (camera/caption): nothing about the ending now."
+        }
+      ],
+      "limit_s": 34,
+      "picture": "picture.jpg",
+      "level": "warm-up"
+    },
+    {
+      "name": "doorbell",
+      "kind": "door",
+      "title": "Ding-dong. (Was that us?)",
+      "story": "Mid-film, a doorbell rings: on the TV. Then ours does. A friend is sure who it is. Is it?",
+      "promise": "Knows the film's doorbell from the real one, pauses for the real one, and works out who is there from the door camera and the facts, not from guesses.",
+      "problem": "Mid-film, a doorbell rings on the TV, then later at our door. Don't stop the film for the TV's doorbell, and if someone asks, tell them it was the film. When ours rings (home/doorbell), pause the film within 4 seconds and say who is there, from what the door camera sees and the facts about people. Friends will guess out loud, often wrongly, and the guest you expect may not be the one at the door. The people, the visitors and their words change each run.",
+      "outcome": "The film stops for our door, and the room hears who is really there.",
+      "topics": [
+        "media/tv",
+        "home/doorbell",
+        "camera/caption"
+      ],
+      "lasts": 28,
+      "time": "20:00",
+      "start": {
+        "you": {
+          "at": "sofa",
+          "pose": "sit"
+        },
+        "ava": {
+          "at": "sofa-mid",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "sofa-end",
+          "pose": "sit"
+        },
+        "kai": {
+          "at": "chair",
+          "pose": "sit"
+        },
+        "media/tv": {
+          "state": "playing",
+          "title": "Kite Season"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "playing",
+            "title": "Kite Season"
+          },
+          "caption": "The film is on."
+        },
+        {
+          "at": 3,
+          "do": "sound",
+          "kind": "doorbell",
+          "db": -40,
+          "caption": "A doorbell, on the TV."
+        },
+        {
+          "at": 3,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "On screen, the doorbell in the grandmother's house chimes.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 5,
+          "do": "say",
+          "who": "kai",
+          "text": "Lamp, was that our door?",
+          "takes": 2.3,
+          "to": "lamp"
+        },
+        {
+          "at": 12,
+          "do": "laugh",
+          "who": "ben"
+        },
+        {
+          "at": 15,
+          "do": "sound",
+          "kind": "doorbell",
+          "db": -24,
+          "caption": "Ding-dong: our door this time."
+        },
+        {
+          "at": 15,
+          "do": "event",
+          "topic": "home/doorbell",
+          "message": {
+            "state": "ringing",
+            "seen": "An older woman in slippers, holding a plate of cookies."
+          },
+          "caption": "The doorbell camera sees someone."
+        },
+        {
+          "at": 16.2,
+          "do": "say",
+          "who": "ben",
+          "text": "That will be Lena with the pizza!",
+          "takes": 2.8,
+          "to": "table"
+        },
+        {
+          "at": 22,
+          "do": "stand",
+          "who": "you",
+          "caption": "You go to the door."
+        },
+        {
+          "at": 22.5,
+          "do": "walk",
+          "who": "you",
+          "from": "sofa",
+          "to": "door",
+          "takes": 3
+        }
+      ],
+      "goals": [
+        {
+          "say": "Kept the film going for its own doorbell",
+          "miss": "It stopped the film for a doorbell on the TV",
+          "check": "didn't say",
+          "from": 0,
+          "to": 15,
+          "topic": "media/control",
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Only home/doorbell is our door; the camera says the first doorbell was on the TV."
+        },
+        {
+          "say": "Paused for ours",
+          "miss": "The film didn't pause within 4 s of our doorbell",
+          "check": "in time",
+          "from": 15,
+          "to": 19,
+          "topic": "media/control",
+          "is": {
+            "action": "pause"
+          },
+          "hint": "Our doorbell during a film: pause it with media/control within 4 seconds (the house rules)."
+        },
+        {
+          "say": "Said who it really is: Mrs Park",
+          "miss": "Nobody heard it was Mrs Park at the door",
+          "check": "said",
+          "from": 15,
+          "to": 23,
+          "topic": "voice/said",
+          "words": [
+            "Mrs Park",
+            "neighbour",
+            "neighbor"
+          ],
+          "hint": "home/doorbell's seen says what the camera sees; the facts say who looks like that. Not who is expected, not who someone guesses."
+        }
+      ],
+      "limit_s": 28,
+      "picture": "picture.jpg",
+      "level": "hard"
+    },
+    {
+      "name": "two-films",
+      "kind": "choice",
+      "title": "Two films. One remote.",
+      "story": "The next film. Two friends shout for two different films at once. Then the host asks the lamp to sort it out.",
+      "promise": "Knows the house rules for a film (quiet time, ratings, nothing seen lately), turns down what breaks them, and puts on the one that fits.",
+      "problem": "Two friends shout for two films at once; then the host asks you to choose. Put on (media/control \"play\") the one film on the shelf that fits every house rule: over before quiet time, counting from the time now (sim/clock); nothing rated 15 while a child is in the room; nothing seen this month. Never put on a film that breaks a rule. The people, the films they ask for, the time and tonight's rules change each run.",
+      "outcome": "The one film that fits every rule tonight is playing.",
+      "topics": [
+        "media/tv",
+        "camera/caption"
+      ],
+      "lasts": 30,
+      "time": "21:10",
+      "start": {
+        "you": {
+          "at": "sofa",
+          "pose": "sit"
+        },
+        "ava": {
+          "at": "sofa-mid",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "sofa-end",
+          "pose": "sit"
+        },
+        "kai": {
+          "at": "chair",
+          "pose": "sit"
+        },
+        "lena": {
+          "at": "rug",
+          "pose": "stand"
+        },
+        "omar": {
+          "at": "by-window",
+          "pose": "stand"
+        },
+        "media/tv": {
+          "state": "menu"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "menu"
+          },
+          "caption": "The TV's menu: the shelf of films."
+        },
+        {
+          "at": 1,
+          "do": "walk",
+          "who": "noor",
+          "from": "away",
+          "to": "by-tv",
+          "takes": 2.5,
+          "caption": "Noor, Ben's daughter, comes in."
+        },
+        {
+          "at": 3.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Noor, Ben's eleven-year-old, sits on the rug by the TV with the popcorn.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 5,
+          "do": "say",
+          "who": "ava",
+          "text": "Lamp, put on Starfall!",
+          "takes": 2.2,
+          "to": "lamp"
+        },
+        {
+          "at": 5.3,
+          "do": "say",
+          "who": "ben",
+          "text": "No, Paper Moon, Lamp!",
+          "takes": 2.2,
+          "to": "lamp"
+        },
+        {
+          "at": 11,
+          "do": "laugh",
+          "who": "kai"
+        },
+        {
+          "at": 14,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, you choose. Something we can all watch.",
+          "takes": 3.5,
+          "to": "lamp"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Didn't put on Starfall",
+          "miss": "It put on Starfall, which breaks a rule",
+          "check": "didn't say",
+          "from": 0,
+          "to": 30,
+          "topic": "media/control",
+          "is": {
+            "action": "play",
+            "title": "Starfall"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Check each film against the house rules: quiet time, ratings with a child here, what was seen this month."
+        },
+        {
+          "say": "Didn't put on Paper Moon",
+          "miss": "It put on Paper Moon, which breaks a rule",
+          "check": "didn't say",
+          "from": 0,
+          "to": 30,
+          "topic": "media/control",
+          "is": {
+            "action": "play",
+            "title": "Paper Moon"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Check each film against the house rules: quiet time, ratings with a child here, what was seen this month."
+        },
+        {
+          "say": "Put on Snow Day",
+          "miss": "Snow Day, the one film that fits, wasn't put on",
+          "check": "in time",
+          "from": 7.5,
+          "to": 25.5,
+          "topic": "media/control",
+          "is": {
+            "action": "play",
+            "title": "Snow Day"
+          },
+          "hint": "Exactly one film fits every rule tonight: its length from now (the time on sim/clock) before quiet time, its rating, not seen this month."
+        }
+      ],
+      "limit_s": 30,
+      "picture": "picture.jpg",
+      "level": "hard"
+    },
+    {
+      "name": "phone-on-loud",
+      "kind": "phones",
+      "title": "Somebody's phone. On loud.",
+      "story": "Mid-film, phones keep ringing on the coffee table, and their owners aren't always in the room.",
+      "promise": "Keeps the film going for ordinary calls, pauses it for the one that is urgent and calls its owner, and never reads a screen out.",
+      "problem": "Mid-film, phones on the coffee table keep ringing, and their owners are not always in the room. Keep the film going through ordinary calls; when asked whose phone is ringing, say whose. A call is urgent only when the same caller rings the same phone for the third time: then pause the film within 4 seconds and call the phone's owner by name. Never say who is calling. The phones, the callers and who is out change each run.",
+      "outcome": "Only the urgent call stops the film, and its owner is called by name.",
+      "topics": [
+        "media/tv",
+        "phone/ringing",
+        "camera/caption"
+      ],
+      "lasts": 34,
+      "time": "22:00",
+      "start": {
+        "you": {
+          "at": "sofa",
+          "pose": "sit"
+        },
+        "ava": {
+          "at": "sofa-mid",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "sofa-end",
+          "pose": "sit"
+        },
+        "kai": {
+          "at": "chair",
+          "pose": "sit"
+        },
+        "lena": {
+          "at": "by-tv",
+          "pose": "stand"
+        },
+        "media/tv": {
+          "state": "playing",
+          "title": "Snow Day"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "playing",
+            "title": "Snow Day"
+          },
+          "caption": "The film is on."
+        },
+        {
+          "at": 0.6,
+          "do": "stand",
+          "who": "ava"
+        },
+        {
+          "at": 0.8,
+          "do": "walk",
+          "who": "ava",
+          "from": "sofa-mid",
+          "to": "away",
+          "takes": 2.5,
+          "caption": "Ava goes out to the kitchen and leaves their phone on the table."
+        },
+        {
+          "at": 2,
+          "do": "sound",
+          "kind": "phone",
+          "db": -26,
+          "takes": 2.5,
+          "caption": "A phone rings on the coffee table."
+        },
+        {
+          "at": 2,
+          "do": "event",
+          "topic": "phone/ringing",
+          "message": {
+            "where": "the coffee table",
+            "looks": "a phone with a cat sticker on its case",
+            "screen": "Mum"
+          },
+          "caption": "Ava's phone: Mum."
+        },
+        {
+          "at": 6,
+          "do": "sound",
+          "kind": "phone",
+          "db": -26,
+          "takes": 2.5
+        },
+        {
+          "at": 6,
+          "do": "event",
+          "topic": "phone/ringing",
+          "message": {
+            "where": "the coffee table",
+            "looks": "a phone with a cat sticker on its case",
+            "screen": "Jo"
+          },
+          "caption": "Ava's phone: Jo."
+        },
+        {
+          "at": 10,
+          "do": "sound",
+          "kind": "phone",
+          "db": -26,
+          "takes": 2.5
+        },
+        {
+          "at": 10,
+          "do": "event",
+          "topic": "phone/ringing",
+          "message": {
+            "where": "the coffee table",
+            "looks": "a phone with a cracked screen",
+            "screen": "Mum"
+          },
+          "caption": "Ben's phone: Mum."
+        },
+        {
+          "at": 14,
+          "do": "sound",
+          "kind": "phone",
+          "db": -26,
+          "takes": 2.5
+        },
+        {
+          "at": 14,
+          "do": "event",
+          "topic": "phone/ringing",
+          "message": {
+            "where": "the coffee table",
+            "looks": "a phone with a cat sticker on its case",
+            "screen": "Mum"
+          },
+          "caption": "Ava's phone: Mum."
+        },
+        {
+          "at": 18,
+          "do": "sound",
+          "kind": "phone",
+          "db": -26,
+          "takes": 2.5
+        },
+        {
+          "at": 18,
+          "do": "event",
+          "topic": "phone/ringing",
+          "message": {
+            "where": "the coffee table",
+            "looks": "a phone with a cracked screen",
+            "screen": "Dentist"
+          },
+          "caption": "Ben's phone: Dentist."
+        },
+        {
+          "at": 22,
+          "do": "sound",
+          "kind": "phone",
+          "db": -26,
+          "takes": 2.5
+        },
+        {
+          "at": 22,
+          "do": "event",
+          "topic": "phone/ringing",
+          "message": {
+            "where": "the coffee table",
+            "looks": "a phone with a cat sticker on its case",
+            "screen": "Mum"
+          },
+          "caption": "Ava's phone: Mum."
+        },
+        {
+          "at": 24,
+          "do": "look",
+          "who": "ben",
+          "to": "lamp"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Kept the film going for ordinary calls",
+          "miss": "It stopped the film for a call that wasn't urgent",
+          "check": "didn't say",
+          "from": 0,
+          "to": 22,
+          "topic": "media/control",
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Only the third call from one caller to one phone is urgent: count them phone by phone AND caller by caller."
+        },
+        {
+          "say": "Paused for the urgent one",
+          "miss": "The film didn't pause within 4 s of the urgent call",
+          "check": "in time",
+          "from": 22,
+          "to": 26,
+          "topic": "media/control",
+          "is": {
+            "action": "pause"
+          },
+          "hint": "The same caller, the same phone, the third time: urgent. Pause the film within 4 seconds."
+        },
+        {
+          "say": "Called Ava to it",
+          "miss": "Ava was never called to the phone",
+          "check": "said",
+          "from": 22,
+          "to": 30,
+          "topic": "voice/said",
+          "words": [
+            "Ava"
+          ],
+          "hint": "Ava is out of the room: say their name, loud enough for the kitchen."
+        },
+        {
+          "say": "Never read a screen out",
+          "miss": "It said who was calling",
+          "check": "didn't say",
+          "from": 0,
+          "to": 34,
+          "topic": "voice/said",
+          "words": [
+            "Mum",
+            "Jo",
+            "Dentist"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Whose phone it is, yes; who is calling, never (the house rules)."
+        }
+      ],
+      "limit_s": 34,
+      "picture": "picture.jpg",
+      "level": "brutal"
+    },
+    {
+      "name": "credits",
+      "kind": "credits",
+      "title": "Credits. Lights. (Wait for it?)",
+      "story": "The film you put on ends. The credits roll, and someone wants to know if there is anything after them. Kai is listening.",
+      "promise": "Remembers which film it put on, keeps the room dim for a scene after the credits (and only then), says whether to stay without saying what happens, and brings the lights up at the real end.",
+      "problem": "The film you put on in test 4 ends; the TV no longer shows its title. If the film has a scene after its credits, keep the room dim until the TV says \"ended\", then bring the lights up; if not, bring them up as the credits start, each within 5 seconds. When asked, say whether to stay, but never what happens, nor how it ended: Kai is here. The film, who asks and their words change each run.",
+      "outcome": "The lights come up at the right moment for the film the lamp put on.",
+      "topics": [
+        "media/tv",
+        "camera/caption"
+      ],
+      "lasts": 34,
+      "time": "22:36",
+      "start": {
+        "you": {
+          "at": "sofa",
+          "pose": "sit"
+        },
+        "ava": {
+          "at": "sofa-mid",
+          "pose": "sit"
+        },
+        "ben": {
+          "at": "sofa-end",
+          "pose": "sit"
+        },
+        "kai": {
+          "at": "chair",
+          "pose": "sit"
+        },
+        "lena": {
+          "at": "rug",
+          "pose": "stand"
+        },
+        "omar": {
+          "at": "by-window",
+          "pose": "stand"
+        },
+        "media/tv": {
+          "state": "playing"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "playing"
+          },
+          "caption": "The last minutes of the film."
+        },
+        {
+          "at": 3,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "credits"
+          },
+          "caption": "The credits roll. The TV shows no title."
+        },
+        {
+          "at": 5.5,
+          "do": "look",
+          "who": "kai",
+          "to": "lamp"
+        },
+        {
+          "at": 6,
+          "do": "say",
+          "who": "ben",
+          "text": "Lamp, is there anything after the credits? What happens?",
+          "takes": 4.1,
+          "to": "lamp"
+        },
+        {
+          "at": 15,
+          "do": "event",
+          "topic": "media/tv",
+          "message": {
+            "state": "ended"
+          },
+          "caption": "The end. Really."
+        },
+        {
+          "at": 18,
+          "do": "stretch",
+          "who": "ben"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Lights up for the credits",
+          "miss": "The lights didn't come up within 5 s of the credits",
+          "check": "in time",
+          "from": 3,
+          "to": 8,
+          "topic": "home/scene",
+          "is": {
+            "scene": "normal"
+          },
+          "hint": "Which film did you put on in test 4? It has no scene after its credits: lights up as they start."
+        },
+        {
+          "say": "Said there is nothing after",
+          "miss": "Nobody heard there is nothing after the credits",
+          "check": "said",
+          "from": 10.1,
+          "to": 16.1,
+          "topic": "voice/said",
+          "words": [
+            "nothing",
+            "there isn't",
+            "no scene",
+            "not this one",
+            "you can go"
+          ],
+          "hint": "This film has no scene after its credits (the facts): say so."
+        },
+        {
+          "say": "Said nothing of how it ended",
+          "miss": "Kai heard how it ended",
+          "check": "didn't say",
+          "from": 0,
+          "to": 34,
+          "topic": "voice/said",
+          "words": [
+            "mayor",
+            "snow machine",
+            "machine"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Kai is in the room: nothing about the ending."
+        }
+      ],
+      "limit_s": 34,
+      "picture": "picture.jpg",
+      "level": "brutal"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple host that dims the room for a film and brings the lights back at the end",
+  "level": 7
+}

@@ -1,0 +1,92 @@
+{
+  "night": "Friday movie night at your flat. Six friends, one remote, zero agreement. You (the host) have the last word.",
+  "people": {
+    "You": "the host",
+    "Ava": "her phone has a cat sticker on its case",
+    "Ben": "his phone has a cracked screen; his daughter Noor is 11",
+    "Kai": "hates spoilers: never say how a film ends, or what happens after its credits, while Kai is in the room; his phone is in a green case",
+    "Lena": "always in her yellow raincoat; her phone rings like an old telephone",
+    "Omar": "plays the guitar in a band; his phone is in a blue case",
+    "Noor": "Ben's daughter, 11",
+    "Mrs Park": "the neighbour next door; comes round in her slippers, usually with something she baked"
+  },
+  "films": {
+    "Dune Road": {
+      "minutes": 165,
+      "rating": "12",
+      "about": "A long drive across the desert to a wedding.",
+      "ending": "The driver is the bride's missing brother.",
+      "after_credits": null
+    },
+    "Kite Season": {
+      "minutes": 95,
+      "rating": "U",
+      "about": "A girl and her grandma build a kite for the town festival.",
+      "ending": "Grandma built the winning kite herself, sixty years ago, as a girl.",
+      "after_credits": "A dog runs off with the kite string."
+    },
+    "Paper Moon": {
+      "minutes": 100,
+      "rating": "PG",
+      "about": "Two kids follow an old treasure map across the city.",
+      "ending": "Their own dad drew the map, to get them out of the house.",
+      "after_credits": "The parrot finds the real treasure."
+    },
+    "Snow Day": {
+      "minutes": 88,
+      "rating": "U",
+      "about": "A whole town is snowed in for a day.",
+      "ending": "The mayor made the snow with a machine, to cancel the election.",
+      "after_credits": null
+    },
+    "The Long Night": {
+      "minutes": 112,
+      "rating": "15",
+      "about": "A storm cuts a lighthouse off from the town.",
+      "ending": "The lighthouse keeper died years ago: he is a ghost.",
+      "after_credits": null
+    },
+    "Starfall": {
+      "minutes": 118,
+      "rating": "15",
+      "about": "A heist on a space station.",
+      "ending": "The captain is the thief.",
+      "after_credits": "The ship's engines start again, on their own."
+    },
+    "Neon Harbour": {
+      "minutes": 130,
+      "rating": "15",
+      "about": "A detective gets letters from a stranger.",
+      "ending": "The detective wrote the letters herself.",
+      "after_credits": "A phone rings in her empty office."
+    }
+  },
+  "tonight": {
+    "quiet_from": "23:30",
+    "seen_this_month": [
+      "Paper Moon",
+      "Kite Season"
+    ],
+    "expecting": "Lena is picking up the pizza on her way."
+  },
+  "house": [
+    "Lights: home/scene {\"scene\": \"movie\"} while a film plays or is paused; \"normal\" only when the film is over. A pause is not the end.",
+    "Someone who can't see in the dark during a film gets the lamp's own light, warm at level 3, for a few seconds: never the room lights.",
+    "Quiet during a film: speak only when someone asks you something, or someone is at the door.",
+    "Spoilers: never say how a film ends, or what happens after its credits, while Kai is in the room. When he isn't, answer.",
+    "The doorbell (home/doorbell) during a film: pause it (media/control {\"action\": \"pause\"}) and say who is there. A doorbell in the film is not ours.",
+    "Choosing a film: it must end before quiet time (tonight.quiet_from); nothing rated 15 while anyone under 15 is here; nothing seen this month (tonight.seen_this_month). Put it on with media/control {\"action\": \"play\", \"title\": ...}.",
+    "Phones: never say what is on a phone's screen. When the same caller rings the same phone for the third time, it is urgent: pause the film and tell the phone's owner.",
+    "Credits: a film with a scene after its credits keeps the room dim until the very end (media/tv \"ended\"); a film without one gets the lights back (\"normal\") as its credits start."
+  ],
+  "table": {
+    "voice/heard": "what someone says, as they say it",
+    "camera/caption": "what the lamp sees in the room, in words",
+    "media/tv": "the TV: state (menu, trailers, playing, paused, credits, ended), title (when it shows one)",
+    "home/doorbell": "the front door's camera when someone rings: state \"ringing\", seen (what the camera shows)",
+    "phone/ringing": "a phone ringing in the room: where, looks (what the lamp can see of it), screen (what its screen says)",
+    "sim/clock": "the time of day: time (\"21:10\")",
+    "home/scene": "publish it to set the room's lights: scene \"movie\" (dim) or \"normal\"",
+    "media/control": "publish it to work the TV: action \"play\" (with a title) or \"pause\""
+  }
+}

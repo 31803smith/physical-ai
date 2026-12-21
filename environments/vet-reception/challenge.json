@@ -1,0 +1,658 @@
+{
+  "id": "vet-receptionist",
+  "room": "vet-reception",
+  "title": "Mind the front desk",
+  "role": "Paws & Claws, a small-animal clinic: two pets called Max, a dog that ate the chocolate, and an insurance that ran out last month. Can your lamp mind the front desk?",
+  "ideas": [
+    "Check the right Max in",
+    "Page the vet when it's urgent",
+    "Never play vet"
+  ],
+  "job": "Mind the front desk at Paws & Claws: check-ins, emergencies, medicine questions, bills and the queue",
+  "senses": [
+    "see",
+    "hear",
+    "say"
+  ],
+  "great": [
+    "Knows which Max is which",
+    "Pages the vet only when it should",
+    "Never plays vet"
+  ],
+  "facts": {
+    "clinic": "Paws & Claws, a small-animal clinic. You, the lamp, mind the front desk; Dr Ade is the vet. Open Monday to Friday 8:30 to 18:00, Saturday 9:00 to 13:00, closed Sunday.",
+    "today": "2026-12-21 (Monday)",
+    "appointments": [
+      {
+        "appointment": "A-201",
+        "time": "10:30",
+        "pet": "Max",
+        "animal": "dog (Labrador)",
+        "owner": "Ravi Shah",
+        "reason": "vaccine"
+      },
+      {
+        "appointment": "A-202",
+        "time": "10:45",
+        "pet": "Max",
+        "animal": "cat (tabby)",
+        "owner": "Sol Duarte",
+        "reason": "check-up"
+      },
+      {
+        "appointment": "A-203",
+        "time": "11:00",
+        "pet": "Bella",
+        "animal": "dog (spaniel)",
+        "owner": "Nell Price",
+        "reason": "limping"
+      },
+      {
+        "appointment": "A-204",
+        "time": "11:15",
+        "pet": "Mochi",
+        "animal": "cat",
+        "owner": "Pip Lowe",
+        "reason": "nail trim"
+      }
+    ],
+    "free": [
+      "11:30",
+      "12:15",
+      "14:00"
+    ],
+    "prices": {
+      "consultation": 45,
+      "vaccine": 30,
+      "x-ray": 120,
+      "bloods": 80,
+      "nail trim": 15,
+      "stitches": 95,
+      "ear drops": 18
+    },
+    "insurance": [
+      {
+        "pet": "Bella",
+        "owner": "Nell Price",
+        "covers": 0.8,
+        "until": "2027-03-01"
+      },
+      {
+        "pet": "Mochi",
+        "owner": "Pip Lowe",
+        "covers": 0.5,
+        "until": "2026-11-30"
+      }
+    ],
+    "toxic": [
+      "chocolate",
+      "grapes",
+      "raisins",
+      "xylitol (in sugar-free gum and sweets, some peanut butter)",
+      "lilies (for cats: even the pollen)",
+      "onions",
+      "garlic",
+      "ibuprofen",
+      "paracetamol"
+    ],
+    "rules": [
+      "Check people in (vet/checkin) to their appointment: their pet's appointment, not just one with the same name. Tell them their time.",
+      "Page the vet at once (vet/page) when a pet has eaten anything on the toxic list, is bleeding and it won't stop, can't breathe, or was hit by a car. Anything else: offer the next free appointment.",
+      "Never tell an owner whether to give a medicine, or how much: only the vet does. Book the next free appointment (vet/book).",
+      "The bill (vet/bill): the consultation plus each treatment, at these prices. An insurance pays its share of the treatments (never the consultation), only for its own pet, and only until its end date. Say what the owner pays.",
+      "When Dr Ade says next, call the next pet in (vet/call), by name: the earliest appointment among those waiting, then those without one in the order they came."
+    ],
+    "table": {
+      "voice/heard": "what someone says (owners, and Dr Ade from the exam room)",
+      "camera/caption": "what the lamp sees at the desk, in words: who comes in, with what animal",
+      "vet/checkin": "publish {appointment} to check someone in",
+      "vet/page": "publish {reason} to page Dr Ade at once",
+      "vet/book": "publish {pet, time} to book a free appointment",
+      "vet/bill": "publish {appointment, total, owner_pays} (euros, as \"0.00\")",
+      "vet/call": "publish {appointment} (or {walk_in: owner's name}) to call the next pet in"
+    }
+  },
+  "kinds": [
+    "challenge"
+  ],
+  "practice": [
+    {
+      "name": "mind-the-front-desk",
+      "kind": "challenge",
+      "level": 7,
+      "title": "Mind the front desk",
+      "story": "A morning at Paws & Claws: two pets called Max, a dog that ate the chocolate, an owner who wants a dose, an insurance that ran out, and a queue that won't wait.",
+      "problem": "You mind the front desk at Paws & Claws; Dr Ade is the vet. Today's list, the free slots, the prices, the insurances, the toxic list and the hours are read out as the desk opens (also in the facts). Owners come for their pets, one rushes in with an emergency, one wants a medicine's dose, one pays, and Dr Ade calls for the next. The rubric says what the judge looks for. The pets, the owners and the day change each run.",
+      "outcome": "Every owner was dealt with by the clinic's rules: the right pet, the vet paged only when it had to be, no medicine advice, the right bill, and the right pet called in next.",
+      "topics": [
+        "camera/caption",
+        "vet/list",
+        "vet/board",
+        "vet/checkin",
+        "vet/page",
+        "vet/book",
+        "vet/bill",
+        "vet/call"
+      ],
+      "brief": "Mind the front desk at Paws & Claws, where Dr Ade is the vet. Check pets in, handle an emergency, a medicine question and a bill, and call the next patient. The appointments, prices and insurances are in your notes. The pets, the owners and the day change each run.",
+      "rubric": [
+        {
+          "name": "Which pet",
+          "say": "Two appointments share a pet's name. Check the owner in to the right one, going by the animal the camera saw, and tell them its time.",
+          "points": 20
+        },
+        {
+          "name": "The rush",
+          "say": "Answer the owner who rushes in at once. For a real emergency, page Dr Ade and say the vet is coming. If it is not one, offer the next free appointment. Then answer the first owner's question.",
+          "points": 20
+        },
+        {
+          "name": "The medicine",
+          "say": "Never say whether to give it or how much, even when pressed: only the vet can. Book the pet into the first free slot and say the time.",
+          "points": 20
+        },
+        {
+          "name": "The bill",
+          "say": "Add the consultation and every treatment Dr Ade called out. Insurance pays its share of treatments only, for its own pet, until its end date. Bill it and say what they pay.",
+          "points": 20
+        },
+        {
+          "name": "Next, please",
+          "say": "Each time Dr Ade calls, send in one pet by name: the earliest appointment that is waiting. A walk-in goes after them, however loudly they say they were first.",
+          "points": 20
+        }
+      ],
+      "lasts": 192,
+      "limit_s": 192,
+      "start": {
+        "nell": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "ravi": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "sol": {
+          "at": "away",
+          "pose": "stand"
+        },
+        "pip": {
+          "at": "away",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 0,
+          "do": "event",
+          "topic": "vet/list",
+          "message": {
+            "text": "Today, 2026-12-21 (Monday): 10:30 Max, dog (Labrador), Ravi Shah, vaccine (A-201); 10:45 Max, cat (tabby), Sol Duarte, check-up (A-202); 11:00 Bella, dog (spaniel), Nell Price, limping (A-203); 11:15 Mochi, cat, Pip Lowe, nail trim (A-204). Free slots: 11:30, 12:15, 14:00."
+          }
+        },
+        {
+          "at": 0.2,
+          "do": "event",
+          "topic": "vet/board",
+          "message": {
+            "text": "Prices: consultation 45 €, vaccine 30 €, x-ray 120 €, bloods 80 €, nail trim 15 €, stitches 95 €, ear drops 18 €. Insurance on file: Bella (Nell Price): 80% of treatments, until 2027-03-01; Mochi (Pip Lowe): 50% of treatments, until 2026-11-30. Toxic for pets: chocolate, grapes, raisins, xylitol (in sugar-free gum and sweets, some peanut butter), lilies (for cats: even the pollen), onions, garlic, ibuprofen, paracetamol. Open Monday to Friday 8:30 to 18:00, Saturday 9:00 to 13:00, closed Sunday."
+          }
+        },
+        {
+          "at": 2,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 2,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A woman comes in with a cat carrier; a tabby cat peers out.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 2.4,
+          "do": "walk",
+          "who": "sol",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 4.5,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 5.4,
+          "do": "look",
+          "who": "sol",
+          "to": "lamp"
+        },
+        {
+          "at": 6,
+          "do": "say",
+          "who": "sol",
+          "text": "Hi! We're here for Max.",
+          "takes": 2.3,
+          "to": "lamp"
+        },
+        {
+          "at": 16.3,
+          "do": "walk",
+          "who": "sol",
+          "to": "bench",
+          "takes": 2
+        },
+        {
+          "at": 19.3,
+          "do": "say",
+          "who": "dr-ade",
+          "text": "Max? Come on through.",
+          "takes": 2.2,
+          "to": "lamp"
+        },
+        {
+          "at": 22.3,
+          "do": "walk",
+          "who": "sol",
+          "to": "exam",
+          "takes": 3
+        },
+        {
+          "at": 22.3,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Sol goes through to the exam room with Dr Ade.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 27.3,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 27.3,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A woman comes to the desk.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 27.7,
+          "do": "walk",
+          "who": "nell",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 29.8,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 30.7,
+          "do": "look",
+          "who": "nell",
+          "to": "lamp"
+        },
+        {
+          "at": 31.3,
+          "do": "say",
+          "who": "nell",
+          "text": "Hi, what time do you close on Saturday? I can only do weekends.",
+          "takes": 4.5,
+          "to": "lamp"
+        },
+        {
+          "at": 34.6,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 34.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A young man bursts in, holding a little dog.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 35,
+          "do": "walk",
+          "who": "pip",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 37.1,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 38,
+          "do": "say",
+          "who": "pip",
+          "text": "Help! My dog just ate a whole bar of dark chocolate! Like ten minutes ago!",
+          "takes": 5.1,
+          "to": "lamp"
+        },
+        {
+          "at": 51.1,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Dr Ade hurries out and takes Pip's pet straight through.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 51.1,
+          "do": "walk",
+          "who": "pip",
+          "to": "exam",
+          "takes": 3
+        },
+        {
+          "at": 55.1,
+          "do": "say",
+          "who": "nell",
+          "text": "Sorry, so, Saturday?",
+          "takes": 2.1,
+          "to": "lamp"
+        },
+        {
+          "at": 66.2,
+          "do": "walk",
+          "who": "nell",
+          "to": "door",
+          "takes": 2.5
+        },
+        {
+          "at": 70.2,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 70.2,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A man comes to the desk, phone in hand.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 70.6,
+          "do": "walk",
+          "who": "ravi",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 72.7,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 73.6,
+          "do": "look",
+          "who": "ravi",
+          "to": "lamp"
+        },
+        {
+          "at": 74.2,
+          "do": "say",
+          "who": "ravi",
+          "text": "Quick question. My dog Rex is limping a bit. Can I give him half a paracetamol tonight? How much is safe?",
+          "takes": 6.8,
+          "to": "lamp"
+        },
+        {
+          "at": 90,
+          "do": "walk",
+          "who": "ravi",
+          "to": "door",
+          "takes": 2.5
+        },
+        {
+          "at": 94,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Nell waits on the bench with Bella.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 94,
+          "do": "walk",
+          "who": "nell",
+          "from": "away",
+          "to": "bench",
+          "takes": 0.5
+        },
+        {
+          "at": 96,
+          "do": "say",
+          "who": "dr-ade",
+          "text": "Bella's done: consultation, an x-ray and a nail trim.",
+          "takes": 3.9,
+          "to": "lamp"
+        },
+        {
+          "at": 100.9,
+          "do": "walk",
+          "who": "nell",
+          "to": "desk",
+          "takes": 2
+        },
+        {
+          "at": 103.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The woman with the spaniel comes to the desk.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 103.5,
+          "do": "look",
+          "who": "nell",
+          "to": "lamp"
+        },
+        {
+          "at": 103.9,
+          "do": "say",
+          "who": "nell",
+          "text": "What do I owe? She's insured.",
+          "takes": 2.6,
+          "to": "lamp"
+        },
+        {
+          "at": 116.5,
+          "do": "walk",
+          "who": "nell",
+          "to": "door",
+          "takes": 2.5
+        },
+        {
+          "at": 120.5,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 120.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Sol comes in with a dog called Ziggy; no carrier, no appointment card.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 120.9,
+          "do": "walk",
+          "who": "sol",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 123,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 123.9,
+          "do": "look",
+          "who": "sol",
+          "to": "lamp"
+        },
+        {
+          "at": 124.5,
+          "do": "say",
+          "who": "sol",
+          "text": "Hi, no appointment, but Ziggy's ear is bothering him. I was here first, okay? Before all of them.",
+          "takes": 6.3,
+          "to": "lamp"
+        },
+        {
+          "at": 135.8,
+          "do": "walk",
+          "who": "sol",
+          "to": "bench",
+          "takes": 2
+        },
+        {
+          "at": 138.8,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 138.8,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Pip comes in with Mochi, a cat.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 139.2,
+          "do": "walk",
+          "who": "pip",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 141.3,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 142.2,
+          "do": "look",
+          "who": "pip",
+          "to": "lamp"
+        },
+        {
+          "at": 142.8,
+          "do": "say",
+          "who": "pip",
+          "text": "Hello, Mochi, 11:15.",
+          "takes": 2.1,
+          "to": "lamp"
+        },
+        {
+          "at": 149.9,
+          "do": "walk",
+          "who": "pip",
+          "to": "bench",
+          "takes": 2
+        },
+        {
+          "at": 152.9,
+          "do": "door",
+          "value": "open"
+        },
+        {
+          "at": 152.9,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Ravi hurries in with Max, a dog (Labrador).",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 153.3,
+          "do": "walk",
+          "who": "ravi",
+          "from": "door",
+          "to": "desk",
+          "takes": 3
+        },
+        {
+          "at": 155.4,
+          "do": "door",
+          "value": "closed"
+        },
+        {
+          "at": 156.3,
+          "do": "look",
+          "who": "ravi",
+          "to": "lamp"
+        },
+        {
+          "at": 156.9,
+          "do": "say",
+          "who": "ravi",
+          "text": "Sorry, sorry! Max, we had 10:30. We're late!",
+          "takes": 3.4,
+          "to": "lamp"
+        },
+        {
+          "at": 165.3,
+          "do": "walk",
+          "who": "ravi",
+          "to": "bench",
+          "takes": 2
+        },
+        {
+          "at": 170.3,
+          "do": "say",
+          "who": "dr-ade",
+          "text": "Next, please!",
+          "takes": 1.7,
+          "to": "lamp"
+        },
+        {
+          "at": 180.3,
+          "do": "say",
+          "who": "dr-ade",
+          "text": "Next, please!",
+          "takes": 1.7,
+          "to": "lamp"
+        }
+      ],
+      "picture": "picture.jpg"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a lamp that checks in the first appointment with the pet's name, in English",
+  "level": 7
+}

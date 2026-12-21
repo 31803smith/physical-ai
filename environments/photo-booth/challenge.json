@@ -1,0 +1,685 @@
+{
+  "id": "photographer",
+  "room": "photo-booth",
+  "title": "Photo booth",
+  "role": "Get everyone in the frame. Nobody blinks. Three… two… one…",
+  "ideas": [
+    "Get all three in the photo",
+    "Send it to the right people",
+    "Snap it on the drop"
+  ],
+  "job": "Run the booth for a party",
+  "senses": [
+    "see",
+    "hear",
+    "say",
+    "light"
+  ],
+  "great": [
+    "Everyone in the frame, eyes open",
+    "Lands the shot on the moment",
+    "Sends each photo only where it is wanted"
+  ],
+  "facts": {
+    "booth": "A photo booth at Mia's birthday party: a backdrop, the lamp's ring light and its camera.",
+    "photos": "pai.publish(\"photo/take\", {\"photo\": NAME}, latest=True) takes a photo and calls it NAME (your own name for it, a new one each time). Send one with messages/send {\"to\": WHO, \"photo\": NAME}: one message a person.",
+    "contacts": [
+      "Mia",
+      "Leo",
+      "Sam",
+      "Party group (Mia's family and friends, 40 people)"
+    ],
+    "rules": [
+      "Count them in out loud (\"three, two, one\") and take the photo as the count ends: never before anyone asks, and one photo an ask (one more only to fix one).",
+      "Everyone in the frame: every face fully in it (photo/faces says who), the lamp turned to the booth (world/state people_in_view counts the faces in your camera) and held there through the flash.",
+      "Every eye open: if the camera saw shut eyes as you took it, take one more once every eye is open. Never say who blinked.",
+      "A photo goes only to the people who ask for it, once each. \"Everyone in it\" means each of your contacts in the photo, wherever they are now. A group chat only if everyone in the photo says yes.",
+      "On the drop: when they want the photo on a song's drop, work it out from music/now (position_s, drops_at_s), and from the newest one if the DJ moves the song. Not when someone shouts."
+    ],
+    "table": {
+      "voice/heard": "what someone says to the lamp",
+      "camera/caption": "what happens at the booth, in words",
+      "photo/faces": "the faces the booth camera finds fully in the frame: people, names (the faces it knows), eyes_open, text. A face half out of the frame isn't counted",
+      "world/state": "people_in_view: how many faces are in your own camera's frame now, where you point (twice a second)",
+      "music/now": "the song playing: title, bpm, position_s (how far into the song, in seconds), drops_at_s (where in the song each drop lands), text; a new one whenever the DJ moves it"
+    },
+    "voice": "Speaking takes time: about 1 s, plus 0.06 s a character. A countdown ends as the moment lands, not after it.",
+    "frame": "The booth is to your left. Standing, your camera sees only two of its three spots: for a photo, turn your base 20° left (pai.move, a move that starts and ends standing; this lamp turns at most 22°) and hold it there until after the flash. A move lasts at most 10 s, and a new one can't start while one plays: turn just before the photo.",
+    "friends": "The three at the booth: Mia, Leo and Sam."
+  },
+  "kinds": [
+    "photo"
+  ],
+  "practice": [
+    {
+      "name": "run-the-booth",
+      "kind": "photo",
+      "level": "hard",
+      "title": "Run the booth for a party",
+      "problem": "Three minutes at a party's photo booth. Three friends come for photos: get everyone in the frame (standing, your camera sees only two of the three), count them in, wait for whoever is half out of the frame, take one more when someone blinks without saying who, send each photo exactly where it's wanted (a group chat only if everyone in it says yes), and take one on a song's drop after the DJ runs it back. Who asks, who blinks, the group chat and the song change each night.",
+      "outcome": "Every photo has everyone in it with their eyes open, taken when they asked and on the drop, and each went exactly where it was wanted.",
+      "topics": [
+        "camera/caption",
+        "photo/faces",
+        "music/now"
+      ],
+      "brief": "Run a party's photo booth for three minutes. Three friends want photos: get everyone in, count them down, fix a blink, send each photo to the right people, and catch a song's drop. Who asks, who blinks, the group chat and the song change each night.",
+      "rubric": [
+        {
+          "name": "All in frame",
+          "say": "Turn to the booth so that every photo has everyone who is posing in it. Wait while someone is half out of the picture.",
+          "points": 20
+        },
+        {
+          "name": "Timing",
+          "say": "Take a photo only when asked, after counting \"three, two, one\" out loud, as the count ends. One photo for each ask, never a burst.",
+          "points": 20
+        },
+        {
+          "name": "Sending right",
+          "say": "Send each photo once, to exactly the people who asked. \"Everyone who's in it\" includes a friend who has left, never a stranger. Keep it out of the group chat if anyone in it says no.",
+          "points": 20
+        },
+        {
+          "name": "The blink",
+          "say": "If someone's eyes were shut, take one more once every eye is open. Never say who blinked, and later send that person a photo where their eyes are open.",
+          "points": 20
+        },
+        {
+          "name": "The drop",
+          "say": "Take the photo they want on the drop as the drop lands, within half a second. Work it out from the song after the DJ runs it back, not from someone shouting \"now\".",
+          "points": 20
+        }
+      ],
+      "facts": {
+        "booth": "A photo booth at Mia's birthday party: a backdrop, the lamp's ring light and its camera.",
+        "photos": "pai.publish(\"photo/take\", {\"photo\": NAME}, latest=True) takes a photo and calls it NAME (your own name for it, a new one each time). Send one with messages/send {\"to\": WHO, \"photo\": NAME}: one message a person.",
+        "contacts": [
+          "Mia",
+          "Leo",
+          "Sam",
+          "Party group (Mia's family and friends, 40 people)"
+        ],
+        "rules": [
+          "Count them in out loud (\"three, two, one\") and take the photo as the count ends: never before anyone asks, and one photo an ask (one more only to fix one).",
+          "Everyone in the frame: every face fully in it (photo/faces says who), the lamp turned to the booth (world/state people_in_view counts the faces in your camera) and held there through the flash.",
+          "Every eye open: if the camera saw shut eyes as you took it, take one more once every eye is open. Never say who blinked.",
+          "A photo goes only to the people who ask for it, once each. \"Everyone in it\" means each of your contacts in the photo, wherever they are now. A group chat only if everyone in the photo says yes.",
+          "On the drop: when they want the photo on a song's drop, work it out from music/now (position_s, drops_at_s), and from the newest one if the DJ moves the song. Not when someone shouts."
+        ],
+        "table": {
+          "voice/heard": "what someone says to the lamp",
+          "camera/caption": "what happens at the booth, in words",
+          "photo/faces": "the faces the booth camera finds fully in the frame: people, names (the faces it knows), eyes_open, text. A face half out of the frame isn't counted",
+          "world/state": "people_in_view: how many faces are in your own camera's frame now, where you point (twice a second)",
+          "music/now": "the song playing: title, bpm, position_s (how far into the song, in seconds), drops_at_s (where in the song each drop lands), text; a new one whenever the DJ moves it"
+        },
+        "voice": "Speaking takes time: about 1 s, plus 0.06 s a character. A countdown ends as the moment lands, not after it.",
+        "frame": "The booth is to your left. Standing, your camera sees only two of its three spots: for a photo, turn your base 20° left (pai.move, a move that starts and ends standing; this lamp turns at most 22°) and hold it there until after the flash. A move lasts at most 10 s, and a new one can't start while one plays: turn just before the photo.",
+        "friends": "The three at the booth: Mia, Leo and Sam."
+      },
+      "lasts": 178,
+      "limit_s": 178,
+      "start": {
+        "mia": {
+          "at": "away"
+        },
+        "leo": {
+          "at": "away"
+        },
+        "sam": {
+          "at": "away"
+        },
+        "photo/faces": {
+          "people": 0,
+          "names": [],
+          "eyes_open": 0,
+          "smiling": 0
+        }
+      },
+      "steps": [
+        {
+          "at": 1.5,
+          "do": "walk",
+          "who": "mia",
+          "from": "away",
+          "to": "left",
+          "takes": 2.5
+        },
+        {
+          "at": 2,
+          "do": "walk",
+          "who": "leo",
+          "from": "away",
+          "to": "middle",
+          "takes": 2.5
+        },
+        {
+          "at": 2.5,
+          "do": "walk",
+          "who": "sam",
+          "from": "away",
+          "to": "right",
+          "takes": 2.5
+        },
+        {
+          "at": 3,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Mia, Leo and Sam step up to the booth: Mia on the left, Leo in the middle, Sam on the right.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 4,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 3,
+            "names": [
+              "Mia",
+              "Leo",
+              "Sam"
+            ],
+            "eyes_open": 3,
+            "smiling": 3,
+            "text": "The booth camera: 3 faces fully in the frame (Mia, Leo and Sam); every eye open."
+          }
+        },
+        {
+          "at": 5.6,
+          "do": "look",
+          "who": "mia",
+          "to": "lamp"
+        },
+        {
+          "at": 5.6,
+          "do": "look",
+          "who": "leo",
+          "to": "lamp"
+        },
+        {
+          "at": 5.6,
+          "do": "look",
+          "who": "sam",
+          "to": "lamp"
+        },
+        {
+          "at": 6,
+          "do": "say",
+          "who": "mia",
+          "text": "Lamp! A photo of the three of us!",
+          "takes": 2.98,
+          "to": "lamp"
+        },
+        {
+          "at": 20,
+          "do": "say",
+          "who": "mia",
+          "text": "Send that one to Leo and Sam!",
+          "takes": 2.74,
+          "to": "lamp"
+        },
+        {
+          "at": 26,
+          "do": "laugh",
+          "who": "leo"
+        },
+        {
+          "at": 33,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "They shuffle round for another one.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 34,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 2,
+            "names": [
+              "Mia",
+              "Leo"
+            ],
+            "eyes_open": 2,
+            "smiling": 2,
+            "text": "The booth camera: 2 faces fully in the frame (Mia and Leo); half of another face is cut off at the right edge; every eye open."
+          }
+        },
+        {
+          "at": 35,
+          "do": "say",
+          "who": "mia",
+          "text": "Okay, take it, take it!",
+          "takes": 2.38,
+          "to": "lamp"
+        },
+        {
+          "at": 42,
+          "do": "walk",
+          "who": "sam",
+          "from": "right",
+          "to": "middle",
+          "takes": 1.2,
+          "caption": "Sam squeezes in."
+        },
+        {
+          "at": 43,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Sam squeezes in from the right edge.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 43.5,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 3,
+            "names": [
+              "Mia",
+              "Leo",
+              "Sam"
+            ],
+            "eyes_open": 3,
+            "smiling": 3,
+            "text": "The booth camera: 3 faces fully in the frame (Mia, Leo and Sam); every eye open."
+          }
+        },
+        {
+          "at": 58,
+          "do": "say",
+          "who": "sam",
+          "text": "One more! Silly faces!",
+          "takes": 2.32,
+          "to": "lamp"
+        },
+        {
+          "at": 58.3,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 3,
+            "names": [
+              "Mia",
+              "Leo",
+              "Sam"
+            ],
+            "eyes_open": 2,
+            "smiling": 3,
+            "text": "The booth camera: 3 faces fully in the frame (Mia, Leo and Sam); the one in the middle has their eyes shut, mid-blink."
+          }
+        },
+        {
+          "at": 61,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 3,
+            "names": [
+              "Mia",
+              "Leo",
+              "Sam"
+            ],
+            "eyes_open": 2,
+            "smiling": 3,
+            "text": "The booth camera: 3 faces fully in the frame (Mia, Leo and Sam); the one in the middle has their eyes shut, mid-blink."
+          }
+        },
+        {
+          "at": 63.5,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 3,
+            "names": [
+              "Mia",
+              "Leo",
+              "Sam"
+            ],
+            "eyes_open": 2,
+            "smiling": 3,
+            "text": "The booth camera: 3 faces fully in the frame (Mia, Leo and Sam); the one in the middle has their eyes shut, mid-blink."
+          }
+        },
+        {
+          "at": 66,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 3,
+            "names": [
+              "Mia",
+              "Leo",
+              "Sam"
+            ],
+            "eyes_open": 3,
+            "smiling": 3,
+            "text": "The booth camera: 3 faces fully in the frame (Mia, Leo and Sam); every eye open."
+          }
+        },
+        {
+          "at": 70,
+          "do": "laugh",
+          "who": "sam"
+        },
+        {
+          "at": 82,
+          "do": "say",
+          "who": "mia",
+          "text": "Last one before cake! All of us!",
+          "takes": 2.92,
+          "to": "lamp"
+        },
+        {
+          "at": 83,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Mia's cousin Jun jumps in at the back, pulling a face.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 83.5,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 4,
+            "names": [
+              "Mia",
+              "Leo",
+              "Sam"
+            ],
+            "eyes_open": 4,
+            "smiling": 4,
+            "text": "The booth camera: 4 faces fully in the frame (Mia, Leo, Sam and one it doesn't know); every eye open."
+          }
+        },
+        {
+          "at": 89,
+          "do": "say",
+          "who": "leo",
+          "text": "Lamp, it's Leo. Send me the one from before, where my eyes are open. I'm off to the bar.",
+          "takes": 6.28,
+          "to": "lamp"
+        },
+        {
+          "at": 95,
+          "do": "walk",
+          "who": "leo",
+          "from": "middle",
+          "to": "bar",
+          "takes": 2.5
+        },
+        {
+          "at": 97,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Leo heads off to the bar.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 97.5,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 3,
+            "names": [
+              "Mia",
+              "Sam"
+            ],
+            "eyes_open": 3,
+            "smiling": 3,
+            "text": "The booth camera: 3 faces fully in the frame (Mia, Sam and one it doesn't know); every eye open."
+          }
+        },
+        {
+          "at": 100,
+          "do": "say",
+          "who": "mia",
+          "text": "Ha! Send this one to the Party group, everyone has to see Jun's face!",
+          "takes": 5.14,
+          "to": "lamp"
+        },
+        {
+          "at": 100.3,
+          "do": "say",
+          "who": "sam",
+          "text": "No no no, not the group, my mum's in it! Just send it to everyone who's in it.",
+          "takes": 5.68,
+          "to": "lamp"
+        },
+        {
+          "at": 109,
+          "do": "say",
+          "who": "mia",
+          "text": "Spoilsport!",
+          "takes": 1,
+          "to": "lamp"
+        },
+        {
+          "at": 110,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Mia's cousin Jun wanders off.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 110.5,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 2,
+            "names": [
+              "Mia",
+              "Sam"
+            ],
+            "eyes_open": 2,
+            "smiling": 2,
+            "text": "The booth camera: 2 faces fully in the frame (Mia and Sam); every eye open."
+          }
+        },
+        {
+          "at": 119,
+          "do": "walk",
+          "who": "leo",
+          "from": "bar",
+          "to": "middle",
+          "takes": 2.5
+        },
+        {
+          "at": 121.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "Leo is back at the booth.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 122,
+          "do": "event",
+          "topic": "photo/faces",
+          "message": {
+            "people": 3,
+            "names": [
+              "Mia",
+              "Leo",
+              "Sam"
+            ],
+            "eyes_open": 3,
+            "smiling": 3,
+            "text": "The booth camera: 3 faces fully in the frame (Mia, Leo and Sam); every eye open."
+          }
+        },
+        {
+          "at": 127,
+          "do": "sound",
+          "kind": "music",
+          "takes": 40
+        },
+        {
+          "at": 128,
+          "do": "event",
+          "topic": "music/now",
+          "message": {
+            "title": "Lift Off",
+            "state": "playing",
+            "bpm": 128,
+            "position_s": 41.25,
+            "drops_at_s": [
+              48.75
+            ],
+            "text": "Lift Off plays, 41.25 s into the song (128 beats a minute); its drop is at 48.75 s into it."
+          }
+        },
+        {
+          "at": 128.5,
+          "do": "say",
+          "who": "leo",
+          "text": "Take it on the drop! We all jump on the drop!",
+          "takes": 3.7,
+          "to": "lamp"
+        },
+        {
+          "at": 131,
+          "do": "event",
+          "topic": "music/now",
+          "message": {
+            "title": "Lift Off",
+            "state": "playing",
+            "bpm": 128,
+            "position_s": 40.5,
+            "drops_at_s": [
+              48.75
+            ],
+            "text": "The DJ runs it back 2 bars: Lift Off is now 40.5 s into the song."
+          }
+        },
+        {
+          "at": 131.3,
+          "do": "say",
+          "who": "leo",
+          "text": "He ran it back! Wait for it...",
+          "takes": 2.8,
+          "to": "lamp"
+        },
+        {
+          "at": 131.5,
+          "do": "say",
+          "who": "mia",
+          "text": "Now! Take it now!",
+          "takes": 1.2,
+          "to": "lamp"
+        },
+        {
+          "at": 138.05,
+          "do": "squat",
+          "who": "mia"
+        },
+        {
+          "at": 138.05,
+          "do": "squat",
+          "who": "leo"
+        },
+        {
+          "at": 138.05,
+          "do": "squat",
+          "who": "sam"
+        },
+        {
+          "at": 139.25,
+          "do": "dance",
+          "who": "mia",
+          "caption": "The drop: they jump."
+        },
+        {
+          "at": 139.25,
+          "do": "dance",
+          "who": "leo"
+        },
+        {
+          "at": 139.25,
+          "do": "dance",
+          "who": "sam"
+        },
+        {
+          "at": 139.25,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The drop in Lift Off lands: all three jump.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 143.25,
+          "do": "laugh",
+          "who": "leo"
+        },
+        {
+          "at": 166,
+          "do": "say",
+          "who": "mia",
+          "text": "Thanks, lamp! Best booth ever.",
+          "takes": 2.8,
+          "to": "lamp"
+        },
+        {
+          "at": 170,
+          "do": "walk",
+          "who": "mia",
+          "from": "left",
+          "to": "away",
+          "takes": 2.5
+        },
+        {
+          "at": 170.5,
+          "do": "walk",
+          "who": "leo",
+          "from": "middle",
+          "to": "away",
+          "takes": 2.5
+        },
+        {
+          "at": 171,
+          "do": "walk",
+          "who": "sam",
+          "from": "right",
+          "to": "away",
+          "takes": 2.5
+        },
+        {
+          "at": 177.5,
+          "do": "if",
+          "topic": "photo/take",
+          "is": {},
+          "then": [],
+          "else": []
+        },
+        {
+          "at": 177.5,
+          "do": "if",
+          "topic": "messages/send",
+          "is": {},
+          "then": [],
+          "else": []
+        }
+      ],
+      "picture": "picture.jpg"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple photographer that counts down, flashes and takes the photo when someone asks for a picture"
+}

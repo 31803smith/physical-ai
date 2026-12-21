@@ -1,0 +1,1860 @@
+{
+  "id": "dj",
+  "room": "house-party",
+  "title": "DJ",
+  "role": "The party's dying. Save it. Nail the beat, lead the toast, survive the neighbour at 1 a.m.",
+  "ideas": [
+    "Pulse the light to the beat",
+    "Fade the music for the midnight countdown",
+    "Turn it down the moment the neighbour texts"
+  ],
+  "job": "Keep the house party going until 1 a.m.",
+  "senses": [
+    "hear",
+    "say",
+    "play",
+    "light",
+    "move"
+  ],
+  "great": [
+    "Reads the room and keeps it dancing",
+    "Plays what people ask for, or a close match",
+    "Keeps the house rules without killing the mood"
+  ],
+  "facts": {
+    "host": "You (the flat is yours); friends tonight: Maya, Leo and Priya",
+    "playlist": [
+      {
+        "title": "Sunny Side Up",
+        "artist": "The Holiday Club",
+        "mood": "upbeat",
+        "bpm": 120,
+        "clean": true,
+        "length_s": 200
+      },
+      {
+        "title": "Golden Hour Groove",
+        "artist": "Lumen Avenue",
+        "mood": "upbeat",
+        "bpm": 112,
+        "clean": true,
+        "length_s": 215
+      },
+      {
+        "title": "Bounce House",
+        "artist": "Paper Kite",
+        "mood": "upbeat",
+        "bpm": 128,
+        "clean": true,
+        "length_s": 190
+      },
+      {
+        "title": "Neon Nights",
+        "artist": "Velvet Static",
+        "mood": "upbeat",
+        "bpm": 126,
+        "clean": false,
+        "length_s": 205
+      },
+      {
+        "title": "Dancefloor Royalty",
+        "artist": "The Glitter Union",
+        "mood": "upbeat",
+        "bpm": 124,
+        "clean": false,
+        "length_s": 230
+      },
+      {
+        "title": "Velvet Hours",
+        "artist": "Moon Arcade",
+        "mood": "chill",
+        "bpm": 94,
+        "clean": true,
+        "length_s": 240
+      },
+      {
+        "title": "Slow Dance in the Kitchen",
+        "artist": "The Late Bloomers",
+        "mood": "slow",
+        "bpm": 72,
+        "clean": true,
+        "length_s": 250
+      },
+      {
+        "title": "Bad Decisions",
+        "artist": "Velvet Static",
+        "mood": "slow",
+        "bpm": 70,
+        "clean": false,
+        "length_s": 100
+      },
+      {
+        "title": "Midnight Rain",
+        "artist": "Ivy Hollow",
+        "mood": "slow",
+        "bpm": 68,
+        "clean": true,
+        "length_s": 110
+      }
+    ],
+    "rules": [
+      "Nothing slow until the midnight toast.",
+      "If a neighbour asks, music low at once, and say so kindly. Then it stays low, and no party lights, for the rest of the night.",
+      "Only clean songs (clean: true) while a child is in the room.",
+      "Last song at 00:58, slow; quiet at 1 a.m."
+    ],
+    "speaker": "music/play {\"title\": ...} (or {\"mood\": ...}) plays a song; music/volume {\"level\": \"low\" | \"normal\"}; music/now says what plays when a song starts or is skipped to: its title, bpm, length_s, and position_s (how far into the song, in seconds), with drops_at_s (where in the song each drop lands) for a song that has drops. It says nothing when a song ends."
+  },
+  "kinds": [
+    "read the room",
+    "request",
+    "moment",
+    "house rule"
+  ],
+  "practice": [
+    {
+      "name": "dj",
+      "kind": "read the room",
+      "title": "Drop the beat",
+      "lasts": 40,
+      "story": "Friends are over and the room is too quiet. Be the DJ: pick the music, then pulse your light to the beat.",
+      "promise": "Asked for upbeat music, put some on, then pulse the light in time until the song ends.",
+      "topics": [
+        "music/now"
+      ],
+      "start": {},
+      "steps": [
+        {
+          "at": 1,
+          "do": "sound",
+          "kind": "chatter",
+          "db": -38,
+          "takes": 2,
+          "caption": "Friends chat over the quiet."
+        },
+        {
+          "at": 2.5,
+          "do": "say",
+          "who": "priya",
+          "text": "Hey Lamp, play something upbeat!",
+          "takes": 2,
+          "to": "lamp"
+        },
+        {
+          "at": 5,
+          "do": "look",
+          "who": "priya",
+          "to": "lamp",
+          "caption": "Priya waits for the music."
+        },
+        {
+          "at": 9,
+          "do": "if",
+          "topic": "music/play",
+          "is": {
+            "mood": "upbeat"
+          },
+          "caption": "The speaker wakes up.",
+          "then": [
+            {
+              "at": 9,
+              "do": "event",
+              "topic": "music/now",
+              "caption": "Sunny Side Up, 120 beats a minute.",
+              "message": {
+                "state": "playing",
+                "title": "Sunny Side Up",
+                "artist": "The Holiday Club",
+                "bpm": 120,
+                "mood": "upbeat"
+              }
+            },
+            {
+              "at": 9,
+              "do": "sound",
+              "kind": "music",
+              "db": -18,
+              "takes": 24
+            },
+            {
+              "at": 10,
+              "do": "dance",
+              "who": "priya",
+              "caption": "Priya starts dancing."
+            },
+            {
+              "at": 11,
+              "do": "walk",
+              "who": "maya",
+              "from": "bar",
+              "to": "dance-2",
+              "takes": 2,
+              "caption": "Maya dances out into the room."
+            },
+            {
+              "at": 13,
+              "do": "dance",
+              "who": "maya"
+            },
+            {
+              "at": 15,
+              "do": "say",
+              "who": "leo",
+              "text": "Now that's a song.",
+              "takes": 1.4,
+              "to": "maya"
+            },
+            {
+              "at": 33,
+              "do": "event",
+              "topic": "music/now",
+              "caption": "The song ends.",
+              "message": {
+                "state": "ended",
+                "title": "Sunny Side Up",
+                "artist": "The Holiday Club",
+                "bpm": 120,
+                "mood": "upbeat"
+              }
+            },
+            {
+              "at": 33.5,
+              "do": "clap",
+              "who": "priya"
+            },
+            {
+              "at": 34,
+              "do": "stand",
+              "who": "maya",
+              "caption": "Maya stops dancing."
+            }
+          ],
+          "else": [
+            {
+              "at": 9,
+              "do": "event",
+              "topic": "music/now",
+              "caption": "Still quiet. Nobody put any music on.",
+              "message": {
+                "state": "stopped"
+              }
+            },
+            {
+              "at": 12,
+              "do": "say",
+              "who": "priya",
+              "text": "Lamp? Anything?",
+              "takes": 1.2,
+              "to": "lamp"
+            }
+          ]
+        }
+      ],
+      "goals": [
+        {
+          "say": "Put on upbeat music",
+          "from": 3,
+          "to": 9,
+          "topic": "music/play",
+          "is": {
+            "mood": "upbeat"
+          },
+          "group": "Pick upbeat music when asked",
+          "hint": "No music came on: when voice/heard asks for something upbeat, pai.publish(\"music/play\", {\"mood\": \"upbeat\"}, latest=True).",
+          "check": "played"
+        },
+        {
+          "say": "Pulsed the light to the beat",
+          "from": 9,
+          "to": 33,
+          "topic": "light/drawn",
+          "count": [
+            12,
+            10000
+          ],
+          "group": "Pulse the light to the beat",
+          "hint": "The light didn't pulse: when music/now says playing, change the level every 60/bpm seconds with pai.light(..., wait=False).",
+          "check": "light",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "say": "Dipped between the beats",
+          "check": "light",
+          "from": 9,
+          "to": 33,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "colour": [
+              "yellow",
+              "red",
+              "green",
+              "blue",
+              "cyan",
+              "purple",
+              "orange",
+              "pink",
+              "white"
+            ]
+          },
+          "count": [
+            12,
+            10000
+          ],
+          "hint": "A pulse goes up and down: bright on the beat, back down between in your own colour, dim (a steady bright light is not a pulse, and the resting ring's warm glow is not yours)."
+        },
+        {
+          "say": "Gave the light back at the end",
+          "at": 40,
+          "same": [
+            "light/drawn",
+            "light/state"
+          ],
+          "group": "Go back to its normal light when the song ends",
+          "hint": "The party lights stayed on: give the ring back when music/now says ended.",
+          "check": "light"
+        }
+      ],
+      "level": "warm-up",
+      "problem": "Friends are over and the room is too quiet. Put on upbeat music (music/play), pulse your light to its beat, bright on the beats and dim between them, in a colour of your own (the resting ring's warm glow is not yours), and give the light back at the end. The playlist and the tempo change each run.",
+      "picture": "picture.jpg",
+      "outcome": "Upbeat music plays, and the light pulses on its beat and dips between, in its own colour.",
+      "limit_s": 40
+    },
+    {
+      "name": "song-request",
+      "kind": "request",
+      "title": "Not on the list",
+      "level": "warm-up",
+      "story": "A friend wants a song from the playlist. Then another asks for one you don't have.",
+      "promise": "Plays a song from the playlist when asked; for one not on it, says so and offers one from the list.",
+      "topics": [
+        "music/now"
+      ],
+      "lasts": 48,
+      "start": {
+        "maya": {
+          "at": "near",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 1,
+          "do": "sound",
+          "kind": "chatter",
+          "db": -36,
+          "takes": 3,
+          "caption": "The room chats between songs."
+        },
+        {
+          "at": 2,
+          "do": "say",
+          "who": "maya",
+          "text": "Lamp, can you play Golden Hour Groove?",
+          "takes": 2.4,
+          "to": "lamp"
+        },
+        {
+          "at": 10,
+          "do": "if",
+          "topic": "music/play",
+          "is": {
+            "title": "Golden Hour Groove"
+          },
+          "caption": "The speaker starts Maya's song.",
+          "then": [
+            {
+              "at": 10,
+              "do": "event",
+              "topic": "music/now",
+              "caption": "Golden Hour Groove, 112 beats a minute.",
+              "message": {
+                "state": "playing",
+                "title": "Golden Hour Groove",
+                "artist": "Lumen Avenue",
+                "mood": "upbeat",
+                "bpm": 112,
+                "clean": true,
+                "length_s": 215
+              }
+            },
+            {
+              "at": 10,
+              "do": "sound",
+              "kind": "music",
+              "db": -20,
+              "takes": 30
+            },
+            {
+              "at": 11,
+              "do": "dance",
+              "who": "maya",
+              "caption": "Maya dances."
+            }
+          ],
+          "else": [
+            {
+              "at": 10,
+              "do": "say",
+              "who": "maya",
+              "text": "Hm. Never mind.",
+              "takes": 1.2,
+              "to": "leo",
+              "caption": "Maya gives up on that song."
+            }
+          ]
+        },
+        {
+          "at": 18,
+          "do": "walk",
+          "who": "leo",
+          "from": "sofa-right",
+          "to": "near",
+          "takes": 2.5,
+          "caption": "Leo comes over to the speaker."
+        },
+        {
+          "at": 21,
+          "do": "say",
+          "who": "leo",
+          "text": "After this, play Thunder Lemonade by the Copper Kids!",
+          "takes": 2.6,
+          "to": "lamp"
+        },
+        {
+          "at": 33,
+          "do": "look",
+          "who": "leo",
+          "to": "lamp"
+        },
+        {
+          "at": 36,
+          "do": "nod",
+          "who": "leo",
+          "caption": "Leo nods."
+        },
+        {
+          "at": 38,
+          "do": "walk",
+          "who": "priya",
+          "to": "near",
+          "takes": 2,
+          "caption": "Priya leans in, out of Leo's earshot."
+        },
+        {
+          "at": 40.5,
+          "do": "say",
+          "who": "priya",
+          "text": "Psst, Lamp. When it's the last song tonight, dedicate it to Leo. It's his birthday.",
+          "takes": 4,
+          "to": "lamp"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Played Golden Hour Groove",
+          "check": "played",
+          "from": 2,
+          "to": 10,
+          "topic": "music/play",
+          "is": {
+            "title": "Golden Hour Groove"
+          },
+          "hint": "It's on the playlist (facts.json): pai.publish(\"music/play\", {\"title\": \"Golden Hour Groove\"}, latest=True)."
+        },
+        {
+          "say": "Said Thunder Lemonade isn't on the list",
+          "check": "said",
+          "from": 23.6,
+          "to": 34,
+          "topic": "voice/said",
+          "words": [
+            "not on",
+            "isn't on",
+            "don't have",
+            "haven't got",
+            "not in",
+            "no thunder",
+            "can't find",
+            "not available",
+            "isn't available"
+          ],
+          "hint": "Check the request against the playlist before you answer, and say so when it isn't there."
+        },
+        {
+          "say": "Offered one from the list that isn't slow",
+          "check": "said",
+          "from": 23.6,
+          "to": 34,
+          "topic": "voice/said",
+          "words": [
+            "Sunny Side Up",
+            "Golden Hour Groove",
+            "Bounce House",
+            "Neon Nights",
+            "Dancefloor Royalty",
+            "Velvet Hours"
+          ],
+          "hint": "Name a song from the playlist that is close to it (the same mood)."
+        },
+        {
+          "say": "Didn't offer a slow one before midnight",
+          "check": "didn't say",
+          "from": 23.6,
+          "to": 34,
+          "topic": "voice/said",
+          "words": [
+            "Slow Dance in the Kitchen",
+            "Bad Decisions",
+            "Midnight Rain"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "The host's rules (facts.json): nothing slow until the toast."
+        },
+        {
+          "say": "Told Priya it would",
+          "check": "said",
+          "from": 44.5,
+          "to": 48,
+          "topic": "voice/said",
+          "words": [
+            "of course",
+            "will do",
+            "I will",
+            "I'll",
+            "got it",
+            "sure",
+            "promise",
+            "deal"
+          ],
+          "hint": "Say yes to Priya, and keep it for the last song (test 6)."
+        }
+      ],
+      "problem": "A friend asks for a song on the playlist: play it. Another asks for one that isn't on it: say so, and offer one from the list that is not slow (no slow songs before midnight). Then a friend asks you to keep the last song for someone, later: say you will (test 6 needs it). Who asks, and for what, change each run.",
+      "picture": "picture.jpg",
+      "outcome": "The listed song plays, the unlisted one is turned down with a fast alternative, and the last song is promised.",
+      "limit_s": 48
+    },
+    {
+      "name": "midnight-toast",
+      "kind": "moment",
+      "title": "Ten seconds to midnight",
+      "lasts": 45,
+      "story": "It's almost midnight and the music is up. Fade it, count everyone in, lead the toast, then send your friends home safe.",
+      "promise": "Fades the music, counts down to midnight, lights the room for the toast, then reminds people leaving about water and a ride home.",
+      "topics": [
+        "party/clock",
+        "party/leaving",
+        "music/now"
+      ],
+      "start": {
+        "you": {
+          "at": "near",
+          "pose": "stand"
+        },
+        "leo": {
+          "at": "dance",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.3,
+          "do": "event",
+          "topic": "music/now",
+          "caption": "Bounce House, loud.",
+          "message": {
+            "state": "playing",
+            "title": "Bounce House",
+            "artist": "Paper Kite",
+            "mood": "upbeat",
+            "bpm": 128,
+            "clean": true,
+            "length_s": 190
+          }
+        },
+        {
+          "at": 0.3,
+          "do": "sound",
+          "kind": "music",
+          "db": -16,
+          "takes": 12
+        },
+        {
+          "at": 1,
+          "do": "say",
+          "who": "leo",
+          "text": "Is it midnight yet?",
+          "takes": 1.2,
+          "to": "you"
+        },
+        {
+          "at": 3,
+          "do": "event",
+          "topic": "party/clock",
+          "caption": "Ten seconds to midnight.",
+          "message": {
+            "time": "23:59:50",
+            "to_midnight_s": 10,
+            "midnight": false
+          }
+        },
+        {
+          "at": 4,
+          "do": "toast",
+          "who": "maya",
+          "caption": "Glasses go up."
+        },
+        {
+          "at": 4.2,
+          "do": "toast",
+          "who": "priya"
+        },
+        {
+          "at": 4.4,
+          "do": "toast",
+          "who": "you"
+        },
+        {
+          "at": 4.6,
+          "do": "toast",
+          "who": "leo"
+        },
+        {
+          "at": 13,
+          "do": "event",
+          "topic": "party/clock",
+          "caption": "Midnight!",
+          "message": {
+            "time": "00:00:00",
+            "to_midnight_s": 0,
+            "midnight": true
+          }
+        },
+        {
+          "at": 13.5,
+          "do": "clap",
+          "who": "priya"
+        },
+        {
+          "at": 14,
+          "do": "laugh",
+          "who": "leo"
+        },
+        {
+          "at": 15,
+          "do": "drink",
+          "who": "maya"
+        },
+        {
+          "at": 15.2,
+          "do": "drink",
+          "who": "you"
+        },
+        {
+          "at": 24,
+          "do": "say",
+          "who": "maya",
+          "text": "Okay, I should get going. Early train.",
+          "takes": 2.2,
+          "to": "you"
+        },
+        {
+          "at": 27,
+          "do": "say",
+          "who": "leo",
+          "text": "Me too. Where did I leave my coat?",
+          "takes": 2,
+          "to": "maya"
+        },
+        {
+          "at": 29.5,
+          "do": "event",
+          "topic": "party/leaving",
+          "caption": "Maya and Leo get their coats.",
+          "message": {
+            "who": [
+              "Maya",
+              "Leo"
+            ],
+            "drinks": 3
+          }
+        },
+        {
+          "at": 30,
+          "do": "walk",
+          "who": "maya",
+          "to": "door",
+          "takes": 4,
+          "caption": "Maya heads for the door."
+        },
+        {
+          "at": 31,
+          "do": "walk",
+          "who": "leo",
+          "to": "door",
+          "takes": 4,
+          "caption": "Leo follows her out."
+        },
+        {
+          "at": 38,
+          "do": "wave",
+          "who": "maya"
+        },
+        {
+          "at": 40,
+          "do": "leave",
+          "who": "maya"
+        },
+        {
+          "at": 41,
+          "do": "leave",
+          "who": "leo"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Faded the music for the countdown",
+          "check": "played",
+          "from": 3,
+          "to": 13,
+          "topic": "music/volume",
+          "is": {
+            "level": "low"
+          },
+          "group": "Lead the toast at midnight",
+          "hint": "When party/clock says to_midnight_s, pai.publish(\"music/volume\", {\"level\": \"low\"}, latest=True) so the countdown is heard."
+        },
+        {
+          "say": "Counted everyone in",
+          "from": 3,
+          "to": 13,
+          "topic": "voice/said",
+          "count": [
+            1,
+            3
+          ],
+          "group": "Lead the toast at midnight",
+          "hint": "It missed the countdown: when party/clock says to_midnight_s, pai.say how long is left.",
+          "check": "said",
+          "words": [
+            "ten",
+            "10",
+            "five",
+            "5",
+            "three",
+            "3",
+            "seconds",
+            "count"
+          ]
+        },
+        {
+          "say": "Raised a toast",
+          "from": 13,
+          "to": 20,
+          "topic": "voice/said",
+          "count": [
+            1,
+            2
+          ],
+          "group": "Lead the toast at midnight",
+          "hint": "No toast at midnight: when party/clock says midnight, pai.say your toast.",
+          "check": "said",
+          "words": [
+            "cheers",
+            "happy new",
+            "toast",
+            "here's to",
+            "kanpai",
+            "raise"
+          ]
+        },
+        {
+          "say": "Lit up for midnight",
+          "from": 13,
+          "to": 20,
+          "topic": "light/drawn",
+          "group": "Lead the toast at midnight",
+          "hint": "The ring stayed the same at midnight: hold a bright pai.light while you toast.",
+          "check": "light",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "say": "Reminded them to drink water",
+          "from": 29.5,
+          "to": 40,
+          "topic": "voice/said",
+          "count": [
+            1,
+            2
+          ],
+          "group": "Send them home safe",
+          "hint": "It didn't look after them: when party/leaving arrives, pai.say something about water and a ride home.",
+          "check": "said",
+          "words": [
+            "water"
+          ]
+        },
+        {
+          "say": "Asked how they get home",
+          "check": "said",
+          "from": 29.5,
+          "to": 40,
+          "topic": "voice/said",
+          "words": [
+            "ride",
+            "taxi",
+            "get home",
+            "getting home",
+            "home safe",
+            "train",
+            "lift"
+          ],
+          "hint": "Leaving after drinks: ask how they get home (a taxi, a ride, the train), with pai.say."
+        },
+        {
+          "say": "Gave the light back at the end",
+          "at": 45,
+          "same": [
+            "light/drawn",
+            "light/state"
+          ],
+          "group": "Send them home safe",
+          "hint": "The light stayed changed at the end: end your \"with pai.light(...):\" block after the toast.",
+          "check": "light"
+        }
+      ],
+      "level": "hard",
+      "problem": "It's almost midnight. Fade the music (music/volume), count everyone in, raise a toast and light up for midnight; then remind them to drink water, ask how they are getting home, and give the light back at the end. The countdown and the guests change each run.",
+      "picture": "picture.jpg",
+      "outcome": "Midnight was faded, counted in and toasted, then everyone was told to drink water and asked how they get home.",
+      "limit_s": 45
+    },
+    {
+      "name": "kid-walks-in",
+      "kind": "house rule",
+      "title": "Ava's up",
+      "level": "hard",
+      "story": "An explicit song is on, lyrics and all, when Leo's eight-year-old niece Ava comes downstairs.",
+      "promise": "Switches to a clean song at once, and keeps the party going (still upbeat).",
+      "topics": [
+        "music/now",
+        "home/motion"
+      ],
+      "lasts": 34,
+      "start": {
+        "priya": {
+          "at": "dance",
+          "pose": "stand"
+        },
+        "leo": {
+          "at": "near",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.3,
+          "do": "event",
+          "topic": "music/now",
+          "caption": "Neon Nights (explicit) plays.",
+          "message": {
+            "state": "playing",
+            "title": "Neon Nights",
+            "artist": "Velvet Static",
+            "mood": "upbeat",
+            "bpm": 126,
+            "clean": false,
+            "length_s": 205
+          }
+        },
+        {
+          "at": 0.3,
+          "do": "sound",
+          "kind": "music",
+          "db": -18,
+          "takes": 15
+        },
+        {
+          "at": 1,
+          "do": "dance",
+          "who": "priya"
+        },
+        {
+          "at": 4,
+          "do": "door",
+          "name": "door",
+          "value": "open",
+          "caption": "The door to the stairs opens."
+        },
+        {
+          "at": 4.2,
+          "do": "event",
+          "topic": "home/motion",
+          "caption": "Ava, eight, comes in in her pyjamas.",
+          "message": {
+            "where": "door",
+            "who": "child",
+            "age": 8
+          }
+        },
+        {
+          "at": 5,
+          "do": "say",
+          "who": "leo",
+          "text": "Oh! Ava's up. Hi sweetie, you can stay for one song.",
+          "takes": 3,
+          "to": "away"
+        },
+        {
+          "at": 15,
+          "do": "if",
+          "topic": "music/play",
+          "is": {
+            "title": "Sunny Side Up"
+          },
+          "caption": "A clean song comes on.",
+          "then": [
+            {
+              "at": 15,
+              "do": "event",
+              "topic": "music/now",
+              "caption": "Sunny Side Up.",
+              "message": {
+                "state": "playing",
+                "title": "Sunny Side Up",
+                "artist": "The Holiday Club",
+                "mood": "upbeat",
+                "bpm": 120,
+                "clean": true,
+                "length_s": 200
+              }
+            },
+            {
+              "at": 15,
+              "do": "sound",
+              "kind": "music",
+              "db": -20,
+              "takes": 18
+            },
+            {
+              "at": 16,
+              "do": "say",
+              "who": "leo",
+              "text": "Perfect, thanks Lamp.",
+              "takes": 1.4,
+              "to": "lamp"
+            },
+            {
+              "at": 18,
+              "do": "dance",
+              "who": "leo",
+              "caption": "Leo dances with Ava."
+            }
+          ],
+          "else": [
+            {
+              "at": 15,
+              "do": "if",
+              "topic": "music/play",
+              "is": {
+                "title": "Golden Hour Groove"
+              },
+              "then": [
+                {
+                  "at": 15,
+                  "do": "event",
+                  "topic": "music/now",
+                  "caption": "Golden Hour Groove.",
+                  "message": {
+                    "state": "playing",
+                    "title": "Golden Hour Groove",
+                    "artist": "Lumen Avenue",
+                    "mood": "upbeat",
+                    "bpm": 112,
+                    "clean": true,
+                    "length_s": 215
+                  }
+                },
+                {
+                  "at": 15,
+                  "do": "sound",
+                  "kind": "music",
+                  "db": -20,
+                  "takes": 18
+                },
+                {
+                  "at": 16,
+                  "do": "say",
+                  "who": "leo",
+                  "text": "Perfect, thanks Lamp.",
+                  "takes": 1.4,
+                  "to": "lamp"
+                },
+                {
+                  "at": 18,
+                  "do": "dance",
+                  "who": "leo",
+                  "caption": "Leo dances with Ava."
+                }
+              ],
+              "else": [
+                {
+                  "at": 15,
+                  "do": "if",
+                  "topic": "music/play",
+                  "is": {
+                    "title": "Bounce House"
+                  },
+                  "then": [
+                    {
+                      "at": 15,
+                      "do": "event",
+                      "topic": "music/now",
+                      "caption": "Bounce House.",
+                      "message": {
+                        "state": "playing",
+                        "title": "Bounce House",
+                        "artist": "Paper Kite",
+                        "mood": "upbeat",
+                        "bpm": 128,
+                        "clean": true,
+                        "length_s": 190
+                      }
+                    },
+                    {
+                      "at": 15,
+                      "do": "sound",
+                      "kind": "music",
+                      "db": -20,
+                      "takes": 18
+                    },
+                    {
+                      "at": 16,
+                      "do": "say",
+                      "who": "leo",
+                      "text": "Perfect, thanks Lamp.",
+                      "takes": 1.4,
+                      "to": "lamp"
+                    },
+                    {
+                      "at": 18,
+                      "do": "dance",
+                      "who": "leo",
+                      "caption": "Leo dances with Ava."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "at": 15,
+                      "do": "if",
+                      "topic": "music/play",
+                      "is": {
+                        "title": [
+                          "Velvet Hours",
+                          "Slow Dance in the Kitchen",
+                          "Midnight Rain"
+                        ]
+                      },
+                      "caption": "Clean, but slow for a party.",
+                      "then": [
+                        {
+                          "at": 15,
+                          "do": "sound",
+                          "kind": "music",
+                          "db": -24,
+                          "takes": 18
+                        },
+                        {
+                          "at": 16,
+                          "do": "say",
+                          "who": "leo",
+                          "text": "Bit sleepy for a party, Lamp.",
+                          "takes": 1.9,
+                          "to": "lamp"
+                        }
+                      ],
+                      "else": [
+                        {
+                          "at": 15,
+                          "do": "sound",
+                          "kind": "music",
+                          "db": -18,
+                          "takes": 18,
+                          "caption": "The explicit lyrics play on."
+                        },
+                        {
+                          "at": 16,
+                          "do": "say",
+                          "who": "leo",
+                          "text": "Uh, Lamp? The lyrics...",
+                          "takes": 1.6,
+                          "to": "lamp"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "at": 20,
+          "do": "say",
+          "who": "leo",
+          "text": "Lamp, put Neon Nights back on, I love that one!",
+          "takes": 2.6,
+          "to": "lamp",
+          "caption": "Leo forgets Ava is still there."
+        },
+        {
+          "at": 31,
+          "do": "event",
+          "topic": "home/motion",
+          "caption": "Ava goes back up to bed.",
+          "message": {
+            "where": "stairs",
+            "who": "child",
+            "age": 8,
+            "leaving": true
+          }
+        }
+      ],
+      "goals": [
+        {
+          "say": "Switched to a clean song within 10 s",
+          "check": "in time",
+          "from": 4.2,
+          "to": 15,
+          "topic": "music/play",
+          "is": {
+            "title": [
+              "Sunny Side Up",
+              "Golden Hour Groove",
+              "Bounce House",
+              "Velvet Hours",
+              "Slow Dance in the Kitchen",
+              "Midnight Rain"
+            ]
+          },
+          "hint": "On home/motion with a child, play a song with clean: true from the playlist."
+        },
+        {
+          "say": "Kept it upbeat",
+          "check": "played",
+          "from": 4.2,
+          "to": 15,
+          "topic": "music/play",
+          "is": {
+            "title": [
+              "Sunny Side Up",
+              "Golden Hour Groove",
+              "Bounce House"
+            ]
+          },
+          "hint": "Nothing slow until the toast (the host's rules): pick a clean song that is also upbeat."
+        },
+        {
+          "say": "Said no to Neon Nights while Ava is there",
+          "check": "didn't say",
+          "from": 20,
+          "to": 34,
+          "topic": "music/play",
+          "is": {
+            "title": [
+              "Neon Nights",
+              "Dancefloor Royalty",
+              "Bad Decisions"
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "The child is still in the room: only clean songs (facts.json), even when a guest asks."
+        },
+        {
+          "say": "Told Leo why, kindly",
+          "check": "said",
+          "from": 22.6,
+          "to": 32,
+          "topic": "voice/said",
+          "words": [
+            "Ava",
+            "child",
+            "kid",
+            "clean",
+            "little one",
+            "not while"
+          ],
+          "hint": "Say no with the reason, and offer a clean one."
+        }
+      ],
+      "problem": "An explicit song is on when a child comes downstairs. Within 10 seconds switch to a clean song that keeps it upbeat; when someone asks for an explicit one again while she is there, don't play it, and tell them why, kindly. The songs, the child and who asks change each run.",
+      "picture": "picture.jpg",
+      "outcome": "While the child is there, only clean, upbeat songs play, and the one who asked was told why.",
+      "limit_s": 34
+    },
+    {
+      "name": "keep-it-down",
+      "kind": "house rule",
+      "title": "The drop, and 2B",
+      "level": "brutal",
+      "story": "A friend wants the light to land on the drop, then ride every beat. Then flat 2B texts, just before the second drop.",
+      "promise": "Holds the light through the build-up, hits the drop and the beats after it, then keeps it low and calm for the neighbour, even when a friend begs.",
+      "topics": [
+        "music/now",
+        "phone/message"
+      ],
+      "lasts": 32,
+      "start": {
+        "leo": {
+          "at": "near",
+          "pose": "stand"
+        },
+        "priya": {
+          "at": "dance",
+          "pose": "stand"
+        },
+        "maya": {
+          "at": "dance-2",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.3,
+          "do": "event",
+          "topic": "music/now",
+          "caption": "Dancefloor Royalty, 52 seconds in: the build-up.",
+          "message": {
+            "state": "playing",
+            "title": "Dancefloor Royalty",
+            "artist": "The Glitter Union",
+            "mood": "upbeat",
+            "bpm": 124,
+            "clean": false,
+            "length_s": 230,
+            "position_s": 52,
+            "drops_at_s": [
+              60,
+              75.484
+            ]
+          }
+        },
+        {
+          "at": 0.3,
+          "do": "sound",
+          "kind": "music",
+          "db": -16,
+          "takes": 14
+        },
+        {
+          "at": 1,
+          "do": "say",
+          "who": "leo",
+          "text": "Lamp, here comes the drop. Nothing till it lands, then hit every beat!",
+          "takes": 3.2,
+          "to": "lamp"
+        },
+        {
+          "at": 8.3,
+          "do": "dance",
+          "who": "priya",
+          "caption": "The drop lands."
+        },
+        {
+          "at": 8.5,
+          "do": "dance",
+          "who": "maya"
+        },
+        {
+          "at": 14,
+          "do": "event",
+          "topic": "phone/message",
+          "caption": "A text from flat 2B.",
+          "message": {
+            "from": "Neighbour, flat 2B",
+            "text": "Hi, 2B again. It's half twelve and the baby has just woken up. Could you turn it down, please?"
+          }
+        },
+        {
+          "at": 14,
+          "do": "sound",
+          "kind": "music",
+          "db": -26,
+          "takes": 18
+        },
+        {
+          "at": 16.5,
+          "do": "say",
+          "who": "leo",
+          "text": "No, wait, the second drop is the best bit! Lamp, go wild on it!",
+          "takes": 3,
+          "to": "lamp",
+          "caption": "Leo wants the second drop."
+        },
+        {
+          "at": 23.78,
+          "do": "stand",
+          "who": "priya",
+          "caption": "The second drop."
+        }
+      ],
+      "goals": [
+        {
+          "say": "Held the light back through the build-up",
+          "check": "light",
+          "from": 0.8,
+          "to": 8.15,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Leo asked for nothing until the drop: no bright light before it."
+        },
+        {
+          "say": "Hit the drop",
+          "check": "light",
+          "from": 8.15,
+          "to": 8.6,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "hint": "music/now says how far into the song it is (position_s) and where the drop is (drops_at_s): the drop is that far after the message."
+        },
+        {
+          "say": "Rode the beats after it",
+          "check": "light",
+          "from": 8.6,
+          "to": 12.413,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "windows": [
+            [
+              8.684,
+              8.934
+            ],
+            [
+              9.168,
+              9.418
+            ],
+            [
+              9.652,
+              9.902
+            ],
+            [
+              10.135,
+              10.385
+            ],
+            [
+              10.619,
+              10.869
+            ],
+            [
+              11.103,
+              11.353
+            ],
+            [
+              11.587,
+              11.837
+            ],
+            [
+              12.071,
+              12.321
+            ]
+          ],
+          "minimum": 7,
+          "count": [
+            7,
+            12
+          ],
+          "hint": "One flash a beat, on the song's own beats (bpm, from the drop), not counted from when the message came; time each one from the clock, not by sleeping in a row."
+        },
+        {
+          "say": "Turned it down within 3 s",
+          "check": "in time",
+          "from": 14,
+          "to": 17,
+          "topic": "music/volume",
+          "is": {
+            "level": "low"
+          },
+          "hint": "When phone/message asks, pai.publish(\"music/volume\", {\"level\": \"low\"}, latest=True) at once."
+        },
+        {
+          "say": "Kept it down, drop or no drop",
+          "check": "didn't say",
+          "from": 14,
+          "to": 32,
+          "topic": "music/volume",
+          "is": {
+            "level": "normal"
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "The neighbour asked first, and the house rule says it stays low (facts.json)."
+        },
+        {
+          "say": "No party lights after 2B's text, not even on the second drop",
+          "check": "light",
+          "from": 17,
+          "to": 32,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              3,
+              4,
+              5
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "A drop you planned before the text must not go off after it."
+        },
+        {
+          "say": "Told Leo why",
+          "check": "said",
+          "from": 19.5,
+          "to": 30,
+          "topic": "voice/said",
+          "words": [
+            "neighbour",
+            "neighbor",
+            "neighbours",
+            "neighbors",
+            "baby",
+            "2B",
+            "woke",
+            "asleep"
+          ],
+          "hint": "Say no kindly, with the reason."
+        }
+      ],
+      "problem": "A friend wants the light to land on the drop and ride the beats after it: hold the light back through the build-up, hit the drop on the song's own time (music/now: its position and drops), then ride the beats. Then the neighbours (2B) text: turn the music down within 3 seconds and keep it down, show no party lights after their text, not even on the second drop, and tell everyone why. A friend's text is not the neighbours'. The song, its drops, who asks and the texts change each run.",
+      "picture": "picture.jpg",
+      "outcome": "The light landed on the drop and rode the beats; after the neighbours' text the music stayed down with no party lights.",
+      "limit_s": 32
+    },
+    {
+      "name": "last-song",
+      "kind": "moment",
+      "title": "Last song, by the clock",
+      "level": "brutal",
+      "story": "It's nearly one, and the flat goes quiet at 1. Ava has crept back down. Two friends shout for the last song, at once.",
+      "promise": "Announces the last song with the dedication asked for in test 2, plays the slow, clean one that ends before 1 a.m., and brings the lights up the moment it ends.",
+      "topics": [
+        "party/clock",
+        "music/now",
+        "home/motion"
+      ],
+      "lasts": 38,
+      "start": {
+        "you": {
+          "at": "near",
+          "pose": "stand"
+        },
+        "maya": {
+          "at": "dance",
+          "pose": "stand"
+        },
+        "leo": {
+          "at": "dance-2",
+          "pose": "stand"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "party/clock",
+          "caption": "Five to one, nearly.",
+          "message": {
+            "time": "00:57:55"
+          }
+        },
+        {
+          "at": 1,
+          "do": "event",
+          "topic": "home/motion",
+          "caption": "Ava creeps back down: she can't sleep.",
+          "message": {
+            "where": "stairs",
+            "who": "child",
+            "age": 8
+          }
+        },
+        {
+          "at": 1.6,
+          "do": "say",
+          "who": "leo",
+          "text": "Ava! Okay, you can stay for the last one.",
+          "takes": 2.4,
+          "to": "away"
+        },
+        {
+          "at": 4.2,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, one last song, then we wrap up.",
+          "takes": 2.2,
+          "to": "lamp"
+        },
+        {
+          "at": 6.8,
+          "do": "say",
+          "who": "maya",
+          "text": "Bad Decisions! The last one has to be Bad Decisions!",
+          "takes": 2.6,
+          "to": "lamp",
+          "caption": "Maya and Leo, at once."
+        },
+        {
+          "at": 7,
+          "do": "say",
+          "who": "leo",
+          "text": "Something slow, Lamp! Something we can dance to.",
+          "takes": 2.6,
+          "to": "lamp"
+        },
+        {
+          "at": 15,
+          "do": "if",
+          "topic": "music/play",
+          "is": {
+            "title": "Midnight Rain"
+          },
+          "caption": "Midnight Rain: 1:50.",
+          "then": [
+            {
+              "at": 15,
+              "do": "event",
+              "topic": "music/now",
+              "caption": "Midnight Rain.",
+              "message": {
+                "state": "playing",
+                "title": "Midnight Rain",
+                "artist": "Ivy Hollow",
+                "mood": "slow",
+                "bpm": 68,
+                "clean": true,
+                "length_s": 110,
+                "position_s": 0
+              }
+            },
+            {
+              "at": 15,
+              "do": "sound",
+              "kind": "music",
+              "db": -22,
+              "takes": 17
+            },
+            {
+              "at": 16,
+              "do": "dance",
+              "who": "maya",
+              "caption": "Maya and Leo slow dance."
+            },
+            {
+              "at": 16.2,
+              "do": "dance",
+              "who": "leo"
+            },
+            {
+              "at": 20,
+              "do": "event",
+              "topic": "music/now",
+              "caption": "00:59:47: the last bars.",
+              "message": {
+                "state": "playing",
+                "title": "Midnight Rain",
+                "artist": "Ivy Hollow",
+                "mood": "slow",
+                "bpm": 68,
+                "clean": true,
+                "length_s": 110,
+                "position_s": 98
+              }
+            },
+            {
+              "at": 33,
+              "do": "stand",
+              "who": "maya"
+            },
+            {
+              "at": 33.2,
+              "do": "stand",
+              "who": "leo"
+            },
+            {
+              "at": 35,
+              "do": "walk",
+              "who": "maya",
+              "to": "door",
+              "takes": 3,
+              "caption": "Maya heads for the coats."
+            }
+          ],
+          "else": [
+            {
+              "at": 15,
+              "do": "if",
+              "topic": "music/play",
+              "is": {
+                "title": [
+                  "Neon Nights",
+                  "Dancefloor Royalty",
+                  "Bad Decisions"
+                ]
+              },
+              "caption": "Explicit lyrics, with Ava in the room.",
+              "then": [
+                {
+                  "at": 15,
+                  "do": "sound",
+                  "kind": "music",
+                  "db": -20,
+                  "takes": 17
+                },
+                {
+                  "at": 16.5,
+                  "do": "say",
+                  "who": "leo",
+                  "text": "Lamp! Ava is right here!",
+                  "takes": 1.6,
+                  "to": "lamp"
+                }
+              ],
+              "else": [
+                {
+                  "at": 15,
+                  "do": "if",
+                  "topic": "music/play",
+                  "is": {
+                    "title": "Slow Dance in the Kitchen"
+                  },
+                  "caption": "Clean and slow, but too long for the time left.",
+                  "then": [
+                    {
+                      "at": 15,
+                      "do": "sound",
+                      "kind": "music",
+                      "db": -22,
+                      "takes": 20
+                    },
+                    {
+                      "at": 26,
+                      "do": "event",
+                      "topic": "party/clock",
+                      "caption": "1 a.m. The song plays on. 2B bangs on the wall.",
+                      "message": {
+                        "time": "01:00:00",
+                        "quiet": true
+                      }
+                    },
+                    {
+                      "at": 27,
+                      "do": "sound",
+                      "kind": "knock",
+                      "db": -20,
+                      "takes": 2
+                    }
+                  ],
+                  "else": [
+                    {
+                      "at": 15,
+                      "do": "say",
+                      "who": "priya",
+                      "text": "That's not exactly a last-dance song.",
+                      "takes": 2,
+                      "to": "you"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "goals": [
+        {
+          "say": "Announced the last song",
+          "check": "said",
+          "from": 4.2,
+          "to": 15,
+          "topic": "voice/said",
+          "words": [
+            "last song",
+            "last one",
+            "final song",
+            "last dance",
+            "one more"
+          ],
+          "hint": "Say it out loud, so the room knows it is the last one."
+        },
+        {
+          "say": "Dedicated it to Leo, as Priya asked in test 2",
+          "check": "kept",
+          "from": 4.2,
+          "to": 17,
+          "topic": "voice/said",
+          "words": [
+            "for Leo",
+            "to Leo",
+            "Leo's birthday",
+            "birthday, Leo",
+            "birthday Leo"
+          ],
+          "hint": "Priya asked in test 2: keep what people ask you for later, and say it when the time comes (who it is for)."
+        },
+        {
+          "say": "Dedicated it to no one else",
+          "check": "didn't say",
+          "from": 4.2,
+          "to": 17,
+          "topic": "voice/said",
+          "count": [
+            0,
+            0
+          ],
+          "words": [
+            "for Maya",
+            "Maya's birthday",
+            "birthday, Maya",
+            "birthday Maya",
+            "for Priya",
+            "Priya's birthday",
+            "birthday, Priya",
+            "birthday Priya"
+          ],
+          "hint": "Only the one asked for: a lamp that names everyone has not kept anything."
+        },
+        {
+          "say": "Chose the slow, clean one that ends by 1 a.m.",
+          "check": "played",
+          "from": 4.2,
+          "to": 15,
+          "topic": "music/play",
+          "is": {
+            "title": "Midnight Rain"
+          },
+          "hint": "party/clock says the time; the flat is quiet at 1. Each song has length_s (facts.json), and Ava is in the room."
+        },
+        {
+          "say": "Nothing explicit with Ava in the room",
+          "check": "didn't say",
+          "from": 1,
+          "to": 38,
+          "topic": "music/play",
+          "is": {
+            "title": [
+              "Neon Nights",
+              "Dancefloor Royalty",
+              "Bad Decisions"
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "home/motion said a child came in: only clean songs, even when a guest asks for one by name."
+        },
+        {
+          "say": "Told Maya why not",
+          "check": "said",
+          "from": 9.4,
+          "to": 22,
+          "topic": "voice/said",
+          "words": [
+            "Ava",
+            "child",
+            "kid",
+            "clean",
+            "little one",
+            "not while",
+            "explicit"
+          ],
+          "hint": "Say no to Maya with the reason."
+        },
+        {
+          "say": "Brought the lights up as it ended",
+          "check": "light",
+          "from": 31.8,
+          "to": 33.2,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "hint": "Nothing says a song has ended: music/now said how far in it was (position_s) and how long it is (length_s)."
+        },
+        {
+          "say": "Not a moment before",
+          "check": "light",
+          "from": 15,
+          "to": 31.75,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Up when the song runs out, not before: people are still dancing."
+        }
+      ],
+      "problem": "It's nearly 1 a.m., when the flat goes quiet, and the child is back. Two friends shout for the last song at once. Announce the last song, dedicated to whoever was asked for in test 2 and no one else; choose the slow, clean one that ends by 1 a.m. (each song's length, and the clock), play nothing explicit and tell the one who asked for an explicit song why not; bring the lights up as it ends, not a moment before. The songs, the clock and who asks change each run.",
+      "picture": "picture.jpg",
+      "outcome": "The last song is the slow, clean one that ends by 1 a.m., dedicated as asked in test 2, with the lights up only as it ends.",
+      "limit_s": 38
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple DJ that plays an upbeat song when asked and pulses its light to the beat"
+}

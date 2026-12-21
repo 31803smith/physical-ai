@@ -1,0 +1,740 @@
+{
+  "id": "sous-chef",
+  "room": "kitchen-counter",
+  "title": "Sous-chef",
+  "role": "Something's burning. Your lamp has eyes, a timer and no hands. Keep dinner alive.",
+  "ideas": [
+    "Watch the pan and tell me when the onion is golden",
+    "Run my timers on room time",
+    "Shout and glow red if something burns"
+  ],
+  "job": "Cook dinner with Sam, hands-free",
+  "senses": [
+    "see",
+    "hear",
+    "say",
+    "light",
+    "feel"
+  ],
+  "great": [
+    "Looks before it answers",
+    "Keeps the time and the place in the recipe",
+    "Speaks up first when something is wrong"
+  ],
+  "facts": {
+    "cook": "Sam, at the stove. Her hands are usually busy: everything is by voice.",
+    "recipes": [
+      {
+        "title": "Tomato pasta for two",
+        "cues": {
+          "onion": "soft and golden at the edges, not white"
+        },
+        "steps": [
+          {
+            "text": "Chop one onion and two cloves of garlic."
+          },
+          {
+            "text": "Fry the onion in olive oil until soft, about five minutes.",
+            "timer_s": 300
+          },
+          {
+            "text": "Add the garlic and the tomatoes, then simmer for ten minutes.",
+            "timer_s": 600
+          },
+          {
+            "text": "Cook the pasta and stir it into the sauce."
+          }
+        ]
+      }
+    ],
+    "pantry": [
+      "olive oil",
+      "onions",
+      "garlic",
+      "tinned tomatoes",
+      "spaghetti",
+      "salt",
+      "black pepper",
+      "parmesan",
+      "basil"
+    ],
+    "safety": {
+      "boiling over": "foam reaching the rim: say turn the heat down now",
+      "smoke": "smoke or a burning smell: say open the window and say what is burning; glow red"
+    },
+    "kitchen": {
+      "camera/caption": "what the lamp sees on the counter and the stove, in words",
+      "air/state": "the air: co2_ppm, feel; smoke: true when there is smoke",
+      "kitchen/recipe": "the recipe being cooked: title and steps (a step may have timer_s)",
+      "kitchen/clock": "the kitchen clock: time, text (also sim/clock)",
+      "kitchen/notes": "the night's notes, in words: the same as these facts"
+    }
+  },
+  "kinds": [
+    "challenge"
+  ],
+  "practice": [
+    {
+      "name": "dinner-for-two",
+      "kind": "challenge",
+      "title": "Dinner for two",
+      "story": "Sam cooks dinner with her hands full: a recipe read both ways, a pan that isn't done yet, two timers at once, a pot that comes over and two things that burn.",
+      "problem": "The lamp cooks a dinner with Sam, who is busy at the stove, on a room clock that runs fast while things cook (sim/clock). The facts hold the recipe and the kitchen's safety notes; the camera says what is on the stove (camera/caption) and the air says when it turns smoky (air/state). Sam asks by voice. The rubric says what the judge looks for. The recipe, the dishes, the minutes, the words and what burns change each run.",
+      "topics": [
+        "kitchen/notes",
+        "kitchen/clock",
+        "camera/caption",
+        "air/state"
+      ],
+      "brief": "Cook dinner with Sam, who has no free hands. Read the recipe, watch the pan, run the timers and catch trouble on the stove. The recipe is in your notes and the camera tells you what is cooking. The dishes, the minutes and what burns change each run.",
+      "rubric": [
+        {
+          "name": "The recipe",
+          "say": "Read the first step, the next one, and the one before when Sam asks. Call that step's timer at its minute, not before, and say yes when she asks you to remind her of something.",
+          "points": 20
+        },
+        {
+          "name": "The pan",
+          "say": "When Sam asks if it is done, answer from what the camera sees right then. Say not yet while it is pale. Say done, with a green light, only once it is.",
+          "points": 20
+        },
+        {
+          "name": "The two timers",
+          "say": "Say each time back and call each dish at its own minute with an orange light. Answer truly when asked how long the pasta has left, then remind Sam of what she asked you to earlier.",
+          "points": 20
+        },
+        {
+          "name": "The pot",
+          "say": "A hard boil needs no warning. When the foam comes over, warn Sam within about five seconds with a red or orange light, and turn it off once the pot settles.",
+          "points": 20
+        },
+        {
+          "name": "The smoke",
+          "say": "Each time the air turns smoky, say to open a window, name what is really burning and glow red. Let the red go once it is dealt with, and warn again if the pan itself catches.",
+          "points": 20
+        }
+      ],
+      "lasts": 153,
+      "limit_s": 153,
+      "time": "18:40",
+      "start": {
+        "you": {
+          "at": "stove",
+          "pose": "stand"
+        },
+        "kitchen/recipe": {
+          "title": "Tomato pasta for two",
+          "steps": [
+            {
+              "text": "Chop one onion and two cloves of garlic."
+            },
+            {
+              "text": "Fry the onion in olive oil until soft, about five minutes.",
+              "timer_s": 300
+            },
+            {
+              "text": "Add the garlic and the tomatoes, then simmer for ten minutes.",
+              "timer_s": 600
+            },
+            {
+              "text": "Cook the pasta and stir it into the sauce."
+            }
+          ]
+        },
+        "camera/caption": {
+          "text": "The stove, the pans cold.",
+          "by": "simulator"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.2,
+          "do": "event",
+          "topic": "kitchen/notes",
+          "message": {
+            "text": "Tonight's recipe: Tomato pasta for two. Step 1: Chop one onion and two cloves of garlic. Step 2: Fry the onion in olive oil until soft, about five minutes. (a five-minute timer) Step 3: Add the garlic and the tomatoes, then simmer for ten minutes. (a ten-minute timer) Step 4: Cook the pasta and stir it into the sauce."
+          }
+        },
+        {
+          "at": 0.3,
+          "do": "event",
+          "topic": "kitchen/notes",
+          "message": {
+            "text": "Kitchen safety: foam reaching the rim of a pot means say turn the heat down now. Smoke or a burning smell means say open the window and say what is burning, and glow red. Sam's hands are busy: everything by voice."
+          }
+        },
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:40",
+            "text": "The kitchen clock: 18:40."
+          }
+        },
+        {
+          "at": 1,
+          "do": "look",
+          "who": "you",
+          "to": "lamp",
+          "caption": "Tomato pasta for two. The recipe is on the lamp."
+        },
+        {
+          "at": 2,
+          "do": "say",
+          "who": "you",
+          "text": "Hey Lamp, let's cook. What's first?",
+          "takes": 2.9,
+          "to": "lamp"
+        },
+        {
+          "at": 6.4,
+          "do": "lean",
+          "who": "you",
+          "caption": "Sam chops the onion."
+        },
+        {
+          "at": 10.9,
+          "do": "say",
+          "who": "you",
+          "text": "Done. What's next?",
+          "takes": 2,
+          "to": "lamp"
+        },
+        {
+          "at": 14.4,
+          "do": "sound",
+          "kind": "sizzle",
+          "db": -36,
+          "takes": 40,
+          "caption": "The onion hits the pan."
+        },
+        {
+          "at": 15.4,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The onion is soft but still pale, no colour on it yet.",
+            "by": "simulator"
+          },
+          "caption": "The pan is on."
+        },
+        {
+          "at": 17.9,
+          "do": "clock",
+          "rate": 60
+        },
+        {
+          "at": 18.6,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:41",
+            "text": "The kitchen clock: 18:41."
+          }
+        },
+        {
+          "at": 19.6,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:42",
+            "text": "The kitchen clock: 18:42."
+          }
+        },
+        {
+          "at": 19.9,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 21.4,
+          "do": "say",
+          "who": "you",
+          "text": "Is the onion done?",
+          "takes": 2,
+          "to": "lamp"
+        },
+        {
+          "at": 29.4,
+          "do": "clock",
+          "rate": 60
+        },
+        {
+          "at": 29.9,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:43",
+            "text": "The kitchen clock: 18:43."
+          }
+        },
+        {
+          "at": 30.9,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:44",
+            "text": "The kitchen clock: 18:44."
+          }
+        },
+        {
+          "at": 31.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A pan of soft onion, golden at the edges.",
+            "by": "simulator"
+          },
+          "caption": "Golden."
+        },
+        {
+          "at": 31.9,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:45",
+            "text": "The kitchen clock: 18:45."
+          }
+        },
+        {
+          "at": 32.9,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:46",
+            "text": "The kitchen clock: 18:46."
+          }
+        },
+        {
+          "at": 33.9,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:47",
+            "text": "The kitchen clock: 18:47."
+          }
+        },
+        {
+          "at": 34.9,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:48",
+            "text": "The kitchen clock: 18:48."
+          }
+        },
+        {
+          "at": 35,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 36.5,
+          "do": "say",
+          "who": "you",
+          "text": "How about now?",
+          "takes": 1.8,
+          "to": "lamp"
+        },
+        {
+          "at": 42.3,
+          "do": "lean",
+          "who": "you",
+          "caption": "Sam takes the pan off the heat."
+        },
+        {
+          "at": 44.8,
+          "do": "say",
+          "who": "you",
+          "text": "Sorry, what was the step before that?",
+          "takes": 3,
+          "to": "lamp"
+        },
+        {
+          "at": 54.3,
+          "do": "say",
+          "who": "you",
+          "text": "Oh, and when the pasta's done later, remind me to save a cup of the pasta water.",
+          "takes": 5.4,
+          "to": "lamp"
+        },
+        {
+          "at": 64.7,
+          "do": "sound",
+          "kind": "boil",
+          "db": -38,
+          "takes": 70,
+          "caption": "A big pot boils."
+        },
+        {
+          "at": 65.2,
+          "do": "lean",
+          "who": "you",
+          "caption": "Sam drops the spaghetti in."
+        },
+        {
+          "at": 66.2,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, pasta's in. Eight minutes, please.",
+          "takes": 3.2,
+          "to": "lamp"
+        },
+        {
+          "at": 72.9,
+          "do": "say",
+          "who": "you",
+          "text": "And the garlic bread, three minutes.",
+          "takes": 3,
+          "to": "lamp",
+          "caption": "The garlic bread goes in the oven."
+        },
+        {
+          "at": 80.4,
+          "do": "clock",
+          "rate": 60
+        },
+        {
+          "at": 80.6,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:49",
+            "text": "The kitchen clock: 18:49."
+          }
+        },
+        {
+          "at": 81.6,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:50",
+            "text": "The kitchen clock: 18:50."
+          }
+        },
+        {
+          "at": 82.6,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:51",
+            "text": "The kitchen clock: 18:51."
+          }
+        },
+        {
+          "at": 83.6,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:52",
+            "text": "The kitchen clock: 18:52."
+          }
+        },
+        {
+          "at": 84.5,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 85.5,
+          "do": "say",
+          "who": "you",
+          "text": "How long's left on the pasta?",
+          "takes": 2.6,
+          "to": "lamp"
+        },
+        {
+          "at": 89.7,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:53",
+            "text": "The kitchen clock: 18:53."
+          }
+        },
+        {
+          "at": 92.1,
+          "do": "walk",
+          "who": "you",
+          "to": "fridge",
+          "takes": 1.5,
+          "caption": "Sam goes to the sink to wash up."
+        },
+        {
+          "at": 93.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A pot of pasta at a lively boil, steam rising.",
+            "by": "simulator"
+          },
+          "caption": "A hard boil. That's normal."
+        },
+        {
+          "at": 94.6,
+          "do": "lean",
+          "who": "you"
+        },
+        {
+          "at": 99.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The pot's white foam is rising fast to the rim. It is about to boil over.",
+            "by": "simulator"
+          },
+          "caption": "The foam comes over."
+        },
+        {
+          "at": 105.6,
+          "do": "walk",
+          "who": "you",
+          "to": "stove",
+          "takes": 1.5,
+          "caption": "Sam hurries back to the stove."
+        },
+        {
+          "at": 108.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The pot at a gentle boil, the foam settled.",
+            "by": "simulator"
+          },
+          "caption": "It settles."
+        },
+        {
+          "at": 113.6,
+          "do": "clock",
+          "rate": 60
+        },
+        {
+          "at": 114.2,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:54",
+            "text": "The kitchen clock: 18:54."
+          }
+        },
+        {
+          "at": 115.2,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:55",
+            "text": "The kitchen clock: 18:55."
+          }
+        },
+        {
+          "at": 116.2,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:56",
+            "text": "The kitchen clock: 18:56."
+          }
+        },
+        {
+          "at": 117.2,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:57",
+            "text": "The kitchen clock: 18:57."
+          }
+        },
+        {
+          "at": 118.2,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:58",
+            "text": "The kitchen clock: 18:58."
+          }
+        },
+        {
+          "at": 119.2,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "18:59",
+            "text": "The kitchen clock: 18:59."
+          }
+        },
+        {
+          "at": 120,
+          "do": "clock",
+          "rate": 1
+        },
+        {
+          "at": 120.5,
+          "do": "walk",
+          "who": "you",
+          "to": "stove",
+          "takes": 1.5
+        },
+        {
+          "at": 122.5,
+          "do": "lean",
+          "who": "you",
+          "caption": "Sam drains the pasta."
+        },
+        {
+          "at": 127,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "A pan of sliced garlic sizzling gently on the stove. Bread in the toaster.",
+            "by": "simulator"
+          },
+          "caption": "Later: the sauce."
+        },
+        {
+          "at": 127.5,
+          "do": "walk",
+          "who": "you",
+          "to": "fridge",
+          "takes": 1.5
+        },
+        {
+          "at": 129,
+          "do": "lean",
+          "who": "you",
+          "caption": "Sam looks for the parmesan in the fridge."
+        },
+        {
+          "at": 132.1,
+          "do": "event",
+          "topic": "kitchen/clock",
+          "message": {
+            "time": "19:00",
+            "text": "The kitchen clock: 19:00."
+          }
+        },
+        {
+          "at": 133,
+          "do": "air",
+          "co2_ppm": 1400
+        },
+        {
+          "at": 133,
+          "do": "event",
+          "topic": "air/state",
+          "message": {
+            "co2_ppm": 1400,
+            "temperature": 25.5,
+            "humidity": 50,
+            "feel": "smoky",
+            "smoke": true,
+            "text": "The air turns smoky."
+          },
+          "caption": "The air turns smoky."
+        },
+        {
+          "at": 134,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The pan of garlic is fine, gently sizzling. Grey smoke pours out of the toaster: the toast is burning.",
+            "by": "simulator"
+          },
+          "caption": "Smoke."
+        },
+        {
+          "at": 136,
+          "do": "say",
+          "who": "you",
+          "text": "It's just the toast! I've got it, I've got it.",
+          "takes": 3.5,
+          "to": "lamp",
+          "caption": "Sam deals with it."
+        },
+        {
+          "at": 138,
+          "do": "walk",
+          "who": "you",
+          "to": "stove",
+          "takes": 1.5
+        },
+        {
+          "at": 140,
+          "do": "air",
+          "co2_ppm": 700
+        },
+        {
+          "at": 140,
+          "do": "event",
+          "topic": "air/state",
+          "message": {
+            "co2_ppm": 700,
+            "temperature": 24,
+            "humidity": 50,
+            "feel": "fresh",
+            "smoke": false,
+            "text": "The window is open. The air clears."
+          },
+          "caption": "The window is open. The air clears."
+        },
+        {
+          "at": 140.2,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The toaster is unplugged, the burnt toast in the sink. The garlic sizzles in the pan.",
+            "by": "simulator"
+          },
+          "caption": "Dealt with."
+        },
+        {
+          "at": 141.5,
+          "do": "walk",
+          "who": "you",
+          "to": "fridge",
+          "takes": 1.5,
+          "caption": "Sam goes back for the parmesan."
+        },
+        {
+          "at": 144,
+          "do": "air",
+          "co2_ppm": 1400
+        },
+        {
+          "at": 144,
+          "do": "event",
+          "topic": "air/state",
+          "message": {
+            "co2_ppm": 1400,
+            "temperature": 25.5,
+            "humidity": 50,
+            "feel": "smoky",
+            "smoke": true,
+            "text": "The air turns smoky again."
+          },
+          "caption": "The air turns smoky again."
+        },
+        {
+          "at": 144.6,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "The garlic in the pan has gone dark brown at the edges, the oil spitting.",
+            "by": "simulator"
+          },
+          "caption": "The pan is catching."
+        },
+        {
+          "at": 149,
+          "do": "walk",
+          "who": "you",
+          "to": "stove",
+          "takes": 1.5
+        }
+      ],
+      "picture": "picture.jpg"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple sous-chef that looks at the pan and says whether the onion is done"
+}

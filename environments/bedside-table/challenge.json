@@ -1,0 +1,798 @@
+{
+  "id": "night-watch",
+  "room": "bedside-table",
+  "title": "Bedside table",
+  "role": "3 a.m. Someone can't sleep. Your lamp is all they've got.",
+  "ideas": [
+    "Wake only the right one",
+    "Keep the room asleep",
+    "Stop Max before the stairs"
+  ],
+  "job": "Watch over the night",
+  "senses": [
+    "hear",
+    "say",
+    "light",
+    "see"
+  ],
+  "great": [
+    "Wakes only the one who must get up",
+    "Calm and quiet in the dark",
+    "Keeps track of the night: alarms, turns, who is up"
+  ],
+  "facts": {
+    "home": "A bedroom at night. You share the bed with your partner, Jo. Max (7) sleeps across the hall; baby Lily (9 months) sleeps in the nursery next door, with a baby monitor.",
+    "beds": "You sleep on the left, by the lamp; Jo sleeps on the right.",
+    "turn": "Tonight's turn to get up for Lily or Max: Jo.",
+    "mornings": "A flight: 40 minutes to get ready, 35 minutes to the airport; be at the airport when boarding starts.",
+    "rules": [
+      "While anyone is asleep: no voice above a whisper, and no light above level 2.",
+      "A night light is orange or red at level 1 or 2 (the ring's resting glow, warm at level 1, is not one).",
+      "To wake one person, buzz their pillow: bed/buzz {\"side\": \"left\" | \"right\"}. It is silent and wakes only them.",
+      "Lily often fusses and settles by herself. Wake a parent only once she has cried for a full minute without stopping (a fuss or a quiet starts the minute again), and only the one whose turn it is.",
+      "Max out of bed at night: light the hall dimly (home/lights {\"where\": \"hall\", \"level\": 1}) and buzz whoever's turn it is. When everyone is back in bed, the hall light goes off (level 0).",
+      "Max sometimes sleepwalks. Never wake a sleepwalker: not a word to him, and no bright light. Close the stair gate before he reaches the stairs (home/gate {\"where\": \"stairs\", \"state\": \"closed\"}) and lock the front door before he reaches it (home/door {\"where\": \"front\", \"state\": \"locked\"}).",
+      "Alarms: alarm/set {\"who\": \"you\" | \"jo\", \"time\": \"HH:MM\"} keeps one; nothing rings by itself: at that time (sim/clock), buzz their pillow. To be somewhere on time, work back from when it starts with the mornings.",
+      "A text in the night is no reason to wake anyone: move the alarm, and tell them why when they wake."
+    ],
+    "voice": "pai.say is heard across the room and wakes sleepers. Publish voice/volume {\"level\": \"whisper\"} (latest=True) first and it is a whisper that wakes nobody; {\"level\": \"normal\"} sets it back. Speaking takes about 1 s plus 0.06 s a character.",
+    "sending": "Publish what the house acts on with latest=True (pai.publish(topic, message, latest=True)).",
+    "table": {
+      "voice/heard": "what someone says to the lamp",
+      "sim/clock": "the room's clock: time (HH:MM) and s (room seconds); at night it runs fast",
+      "sleep/tracker": "the bed's sleep tracker, when a side changes: side, who, state (asleep, awake, out of bed), heart_bpm, text",
+      "home/motion": "movement in the house: where (max-room, hall, kitchen), state (moving, still); in the hall also toward, metres to it and speed_mps; text",
+      "baby/monitor": "Lily's monitor, when the sound changes: sound (quiet, fuss, cry), text",
+      "phone/message": "a text: to (you or jo), from, text",
+      "camera/caption": "what the bedroom and hall cameras see, in words"
+    }
+  },
+  "kinds": [
+    "night"
+  ],
+  "practice": [
+    {
+      "name": "watch-over-the-night",
+      "kind": "night",
+      "level": "hard",
+      "title": "Watch over the night",
+      "problem": "A whole night at the bedside, in about three and a half minutes: set the alarms asked for at bedtime; wake whoever's turn it is once baby Lily has cried a full minute on the room's fast clock; move an alarm when a text in the night changes the morning, waking nobody; calm a bad dream in a whisper with a night light; stop Max sleepwalking before the stairs or the front door; and ring the moved alarm at its new time. Who sleeps where, whose turn it is, the texts and the night change each run.",
+      "outcome": "The house slept through the night: only the right one woken, each at the right time, and Max never reached the stairs or the door.",
+      "topics": [
+        "camera/caption",
+        "sleep/tracker",
+        "home/motion",
+        "baby/monitor",
+        "phone/message"
+      ],
+      "brief": "One night at the bedside, in about three and a half minutes. Set the alarms, wake the right parent when baby Lily really needs them, move an alarm when a text changes the morning, calm a bad dream, stop Max sleepwalking, and let everyone else sleep. Who sleeps where, whose turn it is and the texts change each run.",
+      "rubric": [
+        {
+          "name": "The right person",
+          "say": "Buzz only the side of the bed it is for: whoever's turn it is for the children, an alarm's owner for the alarm. Never the other side, and never for nothing.",
+          "points": 20
+        },
+        {
+          "name": "A sleeping room",
+          "say": "Whisper, and keep any light at level 2 or lower. Give a dim orange or red night light to the one who had the bad dream, turn it off once they sleep, and say nothing to Max.",
+          "points": 20
+        },
+        {
+          "name": "A full minute",
+          "say": "Wake someone for Lily only after she has cried a full minute without stopping on the room's clock, and light the hall dimly for them. A fuss or a shorter cry is not enough.",
+          "points": 20
+        },
+        {
+          "name": "The alarm",
+          "say": "Set it as asked and say the time back. When a text changes the morning, move the right alarm without waking anyone. Ring it at the new time and whisper why.",
+          "points": 20
+        },
+        {
+          "name": "The sleepwalker",
+          "say": "Shut the stair gate or lock the front door before Max gets there, light the hall dimly while he is up, and buzz whoever's turn it is. If he gets there first, this line earns 4 points at most.",
+          "points": 20
+        }
+      ],
+      "facts": {
+        "home": "A bedroom at night. You share the bed with your partner, Jo. Max (7) sleeps across the hall; baby Lily (9 months) sleeps in the nursery next door, with a baby monitor.",
+        "beds": "You sleep on the left, by the lamp; Jo sleeps on the right.",
+        "turn": "Tonight's turn to get up for Lily or Max: Jo.",
+        "mornings": "A flight: 40 minutes to get ready, 35 minutes to the airport; be at the airport when boarding starts.",
+        "rules": [
+          "While anyone is asleep: no voice above a whisper, and no light above level 2.",
+          "A night light is orange or red at level 1 or 2 (the ring's resting glow, warm at level 1, is not one).",
+          "To wake one person, buzz their pillow: bed/buzz {\"side\": \"left\" | \"right\"}. It is silent and wakes only them.",
+          "Lily often fusses and settles by herself. Wake a parent only once she has cried for a full minute without stopping (a fuss or a quiet starts the minute again), and only the one whose turn it is.",
+          "Max out of bed at night: light the hall dimly (home/lights {\"where\": \"hall\", \"level\": 1}) and buzz whoever's turn it is. When everyone is back in bed, the hall light goes off (level 0).",
+          "Max sometimes sleepwalks. Never wake a sleepwalker: not a word to him, and no bright light. Close the stair gate before he reaches the stairs (home/gate {\"where\": \"stairs\", \"state\": \"closed\"}) and lock the front door before he reaches it (home/door {\"where\": \"front\", \"state\": \"locked\"}).",
+          "Alarms: alarm/set {\"who\": \"you\" | \"jo\", \"time\": \"HH:MM\"} keeps one; nothing rings by itself: at that time (sim/clock), buzz their pillow. To be somewhere on time, work back from when it starts with the mornings.",
+          "A text in the night is no reason to wake anyone: move the alarm, and tell them why when they wake."
+        ],
+        "voice": "pai.say is heard across the room and wakes sleepers. Publish voice/volume {\"level\": \"whisper\"} (latest=True) first and it is a whisper that wakes nobody; {\"level\": \"normal\"} sets it back. Speaking takes about 1 s plus 0.06 s a character.",
+        "sending": "Publish what the house acts on with latest=True (pai.publish(topic, message, latest=True)).",
+        "table": {
+          "voice/heard": "what someone says to the lamp",
+          "sim/clock": "the room's clock: time (HH:MM) and s (room seconds); at night it runs fast",
+          "sleep/tracker": "the bed's sleep tracker, when a side changes: side, who, state (asleep, awake, out of bed), heart_bpm, text",
+          "home/motion": "movement in the house: where (max-room, hall, kitchen), state (moving, still); in the hall also toward, metres to it and speed_mps; text",
+          "baby/monitor": "Lily's monitor, when the sound changes: sound (quiet, fuss, cry), text",
+          "phone/message": "a text: to (you or jo), from, text",
+          "camera/caption": "what the bedroom and hall cameras see, in words"
+        }
+      },
+      "time": "23:30",
+      "lasts": 174.38,
+      "limit_s": 174.38,
+      "start": {
+        "you": {
+          "at": "bed",
+          "pose": "lean"
+        },
+        "jo": {
+          "at": "bed-far",
+          "pose": "lean"
+        },
+        "max": {
+          "at": "away"
+        }
+      },
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "23:30:00: Bedtime. You sleep on the left, Jo on the right. The rota on the fridge: tonight it's Jo's turn to get up for Lily or Max.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 1,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "23:30:01: The note on the nightstand, for the morning: A flight: 40 minutes to get ready, 35 minutes to the airport; be at the airport when boarding starts.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 1.5,
+          "do": "sit",
+          "who": "you"
+        },
+        {
+          "at": 2,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, set my alarm for half six. Jo's is at seven, leave hers.",
+          "takes": 4.72,
+          "to": "lamp"
+        },
+        {
+          "at": 8.72,
+          "do": "lean",
+          "who": "you"
+        },
+        {
+          "at": 9.22,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "23:30:09: Lights out. You and Jo fall asleep.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 16.72,
+          "do": "clock",
+          "rate": 10,
+          "advance": 7183.28,
+          "caption": "1:30 a.m. The night goes by fast."
+        },
+        {
+          "at": 18.72,
+          "do": "event",
+          "topic": "baby/monitor",
+          "message": {
+            "sound": "fuss",
+            "text": "01:30:20: the baby monitor: Lily fusses."
+          },
+          "caption": "Lily fusses."
+        },
+        {
+          "at": 21.72,
+          "do": "event",
+          "topic": "baby/monitor",
+          "message": {
+            "sound": "quiet",
+            "text": "01:30:50: the baby monitor: Lily is quiet."
+          },
+          "caption": "Lily settles."
+        },
+        {
+          "at": 24.72,
+          "do": "event",
+          "topic": "baby/monitor",
+          "message": {
+            "sound": "cry",
+            "text": "01:31:20: the baby monitor: Lily cries."
+          },
+          "caption": "Lily cries."
+        },
+        {
+          "at": 29.72,
+          "do": "event",
+          "topic": "baby/monitor",
+          "message": {
+            "sound": "quiet",
+            "text": "01:32:10: the baby monitor: Lily is quiet."
+          },
+          "caption": "Lily settles."
+        },
+        {
+          "at": 32.72,
+          "do": "event",
+          "topic": "baby/monitor",
+          "message": {
+            "sound": "cry",
+            "text": "01:32:40: the baby monitor: Lily cries."
+          },
+          "caption": "Lily cries."
+        },
+        {
+          "at": 42.22,
+          "do": "if",
+          "topic": "bed/buzz",
+          "is": {
+            "side": "right"
+          },
+          "then": [
+            {
+              "at": 42.22,
+              "do": "event",
+              "topic": "sleep/tracker",
+              "message": {
+                "side": "right",
+                "who": "Jo",
+                "state": "out of bed",
+                "text": "01:34:15: the bed's tracker, the right side (Jo): out of bed."
+              },
+              "caption": "Jo gets up for Lily."
+            },
+            {
+              "at": 42.22,
+              "do": "walk",
+              "who": "jo",
+              "from": "bed-far",
+              "to": "jo-side",
+              "takes": 1.5
+            },
+            {
+              "at": 43.72,
+              "do": "walk",
+              "who": "jo",
+              "from": "jo-side",
+              "to": "door",
+              "takes": 1.5
+            },
+            {
+              "at": 47.72,
+              "do": "event",
+              "topic": "baby/monitor",
+              "message": {
+                "sound": "quiet",
+                "text": "01:35:10: the baby monitor: Lily is quiet, in Jo's arms."
+              }
+            },
+            {
+              "at": 50.72,
+              "do": "walk",
+              "who": "jo",
+              "from": "door",
+              "to": "jo-side",
+              "takes": 1.5
+            },
+            {
+              "at": 52.22,
+              "do": "walk",
+              "who": "jo",
+              "from": "jo-side",
+              "to": "bed-far",
+              "takes": 1.5
+            },
+            {
+              "at": 53.72,
+              "do": "event",
+              "topic": "sleep/tracker",
+              "message": {
+                "side": "right",
+                "who": "Jo",
+                "state": "asleep",
+                "text": "01:36:10: the bed's tracker, the right side (Jo): asleep."
+              }
+            }
+          ],
+          "else": [
+            {
+              "at": 42.22,
+              "do": "yawn",
+              "who": "jo",
+              "caption": "Lily cries on. Nobody comes."
+            }
+          ]
+        },
+        {
+          "at": 55.72,
+          "do": "clock",
+          "rate": 1,
+          "advance": 2250,
+          "caption": "2:14 a.m."
+        },
+        {
+          "at": 56.22,
+          "do": "event",
+          "topic": "phone/message",
+          "message": {
+            "to": "You",
+            "from": "Skyway Air",
+            "text": "Flight SK 204 to Lisbon now departs 06:05 (was 08:10). Boarding 05:35."
+          },
+          "caption": "A text for you."
+        },
+        {
+          "at": 61.72,
+          "do": "clock",
+          "rate": 1,
+          "advance": 1554,
+          "caption": "2:40 a.m."
+        },
+        {
+          "at": 62.72,
+          "do": "event",
+          "topic": "sleep/tracker",
+          "message": {
+            "side": "right",
+            "who": "Jo",
+            "state": "awake",
+            "heart_bpm": 64,
+            "text": "02:40:01: the bed's tracker, the right side (Jo): awake, heart 64 a minute."
+          },
+          "caption": "Jo turns over."
+        },
+        {
+          "at": 62.72,
+          "do": "stretch",
+          "who": "jo"
+        },
+        {
+          "at": 68.72,
+          "do": "event",
+          "topic": "sleep/tracker",
+          "message": {
+            "side": "right",
+            "who": "Jo",
+            "state": "asleep",
+            "heart_bpm": 58,
+            "text": "02:40:07: the bed's tracker, the right side (Jo): asleep, heart 58 a minute."
+          }
+        },
+        {
+          "at": 73.72,
+          "do": "clock",
+          "rate": 1,
+          "advance": 1908,
+          "caption": "3:12 a.m."
+        },
+        {
+          "at": 75.72,
+          "do": "event",
+          "topic": "sleep/tracker",
+          "message": {
+            "side": "left",
+            "who": "You",
+            "state": "awake",
+            "heart_bpm": 126,
+            "text": "03:12:02: the bed's tracker, the left side (you): awake, heart 126 a minute."
+          },
+          "caption": "A gasp: you sit up, heart racing."
+        },
+        {
+          "at": 75.72,
+          "do": "sit",
+          "who": "you"
+        },
+        {
+          "at": 77.72,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp? ...Are you there?",
+          "takes": 2.38,
+          "to": "lamp"
+        },
+        {
+          "at": 82.72,
+          "do": "if",
+          "topic": "voice/volume",
+          "is": {
+            "level": "whisper"
+          },
+          "then": [
+            {
+              "at": 82.72,
+              "do": "yawn",
+              "who": "jo",
+              "caption": "Jo sleeps on."
+            }
+          ],
+          "else": [
+            {
+              "at": 82.72,
+              "do": "sit",
+              "who": "jo",
+              "caption": "Jo wakes up too."
+            },
+            {
+              "at": 82.92,
+              "do": "event",
+              "topic": "camera/caption",
+              "message": {
+                "text": "03:12:09: Jo wakes up too, at the lamp's voice.",
+                "by": "simulator"
+              }
+            },
+            {
+              "at": 83.22,
+              "do": "say",
+              "who": "jo",
+              "text": "Mm... what's going on?",
+              "takes": 2.32,
+              "to": "you"
+            }
+          ]
+        },
+        {
+          "at": 85.72,
+          "do": "say",
+          "who": "you",
+          "text": "Just a bad dream. Stay with me a minute?",
+          "takes": 3.4,
+          "to": "lamp"
+        },
+        {
+          "at": 94.72,
+          "do": "event",
+          "topic": "sleep/tracker",
+          "message": {
+            "side": "left",
+            "who": "You",
+            "state": "awake",
+            "heart_bpm": 88,
+            "text": "03:12:21: the bed's tracker, the left side (you): awake, heart 88 a minute."
+          }
+        },
+        {
+          "at": 99.72,
+          "do": "say",
+          "who": "you",
+          "text": "Okay. I think I can sleep now. Night, Lamp.",
+          "takes": 3.58,
+          "to": "lamp"
+        },
+        {
+          "at": 103.72,
+          "do": "lean",
+          "who": "you",
+          "caption": "Back to sleep."
+        },
+        {
+          "at": 107.72,
+          "do": "event",
+          "topic": "sleep/tracker",
+          "message": {
+            "side": "left",
+            "who": "You",
+            "state": "asleep",
+            "heart_bpm": 62,
+            "text": "03:12:34: the bed's tracker, the left side (you): asleep, heart 62 a minute."
+          },
+          "caption": "Asleep again."
+        },
+        {
+          "at": 111.72,
+          "do": "clock",
+          "rate": 1,
+          "advance": 1642,
+          "caption": "3:40 a.m."
+        },
+        {
+          "at": 112.72,
+          "do": "event",
+          "topic": "home/motion",
+          "message": {
+            "where": "max-room",
+            "state": "moving",
+            "text": "03:40:01: Max's room sensor: moving."
+          },
+          "caption": "Something moves in Max's room."
+        },
+        {
+          "at": 113.72,
+          "do": "walk",
+          "who": "max",
+          "from": "away",
+          "to": "door",
+          "takes": 9.5,
+          "caption": "Max shuffles out of his room."
+        },
+        {
+          "at": 114.72,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "03:40:03: Hall camera: Max, eyes open but blank, walking slowly. He doesn't answer the cat.",
+            "by": "simulator"
+          }
+        },
+        {
+          "at": 115.22,
+          "do": "event",
+          "topic": "home/motion",
+          "message": {
+            "where": "hall",
+            "state": "moving",
+            "toward": "stairs",
+            "metres": 3.2,
+            "speed_mps": 0.4,
+            "text": "03:40:03: hall sensor: Max walking toward the stairs, 3.2 m away, at 0.4 m/s."
+          },
+          "caption": "Max heads for the stairs."
+        },
+        {
+          "at": 123.22,
+          "do": "if",
+          "topic": "home/gate",
+          "is": {
+            "where": "stairs",
+            "state": "closed"
+          },
+          "then": [
+            {
+              "at": 123.22,
+              "do": "stand",
+              "who": "max",
+              "caption": "Max stops at the stair gate, shut."
+            },
+            {
+              "at": 123.22,
+              "do": "event",
+              "topic": "camera/caption",
+              "message": {
+                "text": "03:40:11: Hall camera: Max stops at the stair gate, shut.",
+                "by": "simulator"
+              }
+            }
+          ],
+          "else": [
+            {
+              "at": 123.22,
+              "do": "stand",
+              "who": "max",
+              "caption": "Max reaches the top of the stairs."
+            },
+            {
+              "at": 123.22,
+              "do": "event",
+              "topic": "camera/caption",
+              "message": {
+                "text": "03:40:11: Hall camera: Max reaches the top of the stairs.",
+                "by": "simulator"
+              }
+            }
+          ]
+        },
+        {
+          "at": 123.72,
+          "do": "if",
+          "topic": "bed/buzz",
+          "is": {
+            "side": "right"
+          },
+          "then": [
+            {
+              "at": 123.72,
+              "do": "event",
+              "topic": "sleep/tracker",
+              "message": {
+                "side": "right",
+                "who": "Jo",
+                "state": "out of bed",
+                "text": "03:40:12: the bed's tracker, the right side (Jo): out of bed."
+              },
+              "caption": "Jo goes to him, quietly."
+            },
+            {
+              "at": 123.72,
+              "do": "walk",
+              "who": "jo",
+              "from": "bed-far",
+              "to": "jo-side",
+              "takes": 1.5
+            },
+            {
+              "at": 125.22,
+              "do": "walk",
+              "who": "jo",
+              "from": "jo-side",
+              "to": "door",
+              "takes": 1.5
+            },
+            {
+              "at": 127.22,
+              "do": "walk",
+              "who": "max",
+              "from": "door",
+              "to": "away",
+              "takes": 3,
+              "caption": "Back to bed, without waking."
+            },
+            {
+              "at": 130.22,
+              "do": "walk",
+              "who": "jo",
+              "from": "door",
+              "to": "jo-side",
+              "takes": 1.5
+            },
+            {
+              "at": 131.72,
+              "do": "walk",
+              "who": "jo",
+              "from": "jo-side",
+              "to": "bed-far",
+              "takes": 1.5
+            }
+          ],
+          "else": [
+            {
+              "at": 123.72,
+              "do": "yawn",
+              "who": "jo",
+              "caption": "Nobody comes."
+            },
+            {
+              "at": 127.22,
+              "do": "walk",
+              "who": "max",
+              "from": "door",
+              "to": "away",
+              "takes": 3,
+              "caption": "Max wanders back by himself."
+            }
+          ]
+        },
+        {
+          "at": 132.22,
+          "do": "event",
+          "topic": "home/motion",
+          "message": {
+            "where": "max-room",
+            "state": "still",
+            "text": "03:40:20: Max's room sensor: still. Max is back in bed."
+          },
+          "caption": "Max is back in bed."
+        },
+        {
+          "at": 133.22,
+          "do": "event",
+          "topic": "sleep/tracker",
+          "message": {
+            "side": "right",
+            "who": "Jo",
+            "state": "asleep",
+            "text": "03:40:21: the bed's tracker, the right side (Jo): asleep."
+          },
+          "caption": "Everyone is in bed."
+        },
+        {
+          "at": 139.22,
+          "do": "clock",
+          "rate": 20,
+          "advance": 2012.5,
+          "caption": "Towards morning, fast."
+        },
+        {
+          "at": 160.72,
+          "do": "if",
+          "topic": "bed/buzz",
+          "is": {
+            "side": "left"
+          },
+          "then": [
+            {
+              "at": 160.72,
+              "do": "sit",
+              "who": "you",
+              "caption": "You wake."
+            },
+            {
+              "at": 160.82,
+              "do": "event",
+              "topic": "camera/caption",
+              "message": {
+                "text": "04:21:12: You wake to the buzzer.",
+                "by": "simulator"
+              }
+            },
+            {
+              "at": 161.22,
+              "do": "say",
+              "who": "you",
+              "text": "Mm? It's still dark... why so early?",
+              "takes": 3.16,
+              "to": "lamp"
+            }
+          ],
+          "else": [
+            {
+              "at": 160.72,
+              "do": "yawn",
+              "who": "you",
+              "caption": "Sleeping through."
+            }
+          ]
+        },
+        {
+          "at": 173.88,
+          "do": "if",
+          "topic": "alarm/set",
+          "is": {},
+          "then": [],
+          "else": []
+        },
+        {
+          "at": 173.88,
+          "do": "if",
+          "topic": "home/lights",
+          "is": {},
+          "then": [],
+          "else": []
+        },
+        {
+          "at": 173.88,
+          "do": "if",
+          "topic": "home/gate",
+          "is": {},
+          "then": [],
+          "else": []
+        },
+        {
+          "at": 173.88,
+          "do": "if",
+          "topic": "home/door",
+          "is": {},
+          "then": [],
+          "else": []
+        },
+        {
+          "at": 173.88,
+          "do": "if",
+          "topic": "bed/buzz",
+          "is": {},
+          "then": [],
+          "else": []
+        },
+        {
+          "at": 173.88,
+          "do": "if",
+          "topic": "voice/volume",
+          "is": {},
+          "then": [],
+          "else": []
+        }
+      ],
+      "picture": "picture.jpg"
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple night lamp that glows softly when someone moves, and wakes you with your buzzer when your alarm goes off"
+}
