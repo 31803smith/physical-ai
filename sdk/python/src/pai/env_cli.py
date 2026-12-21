@@ -121,6 +121,7 @@ def _open(args):
     info, folder = data.resolve(name)
     items = [item for _, item in data.variations(data.read(folder / "challenge.json"))]
     scored = info.get("scored", any(item.get("rubric") for item in items))
+    data.require_physics(info)
     dest = Path.cwd() / name
     reopening = dest.exists()
     marker = dest / MARKER
@@ -193,9 +194,10 @@ def _test(args):
     env_diagnostics.check_source()
     project = data.read(Path(MARKER))
     name, robot = project["name"], project["robot"]
+    info, folder = data.resolve(name)
+    data.require_physics(info)
     if {"robot": robot, "where": "background"} not in sim_background.running():
         raise ValueError(f"Reopen with pai env open {name} from the parent folder.")
-    info, folder = data.resolve(name)
     scene, moment, facts, _ = data.practice(folder, name, args.variation)
     items = [item for _, item in data.variations(data.read(folder / "challenge.json"))]
     if len(items) > 1:

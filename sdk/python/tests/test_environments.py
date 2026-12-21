@@ -46,6 +46,7 @@ def test_open_reopen_test_and_failed_program(tmp_path, monkeypatch, capsys):
     (root / "room").mkdir()
     (root / "room/test.webp").write_bytes(b"texture")
     (root / "picture.jpg").write_bytes(b"picture")
+    (root / "environment.json").write_text('{"name":"sample"}')
     scene = dict(sim_files.catalog()["open-office"], name="sample", moments=[])
     (root / "scene.json").write_text(json.dumps(scene))
     practice = dict(name="hello", title="Hello", lasts=1, steps=[], variants=[{"lasts": 0.5}])
@@ -90,6 +91,7 @@ def test_practice_output_and_repeat(tmp_path, monkeypatch, capfd):
     root = tmp_path / "fixture"
     (root / "starter").mkdir(parents=True)
     (root / "picture.jpg").write_bytes(b"picture")
+    (root / "environment.json").write_text('{"name":"sample"}')
     scene = dict(sim_files.catalog()["open-office"], name="sample", moments=[])
     (root / "scene.json").write_text(json.dumps(scene))
     practice = dict(name="a", title="First", problem="A", lasts=2, steps=[],

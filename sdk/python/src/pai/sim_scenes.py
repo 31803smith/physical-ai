@@ -36,6 +36,7 @@ class Player:
         self.judged = False
         self.playing = False
         self.local_practice = False
+        self.physics = None
         self.deck = None
         self.owned = set()  # the topics this moment's own steps and start send
         bridge.playback_speed = lambda: self.speed if self.playing else 1.0
@@ -80,8 +81,9 @@ class Player:
         if self.injecting or not isinstance(data, dict):
             return
         # Only latest publications replace a queued choice. emit holds the room lock.
-        if self.deck and self.playing and topic == "music/play" and self.bridge.kept.get(topic) is data:
-            self.deck.request(data)
+        if self.deck and self.playing and topic == "music/play":
+            if self.bridge.kept.get(topic) is not data or not self.deck.request(data):
+                return  # Only a choice accepted by the local deck counts toward a cue goal.
         if topic == "voice/said":
             duration = 0.85 + 0.05 * len(str(data.get("text", "")))
             self.own_until = self.clock() + duration / self.bridge.playback_speed()
@@ -115,6 +117,28 @@ class Player:
                     moment.pop("example", None)
             else:
                 raise ValueError("Unknown scene. Choose from pai sim scene.")
+            physics = None
+            if "physics" in file:
+                try:
+                    from .dj_physics import Club
+                except ImportError as error:
+                    raise ValueError("This environment needs MuJoCo. Install mujoco==3.3.7 and restart pai sim.") from error
+                physics = Club(self.bridge, file["physics"])
+            if self.physics:
+                self.physics.complete(all_done=True)
+            if physics and not self.physics:
+                self.original_limits = self.bridge.kept["body/limits"]
+                self.bridge.emit("body/limits", physics.limits_for(self.original_limits), keep=True)
+                self.bridge.add_topic("world/poses", kind="latest")
+                self.bridge.add_topic("world/contact", kind="event")
+            elif self.physics and not physics:
+                self.bridge.emit("body/limits", self.original_limits, keep=True)
+                self.physics.body._motion = None
+                self.bridge.kept.pop("world/poses", None)
+                self.bridge.remove_topic("world/poses")
+                self.bridge.remove_topic("world/contact")
+            if self.physics or physics:
+                self.bridge.body.physics = self.physics = physics
             self.file = file
             self.trusted = file is self.places.get(file["name"])
             self.place = file["place"]
@@ -170,6 +194,9 @@ class Player:
         self.speed = speed
         self.last = self.clock()
         self.t = self.step = self.reaching = 0
+        self.physics_offset = 0
+        if self.physics:
+            self.physics.reset(starting=bool(m))
         self.since = self.seconds
         # A moment may start at its own time of day ("time": "23:35"), else at its place's.
         self.time_of_day = (m or {}).get("time") or self.place.get("time")
@@ -194,7 +221,10 @@ class Player:
             if isinstance(ring, dict) and isinstance(ring.get("on"), bool):
                 light = {"on": ring["on"], "colour": ring.get("colour", "warm"), "level": ring.get("level", 1)}
             self.keep("light/state", light)
-            self.keep("light/drawn", light)
+            # env_prepare already set the resting light. main.py may have
+            # claimed the ring between connecting and the first practice tick.
+            if not (self.physics and self.local_practice and self.playing):
+                self.keep("light/drawn", light)
         # Declare event topics before playback so listeners receive the first message.
         for moment in self.file["moments"]:
             for topic in moment.get("topics", []):
@@ -205,7 +235,7 @@ class Player:
         m = m or {}
         self.duration = m.get("lasts", 0)
         self.deck = None
-        if self.local_practice and self.playing and self.file["name"] == "dj-club":
+        if self.local_practice and self.playing and self.file.get("music") == "club":
             from .env_deck import Deck
             facts = self.bridge.kept.get("sim/facts")
             if isinstance(facts, dict) and isinstance(facts.get("crate"), list):
@@ -310,6 +340,8 @@ class Player:
             line = f"Clock x{self.rate}"
         elif op == "event":
             self.inject(s["topic"], s["message"])
+            if self.deck and s["topic"] == "crowd/energy":
+                self.deck.open_floor(s["message"]["level"])
             line = s["topic"] + " " + str(s["message"].get("event", s["message"].get("state", "")))
         elif op == "air":
             self.room.co2 = s["co2_ppm"]
@@ -396,9 +428,19 @@ class Player:
         self.seconds += dt
         self.room.evolve(dt)
 
+    def _advance_physics(self, t):
+        # Both runners publish facts before launching main.py, then start
+        # sim/play after the program connects. Hold the starting pose during
+        # that handshake so a first move never plays twice.
+        if not self.moment and self.bridge.kept.get("sim/facts"):
+            return
+        self.physics.advance(self.physics_offset + t)
+
     def position(self, t):
         # Messages sent while room time elapses (a calendar counting down) belong to the moment time being reached.
         self.reaching = t
+        if self.physics:
+            self._advance_physics(t)
         self.elapse((t - self.t) * self.rate)
         self.t = t
         for p in self.people.values():
@@ -412,6 +454,8 @@ class Player:
             self.apply(data)
         elif kind == "deck":
             self.deck.tick(*data)
+        elif kind == "crowd":
+            self.deck.pulse()
         elif kind == "arrive":
             who, move, spot = data
             p = self.people[who]
@@ -430,6 +474,8 @@ class Player:
                 if finished:
                     p["speaking"] = False
                 if distance(p) <= 3 and not p["away"]:
+                    if finished and self.deck:
+                        self.deck.hear(text)
                     self.send(
                         "voice/heard",
                         {"request": request, "text": text, "finished": finished, "locale": p.get("locale", "en-US")},
@@ -444,9 +490,19 @@ class Player:
             for goal in self.goals:
                 goal.result(self.t, self.bridge.kept)
 
+    def _practice_wake(self, now):
+        # Discard wall time lost to scheduling or solving. Otherwise a long
+        # wake can deliver the deck notice and expire it under one bridge lock.
+        # The intermediate physics frames and room events share this budget.
+        if self.physics and self.local_practice and self.playing and not self.paused:
+            limit = self.physics.next_sample + 1 / 30
+            remaining = max(0., limit - (self.physics_offset + self.t))
+            self.last = max(self.last, now - remaining / self.speed)
+        return now
+
     def advance(self, now=None, force=False):
         with self.bridge.lock:
-            now = self.clock() if now is None else now
+            now = self._practice_wake(self.clock()) if now is None else now
             dt = max(0, now - self.last)
             self.last = now
             if self.paused:
@@ -466,6 +522,8 @@ class Player:
             self.position(target)
             if self.playing and self.t >= self.duration:
                 self.playing = False
+                if self.physics:
+                    self.physics.complete(all_done=True)
                 if self.example:
                     sim_examples.respond(self.bridge, colour="release")
                     self.example = None
@@ -476,6 +534,7 @@ class Player:
                     p["speaking"] = False
             if not self.moment and self.t >= 60:
                 self.t -= 60
+                self.physics_offset += 60
                 self.queue = [(t - 60, n, k, d) for t, n, k, d in self.queue if k != "step"]
                 heapq.heapify(self.queue)
                 for person in self.people.values():
@@ -485,9 +544,14 @@ class Player:
                 for s in self.place.get("rest", []):
                     self.schedule(s["at"], "step", s)
             self.room.readings(force)
-            return self.stage()
+            state = self.stage()
+            # The final stage closes the recording before the live lamp and
+            # props go home. Keep the completed run id, time and goals.
+            if self.local_practice and self.physics and self.moment and not self.playing:
+                self.physics.reset()
+            return state
 
-    def stage(self):
+    def room_time(self):
         # A place or a moment may set its own time of day ("time": "23:35"); each run starts there. Otherwise the day
         # starts at 9:00.
         at = getattr(self, "time_of_day", None)
@@ -496,10 +560,13 @@ class Player:
             minutes = int((self.seconds - self.since) / 60) + int(hours) * 60 + int(mins)
         else:
             minutes = int(self.seconds / 60) + 540
+        return f"{minutes // 60 % 24:02}:{minutes % 60:02}"
+
+    def stage(self):
         rate = 0 if self.paused else self.speed * self.rate if self.playing else 1
         self.keep(
             "sim/clock",
-            {"s": round(self.seconds, 4), "rate": rate, "time": f"{minutes // 60 % 24:02}:{minutes % 60:02}"},
+            {"s": round(self.seconds, 4), "rate": rate, "time": self.room_time()},
         )
         state = {
             "scene": self.file["name"],
@@ -523,8 +590,33 @@ class Player:
         return state
 
     def run(self):
-        while not self.bridge._closed.wait(0.1):
-            self.advance()
+        wait = .1
+        while not self.bridge._closed.wait(wait):
+            with self.bridge.lock:
+                now = self._practice_wake(self.clock())
+                # Once physics reaches the end there are no more samples to
+                # advance its budget. Flush the final room tick immediately.
+                ending = self.playing and self.t + (now - self.last) * self.speed >= self.duration
+                # At very high speeds a tenth of a wall second can span
+                # the entire cue window. Yield between room decisions too.
+                interval = min(.1, .4 / self.speed) if self.local_practice and self.playing else .1
+                if self.physics and not ending and now - self.last < interval:
+                    # Fill in the frames between room ticks without speeding up
+                    # the room, judge observations or music scheduling.
+                    if not self.paused and (not self.moment or self.playing):
+                        t = self.t + max(0, now - self.last) * self.speed
+                        self._advance_physics(min(t, self.duration) if self.playing else t)
+                else:
+                    self.advance(now)
+                wait = .1
+                if self.physics and not self.paused and (not self.moment or self.playing):
+                    # Wake on the next 30 Hz sample deadline, not a fixed
+                    # delay after the previous solve. The room still ticks at 10 Hz.
+                    remaining = self.physics.next_sample - (self.physics_offset + self.t)
+                    due = self.last + remaining / self.speed
+                    wait = min(.1, max(.001, due - self.clock()))
+                    if not self.moment and self.bridge.kept.get("sim/facts"):
+                        wait = .01
 
 
 # What the room says of itself, before it has said it: the people, their words, the camera and the senses. In a
@@ -534,7 +626,7 @@ ROOM_SAYS = frozenset((
     *WORK, "kitchen/recipe", "health/today", "camera/caption", "camera/jpeg", "air/state", "attention/addressed",
     "body/hand", "body/joint_states", "controls/pet", "controls/touch", "ears/classes", "ears/level", "ears/sudden",
     "eyes/light", "eyes/near", "humans/faces/tracked", "humans/familiar", "name/heard", "room/activity",
-    "room/presence", "room/state", "room/stood_up", "voice/heard", "world/state",
+    "room/presence", "room/state", "room/stood_up", "voice/heard", "world/state", "world/poses", "world/contact",
 ))
 
 

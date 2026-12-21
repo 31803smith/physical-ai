@@ -1223,7 +1223,7 @@ def _sim(args: argparse.Namespace) -> int:
     port = client.DEFAULT_PORT if args.port is None else args.port
     trust = _sim_trust()
     try:
-        bridge = testing.lamp_bridge(port=port, record=False, fast=args.fast, trust=trust)
+        bridge = testing.lamp_bridge(host="127.0.0.1", port=port, record=False, fast=args.fast, trust=trust)
     except OSError as error:
         if args.port is not None:
             if error.errno == errno.EADDRINUSE or getattr(error, "winerror", None) == 10048:
@@ -1232,7 +1232,7 @@ def _sim(args: argparse.Namespace) -> int:
                 return terminal.problem(FAILED, "Starting your virtual lamp", f"Port {args.port}: {error}", "pai sim")
             return _fail(FAILED, f"no simulated robot on port {args.port}: {error}; "
                          "run pai sim without --port to choose a free port, then copy its ROBOT line", args.json)
-        bridge = testing.lamp_bridge(port=0, record=False, fast=args.fast, trust=trust)
+        bridge = testing.lamp_bridge(host="127.0.0.1", port=0, record=False, fast=args.fast, trust=trust)
     if args.mirror and not (Path(args.mirror) / "index.html").is_file():
         raise _Usage(f"no Mirror build in {args.mirror}: it has no index.html")
     if args.drop:  # as a hand holding the robot: the body's why, and its reason (#9484)
@@ -1242,14 +1242,16 @@ def _sim(args: argparse.Namespace) -> int:
     ring = testing.FakeRing(bridge)
     # --fast is for tests and CI: it never spends a key's allowance.
     relay, relay_notes = (None, []) if args.fast else sim_relay.find()
-    if args.fast:
-        pass
-    elif relay is None:
-        relay_notes.append(sim_relay.NO_KEY)
-    else:
+    thinker = relay
+    if args.mirror and not trust and not args.fast:
+        thinker, mode = sim_relay.practice_thinking(relay, os.environ)
+        bridge.add_service("sim/env_thinking", lambda _: {"mode": mode})
+    if thinker is not None:
         bridge.remove_service("think/fast")
-        bridge.add_service("think/fast", relay.think_fast)
-    testing.FakeAgent(bridge, ask=relay.think_slow if relay else None)
+        bridge.add_service("think/fast", thinker.think_fast)
+    elif not args.fast:
+        relay_notes.append(sim_relay.NO_KEY)
+    testing.FakeAgent(bridge, ask=thinker.think_slow if thinker else None)
     bridge.metadata["robot_kind"] = "lamp"
     testing.SimApps(bridge, programs_by=args.programs_by)  # pai deploy runs a program here, as on a robot
     testing.seed_catalog(bridge)  # last: every other topic of the reference, with its example

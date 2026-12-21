@@ -3075,13 +3075,22 @@ class Glow:
             self._renewing.start()
 
     def _renew(self) -> None:
-        while not self._done.wait(_LIGHT_RENEW):
-            try:
+        # A held simulator light renews every four seconds. Keep the latest
+        # expression clock on this connection instead of requesting a new
+        # subscription for each renewal while the machine may be busy rendering.
+        clock = None
+        try:
+            if self._lamp.server_info.get("name") == SIMULATED_BRIDGE:
+                clock = self._lamp._attach(("expression/state",), 1)
+            while not self._done.wait(_LIGHT_RENEW):
                 self._ask()
-            except LampError as error:  # the robot gone: the light lapses by itself
-                if not self._lamp._closing:  # a program that closed it knows (the reader's P3 on #9479)
-                    log.warning("pai: the light couldn't be asked for again: %s", error)
-                return
+        except LampError as error:
+            if not self._lamp._closing:
+                log.warning("pai: the light couldn't be asked for again: %s", error)
+        finally:
+            if clock is not None:
+                with self._lock:  # release() uses the same clock to return the ring
+                    self._lamp._detach(clock)
 
     def _replaced(self) -> None:
         """A newer light of this one's owner is asked for: this one is given back, once a renewal

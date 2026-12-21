@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -29,7 +31,7 @@ def _registrations():
 
 
 def remember(folder: Path):
-    """Only new registers a directory. A matching name in cwd is never enough."""
+    """Only new and explicit import register a directory. A matching name in cwd is never enough."""
     root = _registrations()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     folder = folder.resolve()
@@ -104,6 +106,17 @@ def require_simulator(info):
         raise ValueError(f"{info['name']} needs {robot}. This SDK cannot simulate {robot} yet.")
 
 
+def require_physics(info):
+    if info.get("physics") != "mujoco" or importlib.util.find_spec("mujoco") is not None:
+        return
+    title = info.get("title") or info["name"]
+    if sys.version_info >= (3, 14):
+        version = f"{sys.version_info[0]}.{sys.version_info[1]}"
+        raise ValueError(f"{title} needs physics (MuJoCo), which has no build for Python {version} yet. "
+                         "Use Python 3.10 to 3.13.")
+    raise ValueError(f"{title} needs physics (MuJoCo). Install mujoco==3.3.7 and restart pai sim.")
+
+
 def _fetch(url: str, path: Path, digest: str):
     if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
         return
@@ -162,6 +175,14 @@ def variations(job):
 
 def practice(folder: Path, name: str, variation: int):
     scene = read(folder / "scene.json")
+    # The folder owns these switches. Ignore stale settings copied with the scene.
+    info = read(folder / "environment.json")
+    scene.pop("physics", None)
+    scene.pop("music", None)
+    if info.get("physics") == "mujoco":
+        scene["physics"] = read(folder / "physics.json")
+    if info.get("music") == "club":
+        scene["music"] = "club"
     job = read(folder / "challenge.json")
     if scene["name"] != name or scene["scene"] != 1:
         raise ValueError(f"Expected a complete scene for {name}")

@@ -200,3 +200,33 @@ def conn(bridge):
     """A connection to the fake bridge; the first one open, so the module's default too."""
     with pai.connect("127.0.0.1", bridge.port, timeout=3) as conn:
         yield conn
+
+
+@pytest.fixture
+def club_folder(tmp_path):
+    """Use the full catalog when present, or a small physical stage in an SDK-only checkout."""
+    import json
+    from pathlib import Path
+    from pai import sim_files
+
+    folder = Path(__file__).resolve().parents[3] / "environments/dj-club"
+    if folder.is_dir():
+        return folder
+    folder = tmp_path / "dj-club"
+    folder.mkdir()
+
+    def write(filename, value):
+        (folder / filename).write_text(json.dumps(value), encoding="utf-8")
+
+    write("environment.json", dict(name="dj-club", physics="mujoco", music="club"))
+    write("scene.json", dict(sim_files.catalog()["open-office"], name="dj-club", moments=[]))
+    write("physics.json", dict(lamp=dict(position=[-.42, 0, -.1], quaternion=[0, 0, 0, 1]), solids=[
+        dict(id="floor", shape="box", size=[6, .04, 6], position=[0, -1.17, 0]),
+        dict(id="booth", shape="box", size=[2.5, .04, .8], position=[-.3, -.02, -.06]),
+    ], loose=[dict(id="cup", shape="cylinder", size=[.082, .115, .082],
+                   position=[-.56, .0575, -.16], mass=.15)]))
+    steps = [dict(at=1.5, do="event", topic="music/now", message=dict(state="stopped", next_cue=1))]
+    crate = [dict(title="First", bpm=120, length_s=30, drops_at_s=[12])]
+    write("challenge.json", dict(room="dj-club", practice=[
+        dict(name="set", title="Practice", lasts=202, steps=steps, facts=dict(crate=crate))]))
+    return folder

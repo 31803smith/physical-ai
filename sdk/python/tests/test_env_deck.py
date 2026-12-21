@@ -9,7 +9,7 @@ def test_club_transport():
         dict(at=1.5, do="event", topic="music/now", message=dict(state="stopped", next_cue=1)),
         dict(at=190, do="event", topic="music/handover", message=dict(ready=True)),
     ])
-    scene = dict(sim_files.catalog()["open-office"], name="dj-club", moments=[moment])
+    scene = dict(sim_files.catalog()["open-office"], name="dj-club", music="club", moments=[moment])
     facts = dict(crate=[dict(title=title, bpm=bpm, length_s=30, drops_at_s=[14])
                         for title, bpm in [("First", 100), ("Second", 118)]])
     first, second = facts["crate"][:2]

@@ -350,10 +350,20 @@ class FakeBridge:
             **({"family": socket.AF_INET6} if ":" in host else {}),
         )
         self.port: int = self._server.socket.getsockname()[1]
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread = threading.Thread(target=self._serve, daemon=True)
         self._thread.start()
         threading.Thread(target=self._rescanning, name="fake bridge rescan", daemon=True).start()
         threading.Thread(target=self._watching, name="fake bridge watchdog", daemon=True).start()
+
+    def _serve(self) -> None:
+        try:
+            self._server.serve_forever()
+        except OSError as error:
+            # On Windows closing the listening socket can wake select() with
+            # WSAENOTSOCK before websockets reaches its accept() exception handler.
+            if not (self._closed.is_set() and getattr(error, "winerror", None) == 10038
+                    and self._server.socket.fileno() == -1):
+                raise
 
     # The robot's side: what a test makes happen.
 
@@ -1076,6 +1086,8 @@ class FakeBody:
     pai sim played a yaw of 341 counts that a robot refuses past 250). So is a gesture it hasn't:
     body/limits' names, else the product's six (GESTURES)."""
 
+    physics: Any = None
+
     def __init__(
         self,
         bridge: FakeBridge,
@@ -1155,12 +1167,12 @@ class FakeBody:
 
     def mood_now(self, now: float) -> str:
         mood, until = self._mood_now
-        return mood if now < until else "resting"
+        return mood if (self.physics.time if self.physics else now) < until else "resting"
 
     def looks(self, face: dict[str, Any] | None) -> bool:
         """A face seen (body/gaze), or none: whether the robot turns to it, as it does only while it
         listens or speaks."""
-        now = time.monotonic()
+        now = self.physics.time if self.physics else time.monotonic()
         if face is None or self.mood_now(now) not in ("listening", "speaking") or self.folded:
             if face is None:
                 self._face = (0.0, 0.0, 0.0)
@@ -1197,7 +1209,9 @@ class FakeBody:
         due = time.monotonic() + JOINT_STATES_EVERY
         # By the clock, not wait after wait: where timers wake late (macOS), the rate holds.
         while not self.bridge._closed.wait(max(0.0, due - time.monotonic())):
-            self.bridge.emit("body/joint_states", self._joint_state(time.monotonic()), keep=True)
+            with self.bridge.lock:
+                if self.physics is None:
+                    self.bridge.emit("body/joint_states", self._joint_state(time.monotonic()), keep=True)
             due = max(due + JOINT_STATES_EVERY, time.monotonic())
 
     def _clock(self) -> None:
@@ -1235,7 +1249,7 @@ class FakeBody:
         if wrong:
             raise ValueError(f"{_IGNORED}{wrong}")
         if "mood" in request:
-            self._mood_now = (request["mood"], time.monotonic() + _MOOD_SECONDS)
+            self._mood_now = (request["mood"], (self.physics.time if self.physics else time.monotonic()) + _MOOD_SECONDS)
         move = request.get("move")
         name = request.get("gesture") or (move.get("name") if isinstance(move, dict) else None)
         # The body's gestures: body/limits' names (#9484), else the product's six. A Mac 3 run (3 Dec):
@@ -1315,7 +1329,9 @@ class FakeBody:
             seconds = GESTURE_SECONDS.get(name, 3.0)
             what = name
         stand = STAND_UP_SECONDS if self.folded else 0.0
-        self._motion = (time.monotonic(), stand, what, seconds)
+        if self.physics is not None:
+            self._motion_speed = 1.0
+        self._motion = (self.physics.time if self.physics else time.monotonic(), stand, what, seconds)
         self.folded = False
         return stand + seconds
 
@@ -1341,6 +1357,11 @@ class FakeBody:
             self.told.set()
             return
         self.bridge.emit("body/gesture", {"name": name, "state": "began"})
+        if self.physics:
+            with self.bridge.lock:
+                if self.physics:
+                    self.physics.begin(name, request)
+                    return
         duration = (self.after + self._takes(name, request)) / self._motion_speed
         if background:
             threading.Thread(target=self._finish, args=(name, duration), daemon=True).start()
