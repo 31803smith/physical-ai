@@ -11,7 +11,8 @@ A pull request passes when:
   (each commit's own +/- lines identical: a plain rebase keeps a read, joining.md);
 - every HOLD on it is lifted: by a later READ-OK from the HOLD's own writer, or by the PM's recorded lift: a
   comment carrying the PM's marker whose first line is "PM-LIFT c<id>" alone, naming the HOLD's comment (a
-  later "PM-HOLD-STANDS c<id>" takes it back). No sentence lifts anything. Another reader's READ-OK never lifts someone else's HOLD (joining.md:
+  later "PM-HOLD-STANDS c<id>" takes it back). Token lines straight after it count too, so one comment can
+  lift several HOLDs, one per line. No sentence lifts anything. Another reader's READ-OK never lifts someone else's HOLD (joining.md:
   "A HOLD still blocks until its writer lifts it"). A writer's later HOLD takes the place of their earlier
   one, so their newest verdict is where they stand;
 - no added line in the front page, SDK README or tutorial index mentions ROS.
@@ -141,16 +142,19 @@ def writer_of(note, body):
 
 
 def pm_lift(body):
-    """("LIFT" or "STANDS", the comment id) for a PM's recorded lift or its retraction, or None. Only the token
-    alone on the first line of a comment that carries the PM's marker; nothing else lifts."""
+    """[("LIFT" or "STANDS", the comment id), ...] for a PM's recorded lifts or retractions, or None. Only tokens
+    alone on their lines, from the first line of a comment that carries the PM's marker up to its first line
+    that is not one (#12264: the PM lifted two HOLDs in one comment, one per line); nothing else lifts."""
     if marker(body) != PM_MARKER:
         return None
-    first_line = next((line for line in body.split("\n") if line.strip()), "")
-    for kind, form in (("LIFT", PM_LIFT), ("STANDS", PM_STANDS)):
-        found = form.fullmatch(first_line)
-        if found:
-            return kind, int(found.group(1))
-    return None
+    found = []
+    for line in (line for line in body.split("\n") if line.strip()):
+        hit = next(((kind, int(m.group(1))) for kind, form in (("LIFT", PM_LIFT), ("STANDS", PM_STANDS))
+                    if (m := form.fullmatch(line))), None)
+        if hit is None:
+            break
+        found.append(hit)
+    return found or None
 
 
 def verdicts(pr, notes):
@@ -167,7 +171,7 @@ def verdicts(pr, notes):
         writer = writer_of(note, body)
         lifted = pm_lift(body)
         if lifted is not None:
-            found.append((note["created_at"], lifted[0], "", True, writer, lifted[1], True))
+            found += [(note["created_at"], kind, "", True, writer, held, True) for kind, held in lifted]
             continue
         first_line = next((line for line in body.split("\n") if line.strip()), "")
         hit = VERDICT.match(first_line)
