@@ -11,7 +11,7 @@ naming the development version, when they change without it.
 
 from __future__ import annotations
 
-__version__ = "0.1.113rc9"
+__version__ = "0.1.113rc10.dev0"
 
 # The distribution name differs from the Python import.
 DISTRIBUTION = "physical-ai-sdk"
