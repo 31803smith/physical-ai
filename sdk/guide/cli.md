@@ -473,6 +473,7 @@ prints two: the answer, then the body's word on whether it played.
 | 1 | the command failed |
 | 2 | wrong usage |
 | 3 | the robot can't be reached |
+| 4 | `pai env submit`: the run played and is kept, but the judge gave no score; open the link it prints to ask again |
 | 130 | Ctrl-C before a one-shot command ended (`service call`, `move`, `think --slow`, `topic sub --once`) |
 
 Ctrl-C ends your wait only: a move, a line or a task the lamp already has goes on.

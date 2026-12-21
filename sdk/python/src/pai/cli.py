@@ -33,7 +33,7 @@ from . import client, robots, terminal
 from ._version import DISTRIBUTION, __version__, install_line
 from .errors import LampError, LampWarning, NotConnected, ServiceError, Timeout
 
-OK, FAILED, USAGE, UNREACHABLE = 0, 1, 2, 3
+OK, FAILED, USAGE, UNREACHABLE, KEPT = 0, 1, 2, 3, 4  # KEPT: `pai env submit`'s run is kept with no score (env_submit.KEPT)
 INTERRUPTED = 130  # Ctrl-C, as a shell says it: 128 + SIGINT
 # How long `pai topic sub --once` waits for its message unless --timeout says otherwise.
 _ONCE_WITHIN = 5.0

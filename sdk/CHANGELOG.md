@@ -30,6 +30,7 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 
 - Select a named robot with `pai robot use NAME` or `--robot NAME`. A virtual lamp is ready by default.
   Use `pai robot new reachy-mini desk` to start Reachy Mini. The first start fetches and verifies the upstream model, then caches it locally.
+- `pai env submit` says how long a run takes and, when the site keeps a run that the judge could not score, tells you where to ask again and exits 4 (a failed run still exits 1). While it waits, a dropped status request is asked again for up to two minutes (one line says so) and then ends with the run's link; the run itself goes on.
 - Practice FILAMENT and submit runs with either model. Use `pai env fork dj-club my-club`
   to edit a copy or `pai env open live --robot NAME` for a real robot.
 - Commands now live under `env`, `robot`, `program`, `skill`, `topic` and `service`.
