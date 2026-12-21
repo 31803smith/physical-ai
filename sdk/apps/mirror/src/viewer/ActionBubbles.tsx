@@ -4,6 +4,7 @@
 // goes over the lamp, in its whole line ("📱 Lamp sent the photo to Mia"). `caption`: the line at the room's foot too,
 // while no run plays (nothing but the pill is over the room then: RunShow).
 import { useEffect, useRef, useState } from 'react';
+import { reachy } from './reachy';
 import type { RoomReady } from './Room';
 import { watchActions, type Action } from './actions';
 import './actions.css';
@@ -26,6 +27,11 @@ export function ActionBubbles({ ready, caption = true, insets = {} }: { ready: R
     if (!ready) return undefined;
     let key = 0;
     const stop = watchActions(ready.link, (action) => {
+      // A simulator reused after FILAMENT can retain the last deck cue.
+      if (reachy) {
+        const label = (text: string) => text.replace(/^Lamp\b/, 'Reachy Mini').replace(/ from Lamp$/, ' from Reachy Mini');
+        action = { ...action, short: label(action.short), line: label(action.line) };
+      }
       const born = performance.now();
       const added = (action.who.length ? action.who : [null]).map((at) => ({ key: ++key, action, at, born }));
       // (the same thing again while its bubble is up, a program that says it twice: one bubble, up a little longer)

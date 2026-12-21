@@ -90,3 +90,11 @@ button:disabled { opacity: .55; cursor: default; }
 .viewer-panes .pg-people { display: flex; flex-wrap: wrap; gap: 8px; }
 .viewer-panes .pg-people-now { width: 100%; color: var(--ink-2); }
 .viewer-panes .pg-pane button:disabled { cursor: default; }
+
+.robot-credit {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  font: 12px var(--sans); padding: 0 8px; color: var(--ink); background: var(--glass);
+  border-radius: 14px; flex: none;
+}
+.robot-credit a { color: inherit; padding: 0 7px; display: inline-flex; align-items: center; min-height: 44px; }
+.lr-stage > .robot-credit { position: absolute; z-index: 1; left: 8px; top: 8px; max-width: calc(100% - 16px); }

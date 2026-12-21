@@ -1,3 +1,4 @@
+import { reachy, motors } from '../reachy';
 // Body: the light the lamp shows (in the title, as a chip, folded or not) and where each joint is, in degrees
 // (body/joint_states, as the drawn lamp reads them: RoomReady.lamp).
 
@@ -34,7 +35,7 @@ function Joints() {
   return (
     <>
       <dl className="pg-joints">
-        {profile.joints.map((name, i) => (
+        {(reachy ? motors : profile.joints).map((name, i) => (
           <div key={name}><dt>{name}</dt><dd>{pose ? `${pose[i].toFixed(1)}°` : '–'}</dd></div>
         ))}
       </dl>
@@ -44,5 +45,5 @@ function Joints() {
 }
 
 export function Body() {
-  return <Pane id="body" title="Body" open={false} extra={<LightChip />}><Joints /></Pane>;
+  return <Pane id="body" title="Body" open={false} extra={reachy ? <span className="pg-chip">Reachy Mini</span> : <LightChip />}><Joints /></Pane>;
 }

@@ -1,3 +1,4 @@
+import { reachy } from './reachy';
 // What floats over the room (panels, the chat) is the page's; `insets` keep the robot framed in what shows between.
 
 import { useEffect, useRef, useState } from 'react';
@@ -94,7 +95,7 @@ export function Room({ room, practice = false, link, insets, connectRoom, onLamp
     let one: LiveLamp | null = null;
     try {
       one = profile.create(drawn, setFailed, (model) => { paint.current = painter(model, profile.skinSlots.shell); dress(); });
-      one.office.headBone = profile.head;
+      one.office.headBone = reachy ? 'xl_330' : profile.head;
       one.stage.setPlace(placeOf(room));
       one.load(profile.model).catch((error: unknown) => setFailed(`The robot could not be drawn: ${error instanceof Error ? error.message : error}`));
       lamp.current = one;
@@ -210,8 +211,8 @@ export function Room({ room, practice = false, link, insets, connectRoom, onLamp
       <canvas ref={canvas} className="pg-room-canvas" aria-label={`${roomOf(room)?.label ?? 'The room'}, with your robot in it`} />
       {!loading && <span className="pg-detail" role="status">Reduced detail</span>}
       {loading && (
-        <div className="pg-room-loading" style={practice ? { background: '#10111a' } : undefined} aria-busy="true">
-          {!practice && <img src={loading.picture} alt="" />}
+        <div className="pg-room-loading" style={practice || reachy ? { background: '#10111a' } : undefined} aria-busy="true">
+          {!practice && !reachy && <img src={loading.picture} alt="" />}
           <div className="pg-room-loading-bar"><span style={{ width: `${loading.percent}%` }} /></div>
           <p>{loading.label}</p>
         </div>

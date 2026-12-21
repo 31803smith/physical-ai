@@ -1,3 +1,4 @@
+import { reachy } from './reachy';
 // The live pose, orbit controls and ring spotlight belong to LampStage. This view
 // supplies the room and the final image. All distances are in metres, desk at y=0.
 import type { morningPerson } from './person';
@@ -236,6 +237,10 @@ export class Office implements StageView {
     for (const stop of this.listening.splice(0)) stop();
     const build = this.build;
     for (const topic of build?.topics ?? []) {
+      if (reachy && (topic === 'light/state' || topic === 'light/drawn')) {
+        build?.onTopic?.(topic, { on: false });
+        continue;
+      }
       const stop = this.subscribe?.(topic, message => build?.onTopic?.(topic, message));
       if (stop) this.listening.push(stop);
     }

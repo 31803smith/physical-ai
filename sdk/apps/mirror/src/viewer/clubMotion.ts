@@ -1,8 +1,10 @@
 import { Quaternion, Vector3, type Object3D } from 'three';
 
+import type { Frames, Transform } from './reachy';
+
 type Body = { id: string; position: number[]; quaternion: number[] };
 export type Physics = { t: number; objects: Body[] };
-type Pose = { t: number; position?: number[] };
+type Pose = Frames & { t: number; position?: number[] };
 
 // A repeated stationary sample may be omitted. Never drift toward a move
 // across a long silence, or interpolate across a restart.
@@ -23,6 +25,23 @@ export function angles(frames: Pose[], time: number) {
   const next = b?.position;
   if (!next || !mix) return a?.position;
   return a?.position?.map((x, i) => x + mix * (next[i] - x));
+}
+
+// Live playback and scrubbing must sample the head, eye and passive
+// links at the same instant as the motor angles and loose bodies.
+export function jointsAt(frames: Pose[], time: number) {
+  const position = angles(frames, time);
+  const {a,b,mix} = bracket(frames,time);
+  if (!a?.poses) return { position };
+  function blend(from: Transform, to?: Transform) {
+    if (!mix || !to) return from;
+    return {
+      position: new Vector3().fromArray(from.position).lerp(xyz.fromArray(to.position), mix).toArray(),
+      quaternion: new Quaternion().fromArray(from.quaternion).slerp(rotation.fromArray(to.quaternion), mix).toArray(),
+    };
+  }
+  return { position, mount: a.mount, camera: a.camera && blend(a.camera, b.camera),
+    poses: a.poses.map(p => ({ ...blend(p, b.poses?.find(next => next.id === p.id)), id: p.id })) };
 }
 
 const xyz = new Vector3(), rotation = new Quaternion();
@@ -52,7 +71,7 @@ export function drawBodies(root: Object3D | undefined, frames: Physics[], time: 
   }
 }
 
-export type JointSample = { t: number; position: number[]; name: string[] };
+export type JointSample = Frames & { t: number; position: number[]; name: string[] };
 
 // Both topics share a simulation clock. Keep 100 ms of wall time in hand
 // so several messages delivered together still play at their original spacing.
@@ -127,7 +146,7 @@ export class LiveMotion {
     // Stop refreshing the lamp’s last-heard time when the stream goes quiet.
     this.settled = this.time === this.latest;
     const pose = this.joints.at(-1);
-    return pose ? { name: pose.name, position: angles(this.joints, this.time) } : undefined;
+    return pose ? { name: pose.name, ...jointsAt(this.joints, this.time) } : undefined;
   }
 
   draw(root: Object3D | undefined) {

@@ -13,6 +13,9 @@ import { Icon } from './controls';
 import { Pane, usePaneOpen, useRoomLive } from './Pane';
 import { useSpeech, useTopic } from './simtopics';
 import { Lines } from './Say';
+import { reachy } from '../reachy';
+
+const recipient = reachy ? 'Reachy Mini' : 'your lamp';
 
 function Heard() {
   const live = useRoomLive(), open = usePaneOpen();
@@ -63,7 +66,7 @@ function Talk() {
       await live.link.call('sim/sense', { sense: 'hear', value: line });
       setText('');
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'Your lamp did not hear it.');
+      setProblem(error instanceof Error ? error.message : reachy ? 'Reachy Mini did not hear it.' : 'Your lamp did not hear it.');
     } finally {
       setBusy(false);
     }
@@ -92,12 +95,12 @@ function Talk() {
   return (
     <>
       <form className="pg-say" onSubmit={send}>
-        <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Talk to your lamp" maxLength={300}
-               aria-label="Words for your lamp to hear" disabled={!live} />
+        <input value={text} onChange={(event) => setText(event.target.value)} placeholder={`Talk to ${recipient}`} maxLength={300}
+               aria-label={`Words for ${recipient} to hear`} disabled={!live} />
         {Listener && <button type="button" className={`icon-button pg-mic${listening ? ' is-on' : ''}`} aria-pressed={listening}
-          aria-label={listening ? 'Stop listening' : 'Speak to your lamp'} title={listening ? 'Stop listening' : 'Speak to your lamp'}
+          aria-label={listening ? 'Stop listening' : `Speak to ${recipient}`} title={listening ? 'Stop listening' : `Speak to ${recipient}`}
           disabled={!live} onClick={listen}><Icon name="mic" size={17} /></button>}
-        <Button kind="plain" small icon="send" busy={busy} disabled={!live || !text.trim()} type="submit" aria-label="Send to your lamp" />
+        <Button kind="plain" small icon="send" busy={busy} disabled={!live || !text.trim()} type="submit" aria-label={`Send to ${recipient}`} />
       </form>
       {problem && <p className="pg-pane-problem" role="alert">{problem}</p>}
     </>

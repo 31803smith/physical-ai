@@ -1,9 +1,11 @@
+import { RobotCredit } from './RobotCredit';
+import { reachy, type Frames } from './reachy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { roomOf } from './rooms';
 import { Room } from './Room';
 import type { LiveLamp } from './lamp';
 import { clubReplay, type Cue } from './clubReplay';
-import { angles, type Physics } from './clubMotion';
+import { jointsAt, type Physics } from './clubMotion';
 import './local-replay.css';
 
 type At = { t: number };
@@ -11,7 +13,7 @@ type Run = {
   run: number; variation: number; seconds: number; status: string; place?: unknown; joints?: string[];
   soundtrack?: Record<string, number[]>;
   physics?: Physics[]; show?: Cue[];
-  poses: (At & { position: number[] })[];
+  poses: (At & Frames & { position: number[] })[];
   cast: (At & { people: unknown[] })[];
   light: (At & { on: boolean; colour: string; level: number })[];
   said: (At & { who: string; text: string })[];
@@ -46,6 +48,7 @@ export function LocalReplay({ room, label, token }: { room: string; label: strin
 }
 
 function Player({ room, label, run }: { room: string; label: string; run: Run }) {
+  const speaker = (name: string) => reachy && name === 'lamp' ? 'Reachy Mini' : name;
   const [lamp, setLamp] = useState<LiveLamp | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -70,7 +73,7 @@ function Player({ room, label, run }: { room: string; label: string; run: Run })
     ...run.said.map(e => ({ ...e, kind: e.who === 'lamp' ? 'lamp' : 'guest' })),
     ...run.actions.map(e => ({ t: e.t, who: e.topic, text: JSON.stringify(e.value), kind: 'action' })),
     ...run.moves.map(e => ({ t: e.t, who: 'Movement', text: e.body, kind: 'action' })),
-    ...run.light.map(e => ({ t: e.t, who: 'Light', text: e.on ? e.colour + ' · level ' + e.level : 'Off', kind: 'light' })),
+    ...(reachy ? [] : run.light).map(e => ({ t: e.t, who: 'Light', text: e.on ? e.colour + ' · level ' + e.level : 'Off', kind: 'light' })),
   ].sort((a, b) => a.t - b.t), [run]);
   const active = lastAt(events, time);
   const line = lastAt(run.said, time);
@@ -112,9 +115,9 @@ function Player({ room, label, run }: { room: string; label: string; run: Run })
 
   useEffect(() => {
     if (!lamp) return;
-    const position = roomOf(room)?.loose ? angles(run.poses, time) : lastAt(run.poses, time)?.position;
-    if (position) {
-      lamp.joints({ name: run.joints, position });
+    const sample = roomOf(room)?.loose || reachy ? jointsAt(run.poses, time) : lastAt(run.poses, time);
+    if (sample?.position) {
+      lamp.joints({ name: run.joints, ...sample });
       lamp.stage.snapToTarget();
     }
     lamp.light(light ?? { on: false });
@@ -129,20 +132,21 @@ function Player({ room, label, run }: { room: string; label: string; run: Run })
     <header><strong>{label}</strong> Run {run.run} · Variation {run.variation} · {run.status}
       <span>Local replay</span></header>
     <div className="lr-stage">
+      {reachy && <RobotCredit />}
       <Room room={room} link={null} still onLamp={setLamp} roomy={roomOf(room)?.club ? 1.25 : 1.7} />
       {line && time - line.t < Math.max(3, line.text.length / 14) &&
-        <p><b>{line.who}</b> {line.text}</p>}
+        <p><b>{speaker(line.who)}</b> {line.text}</p>}
     </div>
     <aside>
       {run.cast.length && run.poses.length ? <figure>
-        <canvas ref={eye} width="480" height="360" aria-label="Lamp camera" />
-        <figcaption>Lamp camera · reconstructed</figcaption>
+        <canvas ref={eye} width="480" height="360" aria-label={reachy ? 'Reachy Mini camera' : 'Lamp camera'} />
+        <figcaption>{reachy ? 'Reachy Mini' : 'Lamp'} camera · reconstructed</figcaption>
       </figure> : <p>This run predates motion capture. Guest positions, joint motion and camera are unavailable.</p>}
       <h2>Event log</h2>
       <div className="lr-log">
         {events.map((e, i) => <button key={i} ref={active === e ? current : null}
           aria-current={active === e} data-kind={e.kind} onClick={() => seek(e.t)}>
-          <time>{clock(e.t)}</time><b>{e.who}</b><span>{e.text}</span>
+          <time>{clock(e.t)}</time><b>{speaker(e.who)}</b><span>{e.text}</span>
         </button>)}
       </div>
     </aside>

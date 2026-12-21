@@ -1,3 +1,4 @@
+import { reachy } from '../reachy';
 // See: what the robot's camera sees (camera/jpeg, a base64 JPEG), read only while the pane is open. In a sim room that is
 // the lamp's own view of the drawn room (eye.ts); the sim's test card (pai sim without a camera) is never shown: until
 // the lamp's view comes, a quiet line (the lead's first-timer pass, 18 Dec).
@@ -36,9 +37,9 @@ function Camera({ lampOnly }: { lampOnly: boolean }) {
   const quiet = picture ? (now - picture.at) / 1000 : Infinity;
   return (
     <div className="pg-see">
-      {busy ? <p className="muted">Another tab is using the lamp’s camera. Close that tab to see the view here.</p> : picture
+      {busy ? <p className="muted">Another tab is using the robot’s camera. Close that tab to see the view here.</p> : picture
         ? <img className={quiet > FRESH_S ? 'is-stale' : ''} src={picture.src} alt="What your robot's camera sees" />
-        : <p className="muted">{live ? 'Opening the lamp\'s eye…' : 'Waiting for your robot…'}</p>}
+        : <p className="muted">{live ? (reachy ? 'Opening Reachy Mini’s camera…' : 'Opening the lamp\'s eye…') : 'Waiting for your robot…'}</p>}
       {!busy && picture && quiet > FRESH_S && <span className="pg-chip">No picture for {Math.round(quiet)} s</span>}
     </div>
   );

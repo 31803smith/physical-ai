@@ -1,3 +1,4 @@
+import { reachy, motors, type Frames } from './reachy';
 // The live stage uses Lamp School's joint and LED definitions.
 // The public hold method updates the live target without changing the servo model.
 // What it reads (crates/msgs/src/lib.rs):
@@ -24,7 +25,7 @@ export const TINTS: Record<string, [number, number, number]> = {
 };
 const BRIGHTEST = 5;
 
-export type JointStateMessage = { name?: unknown; position?: unknown };
+export type JointStateMessage = Frames & { name?: unknown; position?: unknown };
 export type LimitsMessage = { joints?: { name?: unknown; stand?: unknown }[] };
 export type LightMessage = { on?: unknown; colour?: unknown; level?: unknown };
 
@@ -60,6 +61,7 @@ export class LiveLamp {
   readonly office: Office;
   /** Whether the joints said where they are within the last second (a body that stopped is not read as the lamp). */
   joined = false;
+  private motorDegrees = motors.map(() => 0);
   private asked: Pose = [...HOME];
   private ring = new Float32Array(LEDS * 3);
   private currentLight: LightMessage = { on: true, colour: 'warm', level: 3 };
@@ -81,6 +83,18 @@ export class LiveLamp {
   }
 
   joints(message: JointStateMessage): void {
+    if (reachy) {
+      const { name, position } = message;
+      if (!Array.isArray(name) || !Array.isArray(position)) return;
+      this.motorDegrees = motors.map((id, i) => {
+        const value = position[name.indexOf(id)];
+        return Number.isFinite(value) ? value * 180 / Math.PI : this.motorDegrees[i];
+      });
+      this.stage.robotFrames(message);
+      this.heard = performance.now();
+      this.joined = true;
+      return;
+    }
     const pose = poseOf(message, this.stand);
     this.asked = this.asked.map((was, i) => pose[i] ?? was);
     this.heard = performance.now();
@@ -97,6 +111,7 @@ export class LiveLamp {
   }
 
   light(message: LightMessage): void {
+    if (reachy) return;
     this.currentLight = message;
     ringOf(message, this.ring, this.accent);
     this.stage.hold(this.asked, this.ring);
@@ -116,7 +131,7 @@ export class LiveLamp {
   }
 
   /** The pose the joints were last said to be in. */
-  said(): Pose { return [...this.asked]; }
+  said(): number[] { return reachy ? [...this.motorDegrees] : [...this.asked]; }
   /** The ring's first light as the stage draws it now: red, green and blue, 0 to 1, as seen. */
   ringNow(): number[] { return Array.from(this.ring.slice(0, 3)); }
   /** The pose the drawn lamp is in now (the stage's joints follow what was said as servos do). */

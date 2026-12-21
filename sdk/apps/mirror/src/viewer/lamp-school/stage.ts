@@ -9,6 +9,7 @@
 // a little, as a thing alive does and a machine does not. Its joints follow a move as servos do: a little behind, and
 // never faster than the servo turns (SERVO_DPS). Nothing here knows of the page: it is given a canvas.
 
+import { localReachy, reachy, type Frames, type ReachyModel } from '../reachy';
 import * as THREE from 'three';
 import { ownSkinned } from '../skinned';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -120,6 +121,13 @@ export class LampStage {
   private moving = new Float32Array(LEDS * 3);
   private scratch = new Float32Array(LEDS * 3);
   private leds: THREE.Vector3[] = Array.from({ length: LEDS }, () => new THREE.Vector3());
+  private mini?: ReachyModel;
+  private pending?: Frames;
+  robotFrames(message: Frames) {
+    if (this.mini) this.mini.update(message);
+    else this.pending = message;
+  }
+
   private face: THREE.Object3D | null = null;         // the middle of the shade's face, looking out of it (its +y)
   private eyeUp = new THREE.Vector3(0, 0, -1);        // which way is up in the eye's picture, in the face's own frame
   private eye: { camera: THREE.PerspectiveCamera; target: THREE.WebGLRenderTarget; pixels: Uint8Array } | null = null;
@@ -184,22 +192,32 @@ export class LampStage {
 
   /** The lamp, brought in and stood on the desk: over when it has been drawn there. */
   async load(url = '/lamp.glb', loader = new GLTFLoader()): Promise<void> {
-    if (this.face) return;                             // (it is there already)
+    if (this.lampModel) return;                             // (it is there already)
     try {
-      // Asked for up to 5 times, a second apart: one request dropped as a lamp starts must not leave the page with no lamp.
-      let gltf;
-      for (let tries = 1; !gltf; tries += 1) {
-        try {
-          gltf = await loader.loadAsync(url);
-        } catch (error) {
-          if (tries === 5 || this.gone) throw error;
-          await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (reachy) {
+        const mini = await localReachy();
+        if (this.gone) return;
+        this.mini = mini;
+        if (this.pending) mini.update(this.pending);
+        this.pending = undefined;
+        this.lampModel = mini.root;
+        this.scene.add(mini.root);
+      } else {
+        // Asked for up to 5 times, a second apart: one request dropped as a lamp starts must not leave the page with no lamp.
+        let gltf;
+        for (let tries = 1; !gltf; tries += 1) {
+          try {
+            gltf = await loader.loadAsync(url);
+          } catch (error) {
+            if (tries === 5 || this.gone) throw error;
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
         }
+        if (this.gone || this.face) return;
+        this.stand(gltf.scene);
+        this.lampModel = gltf.scene;
+        this.events.onModel?.(gltf.scene, this.camera);
       }
-      if (this.gone || this.face) return;
-      this.stand(gltf.scene);
-      this.lampModel = gltf.scene;
-      this.events.onModel?.(gltf.scene, this.camera);
       await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
       if (this.gone) return;
       this.reframe(true);
@@ -212,7 +230,7 @@ export class LampStage {
       this.end('stopped');
       this.playing = null;
       const message = error instanceof Error ? error.message : String(error);
-      this.events.onError?.(`The lamp could not be loaded: ${message}`);
+      this.events.onError?.(`The robot could not be loaded: ${message}`);
       throw error;
     }
   }
@@ -499,7 +517,7 @@ export class LampStage {
 
   /** The lamp's view drawn into the eye's own target, `wide` by `high`: null before the lamp is in the room. */
   private eyeDraw(wide: number, high: number) {
-    if (!this.face || this.gone) return null;
+    if ((!this.face && !this.mini?.root.visible) || this.gone) return null;
     let eye = this.eye;
     if (!eye || eye.target.width !== wide || eye.target.height !== high) {
       eye?.target.dispose();
@@ -507,14 +525,17 @@ export class LampStage {
       // (three.js tone-maps and encodes to sRGB only a picture for the screen, or for a headset's target: flagged as one,
       // this target is drawn as the page is, and kept as plain bytes to read back)
       (target as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true;
-      eye = this.eye = { camera: new THREE.PerspectiveCamera(EYE_FOV, wide / high, 0.02, 30), target, pixels: new Uint8Array(wide * high * 4) };
+      eye = this.eye = { camera: new THREE.PerspectiveCamera(this.mini?.fovy ?? EYE_FOV, wide / high, 0.02, 30), target, pixels: new Uint8Array(wide * high * 4) };
     }
     const { camera, target } = eye;
-    this.face.updateWorldMatrix(true, false);
-    const out = new THREE.Vector3(0, 1, 0).transformDirection(this.face.matrixWorld);
-    camera.position.setFromMatrixPosition(this.face.matrixWorld).addScaledVector(out, EYE_OUT);
-    camera.up.copy(this.eyeUp).transformDirection(this.face.matrixWorld);
-    camera.lookAt(camera.position.clone().add(out));
+    if (this.mini) this.mini.look(camera);
+    else if (this.face) {
+      this.face.updateWorldMatrix(true, false);
+      const out = new THREE.Vector3(0, 1, 0).transformDirection(this.face.matrixWorld);
+      camera.position.setFromMatrixPosition(this.face.matrixWorld).addScaledVector(out, EYE_OUT);
+      camera.up.copy(this.eyeUp).transformDirection(this.face.matrixWorld);
+      camera.lookAt(camera.position.clone().add(out));
+    }
     // A room is built for the page's view, from the guest's side: the lamp looks the other way, where nothing was built
     // (#113: a bare floor under a flat sky). Its eye sees the room's own panorama there, the picture that lights it.
     const scene = this.scene, around = scene.environment, shadows = this.renderer.shadowMap;
@@ -820,7 +841,7 @@ export class LampStage {
         shadow.mapSize.setScalar(size);
       }
     }
-    this.shine();
+    if (!this.mini) this.shine();
     // (not drawn to the screen while the page is covered, the grid of rooms open over it (#255, #268): a phone's battery.
     // The lamp still moves, and its eye still sees for the sim: only the picture nobody can see waits)
     if (this.renderer.domElement.closest('[inert]')) return;

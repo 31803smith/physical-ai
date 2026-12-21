@@ -1,3 +1,5 @@
+import { RobotCredit } from './RobotCredit';
+import { reachy } from './reachy';
 import { authorKit } from './roomKit';
 import { LocalReplay } from './LocalReplay';
 import { connectClub } from './club';
@@ -35,7 +37,7 @@ function Viewer({ environment }: { environment: Environment }) {
   const [wide, setWide] = useState(desktop.matches);
   const [open, setOpen] = useState(wide);
   const insets = { left: open && wide ? 320 : 0, top: 64 };
-  const clips = useClips(ready && { ...ready, room: environment.label });
+  const clips = useClips(ready && { ...ready, name: reachy ? 'Reachy Mini' : 'Lamp', room: environment.label });
   useEffect(() => {
     const resize = () => {
       setWide(desktop.matches);
@@ -60,11 +62,12 @@ function Viewer({ environment }: { environment: Environment }) {
     <RoomLive.Provider value={ready}>
       <header className="viewer-bar">
       <button className="toggle" aria-controls="panes" aria-expanded={open} onClick={() => setOpen(!open)}>Panes</button>
-      <h1>{environment.label}</h1>
+      <h1>{environment.label}{reachy && ' · Reachy Mini'}</h1>
       <SoundButton prompt={environment.club} />
       <RecordButton clips={clips} />
       </header>
       <aside id="panes" className="viewer-panes pg-panes" hidden={!open}>
+        {reachy && <RobotCredit />}
         <See lampOnly /><Hear /><Say /><Body /><Touch /><Feel /><Topics /><PublishCall />
       </aside>
     </RoomLive.Provider>
