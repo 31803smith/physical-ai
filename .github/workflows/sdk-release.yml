@@ -27,6 +27,10 @@ on:
         description: 'release only: upload the wheel and sdist to PyPI (main only)'
         type: boolean
         default: false
+      npm_latest:
+        description: 'release only: npm''s package goes out under latest, so a plain npm install gets it, even for a candidate (default: rc for a candidate)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -121,6 +125,8 @@ jobs:
           node-version: '22'
       - name: a release commit's version, digest and changelog line, and the JS package in step
         id: version
+        env:
+          NPM_LATEST: ${{ inputs.npm_latest }}
         run: |
           python -m pip install -q -e 'sdk/python[test]'
           # test_version holds the release commit to its rules: no .dev, RELEASED names this
@@ -133,6 +139,8 @@ jobs:
           j=$(node -p 'require("./sdk/js/package.json").version')
           [ "$j" = "$n" ] || { echo "::error::sdk/js/package.json is $j, not $n"; exit 1; }
           case "$n" in *-rc.*) tag=rc;; *) tag=latest;; esac
+          # npm's trusted publishing allows npm publish, not npm dist-tag, so the tag is set here.
+          [ "$NPM_LATEST" = true ] && tag=latest
           { echo "version=$v"; echo "npm=$n"; echo "npm_tag=$tag"; } >> "$GITHUB_OUTPUT"
           echo "version $v (npm $n, tag $tag) at $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: build the wheel and sdist
