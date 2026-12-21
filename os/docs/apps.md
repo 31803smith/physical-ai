@@ -353,8 +353,11 @@ pai-control restarted. The launcher prints one line and waits until the socket a
 never fails, and systemd counts no restart toward its start limit. If the same socket still answers, the lamp closed
 the app on purpose (`this app was removed`, or the owner stopped it), and the app's exit stays the app's. An app that
 catches the lost connection itself and exits non-zero (`except LampError: sys.exit(1)`) counts the same as one that
-fails `closed`, since the SDK's error is behind its `SystemExit`. A clean exit (`sys.exit()` or `sys.exit(0)`) always
-ends the app.
+fails `closed`, since the SDK's error is behind its `SystemExit`. So does one that returns from `wait_closed()` and then
+calls `sys.exit(1)` with no error behind it (the Store's tap-time): a non-clean `SystemExit` is told by the socket alone.
+The launcher looks at the socket for 2 s before it decides the lamp closed the app on purpose, because pai-control
+closes an app's connection a moment before its socket. A clean exit (`sys.exit()` or `sys.exit(0)`) always ends the
+app. Every ending that is not run again says why in one line first (`pai-apps launcher: not run again: ...`).
 
 An app that left a thread running when it failed (a GPIO or audio reader, a timer) is not run again in place, because a
 second run would add a copy of that thread holding the dead connection. Its exit stays the app's, as before, and

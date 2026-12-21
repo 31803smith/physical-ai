@@ -20,8 +20,10 @@
 # unit clean. The re-run keeps no state of the app's own; what stays from the
 # first run is what it registered outside its modules (atexit and logging
 # handlers) and the SDK's own modules. An app that catches the lost
-# connection itself and exits non-zero (`except LampError: sys.exit(1)`) is
-# treated alike: its SystemExit is behind the SDK's error, so it runs again too.
+# connection itself and exits non-zero (`except LampError: sys.exit(1)`), or
+# that returns from `wait_closed()` and then calls `sys.exit(1)` (a Store app,
+# tap-time), is treated alike: a non-clean SystemExit is told by the socket
+# alone. Every ending that is not run again says why in one line first.
 #
 # PAI_APPS_ROOT and PAI_APPS_SOCKET are for tests. The unit never sets them.
 import importlib.util
@@ -41,6 +43,8 @@ PART = r"[a-z_][a-z0-9_]*"
 ENTRY = re.compile(PART + r"(\." + PART + r"){0,7}\Z")
 # Seconds between looks at a socket that is not back yet.
 WAITS = (1, 2, 5, 10, 30, 60)
+# Looks, 0.2 s apart, at a socket that looks unchanged after an app's exit.
+SETTLE = 10
 
 
 def refuse(why):
@@ -82,6 +86,11 @@ if found is None:
 
 
 
+def stays(why):
+    """One line to the journal: this app is not run again, and why."""
+    print("pai-apps launcher: not run again: " + why, file=sys.stderr, flush=True)
+
+
 def socket_now(path):
     """Which socket is at `path` (its device and inode), or None."""
     try:
@@ -89,6 +98,17 @@ def socket_now(path):
     except OSError:
         return None
     return (found.st_dev, found.st_ino) if stat.S_ISSOCK(found.st_mode) else None
+
+
+def still_the_same(before):
+    """Whether the lamp's socket is still the one the run began on, answering, after a moment: pai-control closes an app's
+    connection a little before its socket goes (and a new one binds), so the look at once may find the old one still
+    answering. A socket that stays for the whole wait is the lamp closing the app on purpose."""
+    for _ in range(SETTLE):
+        if socket_now(door) != before or not answers(door):
+            return False
+        time.sleep(0.2)
+    return True
 
 
 def answers(path):
@@ -121,14 +141,22 @@ while True:
         runpy.run_module(entry, run_name="__main__", alter_sys=True)
         break
     except (Exception, SystemExit) as error:
-        # A clean exit (`sys.exit()`, `sys.exit(0)`) is the app's: it ends here.
+        # Whatever ends the app's run and is not run again says why in one line first: a SystemExit ends the process
+        # without a word of its own, and the journal is where a lamp's owner reads.
         if isinstance(error, SystemExit) and error.code in (None, 0):
+            stays("the app exited cleanly (a clean exit is the app's)")
             raise
-        if not connection_lost(error):
+        # A SystemExit may have nothing of the SDK's error behind it (`asyncio.run(main())` returns once `wait_closed()`
+        # does, then `sys.exit(1)` at the module's end): the launcher cannot see the connection go, so for it the socket
+        # decides below, as for every other ending.
+        if not connection_lost(error) and not isinstance(error, SystemExit):
+            stays(f"the app failed with {type(error).__name__}, and the lamp's connection did not go: its exit is the app's")
             raise
         if threading.active_count() > 1:
+            stays(f"the app left {threading.active_count() - 1} thread(s) running, so a second run would add copies holding the dead connection")
             raise
-        if before is not None and socket_now(door) == before and answers(door):
+        if before is not None and still_the_same(before):
+            stays("the lamp's socket stayed the same one and answers: the lamp closed the app on purpose, so its exit is the app's")
             raise
         traceback.print_exc()
         print("pai-apps launcher: the app socket went (pai-control restarts); the app runs again when it is back",
