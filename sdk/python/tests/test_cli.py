@@ -614,7 +614,14 @@ def test_a_stream_keeps_its_own_bounds_when_the_bridge_is_gone(capsys, monkeypat
         apps.files["nudge"], apps.kept["nudge"] = {}, []
         gone.add_topic("apps/nudge/log", "json", kind="event")
         at = f"127.0.0.1:{gone.port}"
-        threading.Timer(0.2, gone.close).start()  # it goes, and doesn't come back
+        # It goes, and doesn't come back, once the command has subscribed: a fixed 0.2 s was too short
+        # on a slow runner (train 56's macOS kit job), so the command met no bridge, not a lost one.
+        def go(bridge=gone):
+            try:
+                bridge.wait_for(bridge.subscribed, timeout=2.0)
+            finally:
+                bridge.close()
+        threading.Thread(target=go, daemon=True).start()
         ended: list[tuple[int, str, str]] = []
         started = time.monotonic()
         running = threading.Thread(target=lambda: ended.append(run_cli(capsys, *argv, "--robot", registered(at))), daemon=True)
