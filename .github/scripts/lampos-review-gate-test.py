@@ -451,6 +451,36 @@ class FailsClosed(unittest.TestCase):
         self.assertEqual((code, calls), (2, []))
 
 
+class BrainBase(unittest.TestCase):
+    """A pull request into Brain v3's branch is turned away by its base, draft or ready (the product owner, 21 Dec)."""
+
+    def judge(self, request):
+        saved = (G.api, G.comments)
+        try:
+            G.api = lambda path: request if path.endswith("/pulls/7") else self.fail(f"no call past the base: {path}")
+            G.comments = lambda number: self.fail("no comments read past the base")
+            return G.gate(7)
+        finally:
+            G.api, G.comments = saved
+
+    def test_a_ready_pull_request_into_the_brain_branch_is_not_judged(self):
+        request = pr(body=MINE)
+        request["base"]["ref"] = "first/brain-v3"
+        passes, why, head = self.judge(request)
+        self.assertEqual((passes, head), (False, HEAD))
+        self.assertIn("first/brain-v3", why)
+
+    def test_a_draft_into_the_brain_branch_is_turned_away_by_its_base_too(self):
+        request = pr(draft=True)
+        request["base"]["ref"] = "first/brain-v3"
+        self.assertIn("first/brain-v3", self.judge(request)[1])
+
+    def test_a_draft_into_main_is_still_a_draft(self):
+        request = pr(draft=True)
+        request["base"]["ref"] = "main"
+        self.assertIn("is a draft", self.judge(request)[1])
+
+
 class Judged(unittest.TestCase):
     """A run that overlaps a newer one judges again before it posts (no cancelled runs, the PM, 12 Dec)."""
 

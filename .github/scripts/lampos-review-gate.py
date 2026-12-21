@@ -46,6 +46,7 @@ import sys
 from pathlib import Path
 
 BASE_BRANCH = "main" if os.environ.get("LAMPOS_BASE_BRANCH") == "main" else "lamp-voice"
+BRAIN_BRANCH = "first/brain-v3"
 REPO = os.environ.get("GITHUB_REPOSITORY", "autonomous-ai/lampOS")
 CONTEXT = "lampOS review gate"
 README_FILES = ("README.md", "sdk/README.md", "sdk/guide/tutorials/README.md")
@@ -331,6 +332,10 @@ def gate(number):
     head = pr["head"]["sha"]
     if pr["state"] != "open":
         return False, f"#{number} is {pr['state']}", head
+    # Brain v3's pull requests merge by its own loop on their checks, draft or ready (the product owner, 21 Dec): the
+    # gate turns them away by their base, as it once did by draft (a ready one is no more judged than a draft).
+    if pr["base"].get("ref") == BRAIN_BRANCH:
+        return False, f"#{number} is into {BRAIN_BRANCH}, which this gate does not merge", head
     if pr.get("draft"):
         return False, f"#{number} is a draft", head
     found = verdicts(pr, comments(number))
