@@ -20,7 +20,7 @@ on:
         options: [prepare, release]
         default: prepare
       commit:
-        description: 'prepare only: the main commit to build from (empty: this run''s)'
+        description: 'the main commit to build from (empty: this run''s); release takes it to finish a release whose run broke after main moved'
         type: string
         default: ''
       publish:
@@ -101,7 +101,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.commit || github.sha }}
           fetch-depth: 0
+      # Only a commit on main is released: the guards below check the branch this run is on, and
+      # inputs.commit can name any commit (first-hey's HOLD on #12222).
+      - name: the commit is on main
+        env:
+          COMMIT: ${{ inputs.commit || github.sha }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          git fetch -q origin "$MAIN"
+          git merge-base --is-ancestor "$COMMIT" FETCH_HEAD || { echo "::error::$COMMIT is not on $MAIN"; exit 1; }
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -184,6 +194,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -229,6 +241,8 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
         with:
           packages-dir: dist/
+          # A re-run after a later job broke: files PyPI already has stay as they are.
+          skip-existing: true
 
   npm:
     # After PyPI's upload (Reviewer 4's P3 on #12103): a failed one stops this too.
@@ -258,7 +272,8 @@ jobs:
           TAG: ${{ needs.build.outputs.npm_tag }}
         run: |
           npm install -g npm@11.6.2
-          npm publish release/*.tgz --provenance --access public --tag "$TAG"
+          # ./ so npm reads a file, not a GitHub user/repo shorthand (rc9's first run: git ls-remote).
+          npm publish ./release/*.tgz --provenance --access public --tag "$TAG"
 
   github-release:
     # After PyPI's upload (Reviewer 4's P3 on #12103): a failed one stops this too.
@@ -284,9 +299,13 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: physical-ai-sdk-${{ needs.build.outputs.version }}
+          COMMIT: ${{ inputs.commit || github.sha }}
         run: |
-          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --draft --prerelease --title "$TAG" --notes "PhysicalAI SDK ${TAG#physical-ai-sdk-}: see sdk/CHANGELOG.md at $GITHUB_SHA."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG's release exists already: left as it is"; exit 0
+          fi
+          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --draft --prerelease --title "$TAG" --notes "PhysicalAI SDK ${TAG#physical-ai-sdk-}: see sdk/CHANGELOG.md at $COMMIT."
 
   smoke-pypi:
     needs: [build, publish]
