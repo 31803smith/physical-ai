@@ -33,8 +33,13 @@ on:
         required: true
         type: string
       expires_at:
-        description: Absolute Unix expiry in seconds, at most 30 days from now
+        description: Absolute Unix expiry in seconds, at most 30 days from now (6 hours for a gate)
         required: true
+        type: string
+      gate_ids:
+        description: Empty for a wave; or a gate's comma-separated rollout identity hashes (1 to 32), share 10000, before the wave
+        required: false
+        default: ''
         type: string
 
 permissions:

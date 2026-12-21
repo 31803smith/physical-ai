@@ -208,7 +208,8 @@ Lượt tiếp theo phải xác minh lại quyền cập nhật.
 
 Sau khi chuyển bản, trình cập nhật kiểm tra lại kênh, quyền, bản đã cài
 và tình trạng dịch vụ trước khi chạy tác vụ chuyển đổi riêng qua systemd.
-Kênh ổn định cần quyền còn hiệu lực cho đèn trên kênh đó. Kênh thử nghiệm
+Kênh ổn định cần quyền còn hiệu lực cho đèn trên kênh đó, hoặc quyền gate
+ghi rõ đèn (gate trước một đợt). Kênh thử nghiệm
 GitHub cố định phải khớp số thứ tự đã xác nhận và có quyền còn hiệu lực
 ghi rõ đèn. Đèn thử nghiệm ở bản gốc không có ý định cập nhật trung gian
 vẫn cần quy trình thủ công. Lệnh thủ công không nhận quyền kênh ổn định.
@@ -556,9 +557,11 @@ tra lại quyền trước khi chuyển bản.
 
 ### Một tỷ lệ stable nhận những đèn nào
 
-Đèn đọc nguồn stable chỉ nhận quyền Stable: quyền này không ghi tên đèn nào,
-và `share_bps` chỉ là 0, 1.000 (10%) hoặc 10.000 (tất cả) (`rollout.rs`
-`admit`). Quyền gate bị từ chối ở đó ("a stable rollout is required"). Những
+Đèn đọc nguồn stable nhận quyền Stable: quyền này không ghi tên đèn nào, và
+`share_bps` chỉ là 0, 1.000 (10%) hoặc 10.000 (tất cả) (`rollout.rs`
+`admit`). Nó cũng nhận quyền gate, quyền chỉ cho phép các đèn có tên trong
+danh sách chuyển: đó là cách một đèn khách chuyển trên nguồn stable bằng chính
+các vòng cập nhật của nó trước một đợt (#12192, gate trước một đợt, bên dưới). Những
 đèn mà tỷ lệ 10% nhận được cố định theo tên máy của từng đèn và SHA-256 của
 phong bì bản phát hành (`member`), nên biết được ngay khi phong bì đã ký,
 trước khi công bố quyền:
@@ -639,8 +642,26 @@ tác vụ kiểm tra:
 - hai mã băm được nhập khớp với những gì hai nguồn đang phục vụ;
 - hai nguồn phục vụ cùng một quyền đang dùng, nếu có.
 
-Quyền đang dùng phải là quyền Stable, cho bản dựng này hoặc bản cũ hơn. Với
-bản dựng này, nó phải gắn cùng mã băm, và quyền mới mang phiên bản tiếp theo.
+Quyền đang dùng phải là quyền Stable hoặc gate, cho bản dựng này hoặc bản cũ
+hơn. Với bản dựng này, nó phải gắn cùng mã băm, và quyền mới mang phiên bản
+tiếp theo.
+
+**Gate trước một đợt (#12192).** Trước mọi đợt Stable, một đèn khách 21233
+giống đèn Stable chuyển bằng chính các vòng cập nhật của nó trên nguồn stable.
+Nhập `gate_ids`, mã băm danh tính rollout của đèn khách
+(`sha256("lampos-rollout/1\0<hostname>")`, từ 1 đến 32, không bao giờ là của
+khách hàng), với tỷ lệ `10000` và hạn trong vòng 6 giờ. Quyền là
+`audience: gate` trên cả hai nguồn stable: chỉ các đèn có tên trong danh sách
+được chuyển, mọi đèn khác chờ với `outside gate`. Khi lần chuyển của đèn khách
+đã đạt, đợt cập nhật là lần chạy tiếp theo không có `gate_ids`, một quyền
+Stable với phiên bản tiếp theo. Không có gì tự kiểm tra đèn khách, nên hãy
+kiểm tra trước: `update/status` của nó ghi bản dựng đã được cài. Đèn khách
+còn ở giữa các bước kiểm tra khi đợt mở sẽ thuộc tỷ lệ của đợt như mọi đèn
+khác. Bản tóm tắt của lần chạy nhắc điều này mỗi khi quyền Stable đi sau một
+quyền gate. Quyền gate không bao giờ đi sau quyền Stable
+của cùng bản dựng, vì nó sẽ lấy quyền của đợt khỏi mọi đèn không có tên trong
+danh sách, kể cả đèn đang chuyển. Quyền gate sau phải giữ mọi đèn mà quyền
+đang dùng có.
 Việc chọn đèn dùng hàm `member()` của trình cập nhật trên mã băm bản kê GitHub
 và tên máy của đèn, nên có thể biết các đèn của một đợt từ mã băm đó trước khi mở.
 

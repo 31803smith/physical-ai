@@ -116,7 +116,7 @@ class Stable(unittest.TestCase):
                     patch.object(P, "gh", self.github), patch.object(P.M, "fetch", self.cdn), \
                     patch.object(P.M, "Store", lambda bucket: Store(self)), \
                     patch.object(P.time, "time", return_value=self.now), \
-                    patch.object(P.time, "sleep"), patch("builtins.print"):
+                    patch.object(P.time, "sleep"), patch("builtins.print") as self.said:
                 P.main(mode)
 
     def served(self):
@@ -152,6 +152,10 @@ class Stable(unittest.TestCase):
         self.assertEqual(P.G["verified_grant"](kept, base64.b64encode(self.public)), first)
         self.assertEqual(sorted(k for k in self.bucket if "rollout-" in k),
                          [f"lampos/stable/lampos-rollout-{self.seq}-r{n}.json" for n in (1, 2)])
+
+    def test_a_first_wave_names_no_gate(self):
+        self.dispatch()
+        self.assertNotIn("gated lamp", " ".join(map(str, self.said.call_args_list)))
 
     def test_a_preview_writes_nothing(self):
         before = (len(self.assets), dict(self.bucket))
@@ -198,6 +202,40 @@ class Stable(unittest.TestCase):
         live["body"] = self.bucket[f"lampos/stable/{P.ASSET}"] = P.G["signed_grant"](
             fields, base64.b64encode(self.public), self.key)
         self.refused("for a newer build")
+
+    def gate(self):
+        ident = hashlib.sha256(b"lampos-rollout/1\0lamp-0007").hexdigest()
+        self.inputs.update(gate_ids=ident, share_bps="10000", expires_at="5000")
+        return ident
+
+    def test_a_gate_on_the_stable_feed_lists_its_lamps_and_the_wave_follows_it(self):
+        ident = self.gate()
+        self.dispatch()
+        grant = self.served()
+        self.assertEqual((grant["audience"], grant["gate_ids"], grant["share_bps"], grant["revision"]),
+                         ("gate", [ident], 10000, 1))
+        self.inputs.update(gate_ids="", share_bps="1000")
+        self.dispatch()
+        self.assertIn("gated lamp has switched", " ".join(map(str, self.said.call_args_list)))
+        grant = self.served()
+        self.assertEqual((grant["audience"], grant["gate_ids"], grant["share_bps"], grant["revision"]),
+                         ("stable", [], 1000, 2))
+
+    def test_a_gate_is_all_its_lamps_for_hours_and_never_follows_the_wave(self):
+        self.gate()
+        self.inputs["share_bps"] = "1000"
+        self.refused("is share 10000")
+        self.inputs.update(share_bps="10000", expires_at=str(900 + P.GATE_LONGEST + 1))
+        self.refused("oversized gate lease")
+        self.setUp()
+        self.dispatch()
+        self.gate()
+        self.refused("never follows this build's stable grant")
+        self.setUp()
+        self.gate()
+        self.dispatch()
+        self.inputs["gate_ids"] = hashlib.sha256(b"lampos-rollout/1\0lamp-0008").hexdigest()
+        self.refused("keeps every lamp")
 
     def test_the_two_feeds_must_agree_before_a_grant(self):
         self.dispatch()

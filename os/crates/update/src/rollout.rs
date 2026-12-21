@@ -338,14 +338,14 @@ pub(crate) fn authorize_for(
     )?;
     // Manual inspection never advances the revision. Applying checks must
     // remember even a pause before returning, so an older mirror cannot
-    // resume a wave. Never advance the record for the wrong audience.
+    // resume a wave. Never advance the record for the wrong audience. The
+    // stable switch takes either audience: a gate grant moves only the
+    // lamps it lists (`admit`), so one guest can move on the stable feed by
+    // its own rounds before a wave's stable grant (#12192).
     match purpose {
         Purpose::GateCheck => return admission.gate(),
         Purpose::GateSwitch if admission.audience != Audience::Gate => {
             return Err("a gate grant is required");
-        }
-        Purpose::StableSwitch if admission.audience != Audience::Stable => {
-            return Err("a stable rollout is required");
         }
         _ => {}
     }
@@ -458,9 +458,12 @@ mod tests {
         let cdn = release(&key, "cdn.test");
         let host = "lamp-7071";
         let now = crate::records::unix_ms() / 1000;
+        // A gate grant listing this lamp authorizes the stable switch too
+        // (#12192): it has no wrong switch.
         for (gate, purpose, wrong) in [
-            (false, Purpose::StableSwitch, Purpose::GateSwitch),
-            (true, Purpose::GateSwitch, Purpose::StableSwitch),
+            (false, Purpose::StableSwitch, Some(Purpose::GateSwitch)),
+            (true, Purpose::GateSwitch, None),
+            (true, Purpose::StableSwitch, None),
         ] {
             let dir = tempfile::tempdir().unwrap();
             std::fs::create_dir(dir.path().join("etc")).unwrap();
@@ -524,13 +527,17 @@ mod tests {
                 );
                 authorize_for(&config, dir.path(), &mut feed, release, mode)
             };
-            assert!(attempt(wrong, &github, 1, ALL).is_err());
+            if let Some(wrong) = wrong {
+                assert!(attempt(wrong, &github, 1, ALL).is_err());
+            }
             assert_eq!(attempt(Purpose::GateCheck, &github, 1, ALL).is_ok(), gate);
             assert!(!path.exists());
             attempt(purpose, &github, 1, ALL).unwrap();
             let first = std::fs::read(&path).unwrap();
             assert!(attempt(Purpose::GateCheck, &cdn, 2, 0).is_err());
-            assert!(attempt(wrong, &cdn, 2, 0).is_err());
+            if let Some(wrong) = wrong {
+                assert!(attempt(wrong, &cdn, 2, 0).is_err());
+            }
             assert_eq!(std::fs::read(&path).unwrap(), first);
             assert_eq!(
                 attempt(purpose, &cdn, 2, 0),

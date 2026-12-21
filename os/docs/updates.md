@@ -4841,7 +4841,7 @@ round. A subsequent attempt requires fresh authorization.
 
 After the switch the updater checks the feed, grant, installed baseline
 and service health again before scheduling a separate systemd migration
-job. Stable requires a live stable allocation. A pinned GitHub gate feed
+job. Stable requires a live stable allocation, or a gate grant naming the lamp (the gate before a wave). A pinned GitHub gate feed
 requires the exact confirmed sequence and a live grant naming the lamp.
 A clean gate baseline without step-up intent still needs the manual
 gate procedure. The manual commands never accept a stable grant.
@@ -5152,9 +5152,11 @@ leaves the product waiting. Admission is checked again before switching.
 
 ### Which lamps a stable share takes
 
-A lamp on the stable feed takes only a Stable grant: it names no lamps, and its
-`share_bps` is 0, 1,000 (10%) or 10,000 (all) (`rollout.rs` `admit`). A gate
-grant is refused there ("a stable rollout is required"). Which lamps a 10%
+A lamp on the stable feed takes a Stable grant: it names no lamps, and its
+`share_bps` is 0, 1,000 (10%) or 10,000 (all) (`rollout.rs` `admit`). It
+also takes a gate grant, which moves only the lamps it lists: that is how one
+guest moves on the stable feed by its own rounds before a wave (#12192, the
+gate before a wave, below). Which lamps a 10%
 share takes is fixed by each lamp's hostname and the release envelope's
 SHA-256 (`member`), so it is known once the envelope is signed, before the
 grant is published:
@@ -5231,8 +5233,25 @@ over the one it holds. Before signing it checks:
 - both given hashes match what the two feeds serve;
 - the two feeds serve the same live grant, if any.
 
-The live grant must be stable, for this build or an older one. For this build
-it must bind the same hashes, and the new grant takes its next revision. The
+The live grant must be stable or gate, for this build or an older one. For
+this build it must bind the same hashes, and the new grant takes its next
+revision.
+
+**The gate before a wave (#12192).** Before any stable wave, one stable-like
+21233 guest moves by its own rounds on the stable feed. Give `gate_ids`, the
+guest's rollout identity hashes (`sha256("lampos-rollout/1\0<hostname>")`,
+1 to 32, never a customer's), with share `10000` and an expiry within 6
+hours. The grant is `audience: gate` on both stable feeds: only the lamps it
+lists move, and every other lamp waits, `outside gate`. Once the guest's
+switch has passed, the wave is the next run without `gate_ids`, a stable
+grant at the next revision. Nothing checks the guest for you, so check it
+first: its `update/status` names the build as installed. A guest still
+between its rounds' checks when the wave opens falls under the wave's share
+like any lamp. The run's summary says so whenever a stable grant follows a
+gate grant. A gate grant never follows the build's stable
+grant, because it would take the wave's admission from every lamp it doesn't
+list, a lamp mid-switch too. A later gate grant keeps every lamp the live one
+lists. The
 membership is the updater's own `member()` of GitHub's envelope hash and the
 lamp's hostname, so a wave's lamps can be named from that hash before it
 opens.

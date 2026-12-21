@@ -33,6 +33,9 @@ CDN_PAUSES = M.CDN_PAUSES
 # A stable lamp may be offline for weeks, so the lease is long; a pause is a later grant with
 # share 0, which every lamp takes over the one it holds.
 LONGEST = 30 * 24 * 3600
+# A gate grant on the stable feed moves only the lamps it lists, at share 10000, to rehearse
+# a wave on one guest by its own rounds (#12192): it lasts a gate's window, never a wave's.
+GATE_LONGEST = 6 * 3600
 
 
 def gh(*args):
@@ -107,23 +110,40 @@ def plan(inputs, start, now, public, work):
     share = int(inputs["share_bps"])
     end = number(inputs["expires_at"])
     require(start <= now < end <= start + LONGEST, "expired or oversized stable lease")
+    gate_ids = [g for g in inputs.get("gate_ids", "").split(",") if g]
+    if gate_ids:
+        require(share == 10000, "a gate grant on the stable feed is share 10000")
+        require(end <= start + GATE_LONGEST, "oversized gate lease")
     github, cdn = envelopes(seq, inputs, public, work)
     grant, _, names = live(public, work)
     revision = 1
     if grant:
-        require(grant["channel"] == "lamp-voice" and grant["audience"] == "stable",
-                "the live grant is not a stable grant")
+        require(grant["channel"] == "lamp-voice" and grant["audience"] in ("stable", "gate"),
+                "the live grant is not a stable or gate grant")
         require(grant["sequence"] <= seq, "the live grant is for a newer build")
         if grant["sequence"] == seq:
             # A lamp holding this build's grant refuses one with other hashes or an older revision.
             require(grant["github_envelope_sha256"] == github and grant["cdn_envelope_sha256"] == cdn,
                     "the live grant binds other envelopes")
+            # A gate comes before the build's wave, never after it: a later gate grant would
+            # take the wave's admission from every lamp it does not list, mid-switch too. A
+            # later gate grant keeps every lamp the live one lists.
+            if gate_ids:
+                require(grant["audience"] == "gate", "a gate grant never follows this build's stable grant")
+                require(set(grant["gate_ids"]) <= set(gate_ids), "a later gate grant keeps every lamp")
+            elif grant["audience"] == "gate":
+                # Nothing here can see the guest: a guest still between its rounds' checks
+                # when the wave opens falls under the wave's share like any lamp.
+                print(f"> **Follows build {seq}'s gate grant.** Open the wave only once every "
+                      "gated lamp has switched: its `update/status` names this build as "
+                      "installed.\n")
             revision = grant["revision"] + 1
     revision = max([revision] + [int(n.rsplit("-r", 1)[1][:-5]) + 1 for n in names
                                  if n.startswith(f"lampos-rollout-{seq}-r")])
     fields = dict(channel="lamp-voice", sequence=seq, github_envelope_sha256=github,
-                  cdn_envelope_sha256=cdn, revision=revision, audience="stable", share_bps=share,
-                  gate_ids=[], not_before=start, expires_at=end)
+                  cdn_envelope_sha256=cdn, revision=revision,
+                  audience="gate" if gate_ids else "stable", share_bps=share,
+                  gate_ids=gate_ids, not_before=start, expires_at=end)
     R["payload"](**fields)
     return fields
 
@@ -173,7 +193,7 @@ def main(mode):
     with tempfile.TemporaryDirectory() as work:
         fields = plan(inputs, int(start.timestamp()), int(time.time()), public, work)
         print(f"### {STABLE}: build {fields['sequence']}, revision {fields['revision']}, "
-              f"share {fields['share_bps']}\n\n```json")
+              f"{fields['audience']}, share {fields['share_bps']}\n\n```json")
         print(json.dumps(fields, indent=2), "\n```")
         if mode == "publish":
             require(env["LAMPOS_UPDATE_PUBLISH"] == "on" and env.get("LAMPOS_CDN_MIRROR") == "on"
