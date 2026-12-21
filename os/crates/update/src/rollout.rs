@@ -375,6 +375,44 @@ mod tests {
         signature::{Ed25519KeyPair, KeyPair},
     };
 
+    /// The members `.github/scripts/lampos-rollout-members.py` names for a
+    /// 10% share (its own test pins the same list), so the list a person
+    /// works out before a stable wave is the one the lamps take.
+    #[test]
+    fn the_members_script_names_the_lamps_a_share_takes() {
+        let envelope = "ab".repeat(32);
+        let taken: Vec<String> = (0..256)
+            .map(|i| format!("lamp-{i:04x}"))
+            .filter(|host| member(host, &envelope, FIRST_WAVE))
+            .collect();
+        assert_eq!(
+            taken,
+            [
+                "lamp-002e",
+                "lamp-004d",
+                "lamp-005b",
+                "lamp-006b",
+                "lamp-0071",
+                "lamp-007b",
+                "lamp-007d",
+                "lamp-0084",
+                "lamp-008b",
+                "lamp-0093",
+                "lamp-009f",
+                "lamp-00b4",
+                "lamp-00b6",
+                "lamp-00b7",
+                "lamp-00bb",
+                "lamp-00bf",
+                "lamp-00c3",
+                "lamp-00d0",
+                "lamp-00e8",
+            ]
+        );
+        assert!((0..256).all(|i| member(&format!("lamp-{i:04x}"), &envelope, ALL)));
+        assert!((0..256).all(|i| !member(&format!("lamp-{i:04x}"), &envelope, 0)));
+    }
+
     fn release(key: &Ed25519KeyPair, host: &str) -> Vec<u8> {
         let file = |name: &str| manifest::File {
             name: name.into(),

@@ -51,6 +51,7 @@ jobs:
         run: |
           python3 -IB .github/scripts/lampos-rollout-test.py
           python3 -IB .github/scripts/lampos-gate-grant-test.py
+          python3 -IB .github/scripts/lampos-rollout-members-test.py
       - name: Record the verified build and requested scope
         if: github.event_name == 'workflow_dispatch'
         env:

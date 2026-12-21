@@ -513,6 +513,26 @@ mã băm của cùng bản phát hành trên hai nguồn. Thiếu quyền, hết
 đổi danh tính hoặc dùng phiên bản quyền cũ đều phải chờ. Trình cập nhật kiểm
 tra lại quyền trước khi chuyển bản.
 
+### Một tỷ lệ stable nhận những đèn nào
+
+Đèn đọc nguồn stable chỉ nhận quyền Stable: quyền này không ghi tên đèn nào,
+và `share_bps` chỉ là 0, 1.000 (10%) hoặc 10.000 (tất cả) (`rollout.rs`
+`admit`). Quyền gate bị từ chối ở đó ("a stable rollout is required"). Những
+đèn mà tỷ lệ 10% nhận được cố định theo tên máy của từng đèn và SHA-256 của
+phong bì bản phát hành (`member`), nên biết được ngay khi phong bì đã ký,
+trước khi công bố quyền:
+
+    python3 -IB .github/scripts/lampos-rollout-members.py \
+        --envelope-sha256 <github_envelope_sha256> [--share-bps 1000] < hosts.txt
+
+Nó đọc tên máy (`lamp-xxxx`) từ đầu vào chuẩn, in ra các đèn được nhận và số
+lượng (dòng không phải tên đèn nào có thể có, vì trình cập nhật chỉ nhận quyền
+trên tên máy `lamp-xxxx`, được đếm là bị từ chối); không tải hay gửi gì, nên danh sách khách hàng ở yên trên máy chạy nó.
+Bài kiểm tra của nó và `the_members_script_names_the_lamps_a_share_takes`
+trong `rollout.rs` ghim cùng một danh sách, nên hai bên không lệch nhau. Cách
+này không chọn được đèn: muốn ghi tên, hãy trỏ từng đèn tới thư mục bản phát
+hành cố định và cấp quyền gate cho nó (bên dưới).
+
 ### Cấp quyền Gate cho một bản dựng cố định
 
 Chỉ chạy thủ công `lampos-gate-grant.yml` trên `main` sau khi thử nghiệm

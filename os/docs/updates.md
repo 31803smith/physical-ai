@@ -5110,6 +5110,26 @@ both mirror hashes and one revision. Both feeds use the same assignment.
 A missing or expired grant, a pause, a changed identity or an older revision
 leaves the product waiting. Admission is checked again before switching.
 
+### Which lamps a stable share takes
+
+A lamp on the stable feed takes only a Stable grant: it names no lamps, and its
+`share_bps` is 0, 1,000 (10%) or 10,000 (all) (`rollout.rs` `admit`). A gate
+grant is refused there ("a stable rollout is required"). Which lamps a 10%
+share takes is fixed by each lamp's hostname and the release envelope's
+SHA-256 (`member`), so it is known once the envelope is signed, before the
+grant is published:
+
+    python3 -IB .github/scripts/lampos-rollout-members.py \
+        --envelope-sha256 <github_envelope_sha256> [--share-bps 1000] < hosts.txt
+
+It reads hostnames (`lamp-xxxx`) on standard input and prints the members and
+their count (a line no lamp can have, as the updater takes a grant only on a
+`lamp-xxxx` hostname, is counted as refused); nothing is fetched or sent, so the customer list stays on the
+machine that runs it. Its test and `rollout.rs`'s
+`the_members_script_names_the_lamps_a_share_takes` pin the same list, so the
+two cannot drift. The lamps cannot be chosen this way: to name them, point each
+one at the pinned release folder and give it a gate grant (below).
+
 ### A single Gate authorization for a pinned build
 
 Run `lampos-gate-grant.yml` manually on `main` only after bench clearance.
