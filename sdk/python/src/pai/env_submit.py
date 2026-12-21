@@ -42,13 +42,19 @@ def site_account():
 
 def register(subparsers):
     submit = subparsers.add_parser(
-        "submit", help="send this program for an official score",
-        description="Run pai login --site first. From the folder made by pai env open, send main.py "
-                    "and its supporting files for an official score. Review the folder for secrets first. "
-                    "Limit: 60 files and 5 MB. The run link appears before the score, reasons and rank.",
+        "submit", help="submit a program in a scored environment",
+        description="Environments you create or fork are practice only. Share the source folder containing "
+                    "environment.json. In a scored environment, run pai env submit --dry-run in the working "
+                    "folder to review the files and remove secrets. Run pai login --site and pai env submit. "
+                    "The default is https://robot.autonomous.ai. For local testing only, set PAI_SITE_URL "
+                    "to a loopback URL before signing in. "
+                    "The upload includes main.py and supporting files (up to 60 files and 5 MB). "
+                    "Only scored environments return a run link, score, reasons and rank.",
     )
     submit.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
                         help="write the final result as JSON on stdout")
+    submit.add_argument("--dry-run", action="store_true",
+                        help="show the exact files and sizes without signing in or uploading")
     submit.set_defaults(run=run)
 
 
@@ -141,6 +147,8 @@ def pack(root):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         for here, dirs, files in os.walk(root, onerror=raise_error):
             dirs[:] = [d for d in dirs if not d.startswith(".") and d not in {"__pycache__", "venv", "node_modules"}]
+            if Path(here) == root and "runs" in dirs:
+                dirs.remove("runs")
             for name in dirs + files:
                 if not name.startswith(".") and (Path(here) / name).is_symlink():
                     raise ValueError("Remove symbolic links from the program before submitting.")
@@ -148,7 +156,7 @@ def pack(root):
                 if name.startswith(".") or name.endswith((".pyc", ".pyo")):
                     continue
                 file = Path(here) / name
-                if file == root / "PROBLEM.md":
+                if file.parent == root and name in {"PROBLEM.md", "AGENTS.md", "CLAUDE.md", "TOPICS.md"}:
                     continue
                 if (not file.is_file() or name.lower().endswith((".pem", ".key", ".token", ".env", ".p12"))
                         or name.lower() in {"credentials.json", "id_rsa", "id_ed25519"}):
@@ -179,12 +187,33 @@ def run(args):
     except (OSError, ValueError, TypeError, KeyError):
         raise ValueError("Run pai env submit in the folder created by pai env open.") from None
     from . import environments
+    source = environments.created(environment)
+    if source is not None:
+        folder = f"{environment}/ containing environment.json"
+        if source == root.parent / "environments" / environment:
+            folder = f"../environments/{environment}/"
+        raise LampError(f"{environment} is practice only. To share it, send the source folder {folder}")
     entry = environments.catalog()["entries"].get(environment)
-    if entry and environments.listing(entry).get("scored") is False:
+    if not entry or not environments.listing(entry).get("scored"):
         raise LampError(f"{environment} is practice only and does not accept submissions.")
     try:
-        token = credential()
+        dry = getattr(args, "dry_run", False)
+        if not dry:
+            destination = site()
+            token = credential()
         body = pack(root)
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            files = [{"path": f.filename, "bytes": f.file_size} for f in archive.infolist()]
+        if dry and getattr(args, "json", False):
+            print(json.dumps({"environment": environment, "files": files}))
+            return 0
+        output = sys.stdout if dry else sys.stderr
+        print("Dry run. Nothing sent." if dry else f"Uploading to {destination} for {environment}", file=output)
+        for item in files:
+            print(f"  {json.dumps(item['path'])}  {item['bytes']} bytes", file=output)
+        output.flush()
+        if dry:
+            return 0
     except OSError as error:
         raise LampError("Could not read the program or site sign-in.") from error
     try:
@@ -199,15 +228,22 @@ def run(args):
     print(link, file=sys.stderr, flush=True)
     started = time.monotonic()
     next_notice = 30
+    previous = None
     try:
         while answer.get("status") == "running":
             elapsed = int(time.monotonic() - started)
             if elapsed >= 1800:
                 raise LampError(f"Still waiting. Check {link} for the result.")
-            if elapsed >= next_notice and not getattr(args, "json", False):
-                print(f"Waiting for the score ({elapsed // 60}:{elapsed % 60:02d}). "
-                      "Ctrl-C stops waiting and leaves the run on the site.", file=sys.stderr, flush=True)
-                next_notice = elapsed + 60
+            if not getattr(args, "json", False):
+                progress = answer.get("progress")
+                if progress and progress != previous and elapsed < next_notice:
+                    print(progress, file=sys.stderr, flush=True)
+                previous = progress
+                if elapsed >= next_notice:
+                    label = progress or "Waiting for the score"
+                    print(f"{label} ({elapsed // 60}:{elapsed % 60:02d}). "
+                          "Ctrl-C stops waiting and leaves the run on the site.", file=sys.stderr, flush=True)
+                    next_notice = elapsed + 60
             time.sleep(2)
             answer = request("GET", f"/api/submit/{environment}/{run_id}", token)
     except KeyboardInterrupt:

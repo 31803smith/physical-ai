@@ -8,9 +8,15 @@ from pai import cli, env_submit as site
 
 
 @pytest.fixture
-def folder(tmp_path, monkeypatch):
+def folder(tmp_path, tmp_path_factory, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("PAI_SITE_URL", raising=False)
+    catalog = tmp_path_factory.mktemp("catalog")
+    booth = catalog / "photo-booth"
+    booth.mkdir(parents=True, exist_ok=True)
+    (booth / "environment.json").write_text('{"name":"photo-booth","scored_by":"judge"}')
+    monkeypatch.setenv("PAI_ENVIRONMENTS", str(catalog))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / ".state"))
+    monkeypatch.setenv("PAI_SITE_URL", "http://127.0.0.1:8800")
     monkeypatch.setenv("PAI_HOME", str(tmp_path / ".config"))
     (tmp_path / ".pai-env.json").write_text('{"name":"photo-booth"}')
     (tmp_path / "main.py").write_text("pass")
@@ -19,7 +25,14 @@ def folder(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_submit(folder, monkeypatch, capsys):
+@pytest.mark.parametrize("url", [None, "https://robot.autonomous.ai/", "http://127.0.0.1:8800"])
+def test_submit(folder, monkeypatch, capsys, url):
+    if url is None:
+        monkeypatch.delenv("PAI_SITE_URL")
+    else:
+        monkeypatch.setenv("PAI_SITE_URL", url)
+    target = (url or "https://robot.autonomous.ai").rstrip("/")
+    assert site.site() == target
     calls = []
     token = "t" * 43
 
@@ -40,13 +53,15 @@ def test_submit(folder, monkeypatch, capsys):
     monkeypatch.setattr(site, "request", request)
     monkeypatch.setattr(site.time, "sleep", lambda _: None)
     monkeypatch.setattr(site.getpass, "getpass", lambda _: "c" * 20)
-    monkeypatch.setattr(site.webbrowser, "open", lambda _: True)
+    opened = []
+    monkeypatch.setattr(site.webbrowser, "open", opened.append)
     assert cli.main(["login", "--site"]) == 0
+    assert opened == [target + "/auth/cli"]
     assert (folder / ".config/store.json").stat().st_mode & 0o077 == 0
     assert cli.main(["env", "submit"]) == 0
     out, err = capsys.readouterr()
     assert "Score 0" in out and "Try again" in out and "Rank 2" in out
-    assert "robot.autonomous.ai/photo-booth/abc" in err and token not in out + err
+    assert f"{target}/photo-booth/abc" in err and token not in out + err
     assert calls[1:] == [("POST", "/api/submit?environment=photo-booth"), ("GET", "/api/submit/photo-booth/abc")]
     assert cli.main(["env", "submit", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["score"] == 0
@@ -108,7 +123,7 @@ def test_wait_and_interrupt(folder, monkeypatch, capsys):
         monkeypatch.setattr(site, "time", types.SimpleNamespace(monotonic=lambda: next(times), sleep=interrupt))
         assert cli.main(["env", "submit", *args]) == 130
         out, err = capsys.readouterr()
-        assert not out and "Stopped waiting. Find the result at https://robot.autonomous.ai/photo-booth/run123" in err
+        assert not out and "Stopped waiting. Find the result at http://127.0.0.1:8800/photo-booth/run123" in err
         assert ("Waiting for the score (0:31)" in err) == (not args)
 
 
@@ -121,7 +136,9 @@ def test_practice_only_submission_is_one_line(folder, monkeypatch, capsys):
     assert cli.main(["env", "submit"]) != 0
     out, err = capsys.readouterr()
     assert not out
-    assert err.splitlines() == ["pai: This environment does not accept official submissions."]
+    assert err.startswith("Uploading to http://127.0.0.1:8800 for photo-booth")
+    assert [line for line in err.splitlines() if line.startswith("pai:")] == [
+        "pai: This environment does not accept official submissions."]
 
 
 
@@ -135,6 +152,26 @@ def test_practice_only_stops_before_login(folder, monkeypatch, capsys):
     (folder / ".pai-env.json").write_text('{"name":"desk"}')
     assert cli.main(["env", "submit"]) != 0
     assert capsys.readouterr().err.splitlines() == ["pai: desk is practice only and does not accept submissions."]
+
+
+@pytest.mark.parametrize("moved", [True, False])
+def test_unknown_or_moved_fork_stops_before_credentials_and_pack(folder, monkeypatch, capsys, moved):
+    from pai import environments
+
+    if moved:
+        source = folder / ".sources" / "my-fork"
+        source.mkdir(parents=True)
+        (source / "environment.json").write_text('{"name":"my-fork","scored_by":"goals"}')
+        environments.remember(source)
+        assert environments.created("my-fork") == source.resolve()
+        source.rename(source.with_name("renamed"))
+    assert environments.created("my-fork") is None
+    (folder / ".pai-env.json").write_text('{"name":"my-fork"}')
+    for function in ("credential", "pack", "request"):
+        monkeypatch.setattr(site, function, lambda *args: pytest.fail("must refuse locally"))
+    assert cli.main(["env", "submit"]) != 0
+    assert capsys.readouterr().err.splitlines() == [
+        "pai: my-fork is practice only and does not accept submissions."]
 
 
 def test_local_problem_guide_stays_out_of_submission(tmp_path):

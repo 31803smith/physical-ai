@@ -121,6 +121,8 @@ def test_interrupts(project, monkeypatch, capsys, args):
 
 
 def test_interrupted_upload(project, monkeypatch, capsys):
+    entries = {"sample": {"info": {"scored_by": "judge"}}}
+    monkeypatch.setattr(environments, "catalog", lambda: {"entries": entries})
     monkeypatch.setattr(env_submit, "credential", lambda: "t" * 43)
     monkeypatch.setattr(env_submit, "request", interrupt)
     assert cli.main(["env", "submit"]) == 130
