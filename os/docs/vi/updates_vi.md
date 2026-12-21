@@ -553,6 +553,51 @@ dựng đó trước khi làm tiếp.
 Hết hạn thì ngừng nhận. Tác vụ không gia hạn quyền, khởi động chuyển đổi
 hay đưa bản dựng lên Stable.
 
+### Quyền theo đợt Stable cho bản dựng đã đưa lên
+
+`lampos-stable-grant.yml` ký quyền mở một bản dựng đã đưa lên Stable cho các
+đèn Stable, với cùng môi trường bảo vệ và khóa như quyền Gate. Chạy thủ công
+trên `main` **sau** khi đưa bản dựng lên Stable và sau khi CDN sao chép nó.
+Quyền gắn với mã băm của cả hai bản kê, và đèn giữ quyền đầu tiên nó đọc cho
+một bản dựng: nó từ chối quyền sau mang mã băm khác. Quyền ký trước khi bản kê
+trên CDN tồn tại sẽ chặn mọi đèn đã đọc nó. Giữa lúc đưa lên Stable và lúc có
+quyền, đèn chỉ nhận trình cập nhật cấp 17 và chờ.
+
+Nhập số bản dựng, tỷ lệ (`1000` cho đợt đầu, `10000` cho mọi đèn, `0` để tạm
+dừng), SHA-256 của toàn bộ `lampos-manifest.json` trên GitHub Stable và trên
+CDN, và thời điểm hết hạn tính bằng giây Unix trong vòng 30 ngày. Đèn Stable
+có thể ngoại tuyến nhiều tuần, nên hạn dùng dài. Tạm dừng là một quyền sau với
+tỷ lệ 0, và mọi đèn nhận phiên bản sau thay cho quyền đang giữ. Trước khi ký,
+tác vụ kiểm tra:
+
+- bản kê trên GitHub Stable giống từng byte bản kê của chính bản dựng cố định
+  (`lampos-lamp-voice-<seq>`), và mang cấp 17, `lamp-update` và 1.000 điểm cơ bản;
+- bản kê trên CDN xác minh được bằng cùng khóa và là bản sao của nó: cùng nội
+  dung, chỉ khác địa chỉ tệp và mô hình, với tệp nằm dưới
+  `lampos/stable/<seq>/files/`;
+- hai mã băm được nhập khớp với những gì hai nguồn đang phục vụ;
+- hai nguồn phục vụ cùng một quyền đang dùng, nếu có.
+
+Quyền đang dùng phải là quyền Stable, cho bản dựng này hoặc bản cũ hơn. Với
+bản dựng này, nó phải gắn cùng mã băm, và quyền mới mang phiên bản tiếp theo.
+Việc chọn đèn dùng hàm `member()` của trình cập nhật trên mã băm bản kê GitHub
+và tên máy của đèn, nên có thể biết các đèn của một đợt từ mã băm đó trước khi mở.
+
+Tác vụ ghi lên GitHub trước, rồi CDN, và đọc lại từng nơi. Trên GitHub, quyền
+mới được tải lên với tên `lampos-rollout-<seq>-r<N>.json`, quyền đang dùng được
+đổi về tên lưu của nó (giữ lại, không xóa), rồi quyền mới được đổi tên thành
+`lampos-rollout.json`. Trên CDN, mỗi phiên bản được ghi một lần vào
+`lampos/stable/lampos-rollout-<seq>-r<N>.json`, không bao giờ ghi đè, rồi vào
+`lampos/stable/lampos-rollout.json` với `no-cache`. Tác vụ phát hành chạy
+trong nhóm đồng thời của tác vụ sao chép CDN, không bao giờ chạy cùng lúc với
+nó. Nếu lần chạy sau thấy hai nguồn phục vụ hai quyền khác nhau, nó không ký
+gì. Điều đó xảy ra khi ghi lên CDN lỗi sau khi đã ghi lên GitHub. Hoàn tất
+bằng tay: chép các byte của `lampos-rollout.json` đang dùng trên GitHub vào
+`lampos/stable/lampos-rollout-<seq>-r<N>.json` và
+`lampos/stable/lampos-rollout.json` trên CDN (với `no-cache`), rồi đọc lại cả
+hai. Trước đó, lệnh tạm dừng chỉ đến các đèn đọc GitHub. Tác vụ từ chối chạy
+lại, và không đưa bản dựng lên Stable hay sao chép nó.
+
 ### Nguồn cập nhật của đèn phát triển
 
 Các đèn phát triển theo bản phát hành cuốn `lampos-lamp-voice`, không cần

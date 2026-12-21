@@ -5146,6 +5146,52 @@ the migration job checks its admission again. If upload verification fails,
 inspect the pinned asset before any further action. Expiry closes admission.
 This workflow cannot renew a grant, start migration or promote a release.
 
+### A stable wave grant for the promoted build
+
+`lampos-stable-grant.yml` signs the grant that opens a promoted build to
+stable lamps, with the same protected environment and key as the Gate grant.
+Dispatch it on `main` **after** the promotion and its CDN mirror. The grant
+binds both envelopes' hashes, and a lamp keeps the first grant it reads for a
+build: it refuses a later one that names other hashes. A grant signed before
+the CDN envelope exists would stop every lamp that read it. Between the
+promotion and the grant, lamps take the level-17 updater alone and wait.
+
+Give the build's sequence, the share (`1000` for the first wave, `10000` for
+every lamp, `0` to pause), the SHA-256 of GitHub stable's
+`lampos-manifest.json` bytes and of the CDN's, and an absolute Unix expiry
+within 30 days. A stable lamp may be offline for weeks, so the lease is long.
+A pause is a later grant with share 0, and every lamp takes a later revision
+over the one it holds. Before signing it checks:
+
+- GitHub stable's envelope is byte for byte the pinned build's own
+  (`lampos-lamp-voice-<seq>`), and carries level 17, `lamp-update` and 1,000 bps;
+- the CDN's envelope verifies with the same key and is its mirror: the same
+  manifest but for the files and model URLs, with its files under
+  `lampos/stable/<seq>/files/`;
+- both given hashes match what the two feeds serve;
+- the two feeds serve the same live grant, if any.
+
+The live grant must be stable, for this build or an older one. For this build
+it must bind the same hashes, and the new grant takes its next revision. The
+membership is the updater's own `member()` of GitHub's envelope hash and the
+lamp's hostname, so a wave's lamps can be named from that hash before it
+opens.
+
+It writes GitHub first, then the CDN, and reads each back. On GitHub the new
+grant goes up as `lampos-rollout-<seq>-r<N>.json`, the live one is renamed
+aside to its own kept name (kept, never deleted), and the new one is renamed
+to `lampos-rollout.json`. On the CDN each revision is put once at
+`lampos/stable/lampos-rollout-<seq>-r<N>.json`, never rewritten, then at
+`lampos/stable/lampos-rollout.json` with `no-cache`. The publish job runs in
+the CDN mirror's concurrency group, never beside a mirror. If a later run
+finds the two feeds serving different grants, it signs nothing. That happens
+when the CDN write fails after GitHub's. Finish it by hand: copy the bytes of
+GitHub's live `lampos-rollout.json` to the CDN's
+`lampos/stable/lampos-rollout-<seq>-r<N>.json` and
+`lampos/stable/lampos-rollout.json` (with `no-cache`), then read both back.
+Until then, a pause reaches only the lamps reading GitHub.
+Reruns are refused. This workflow cannot promote a release or mirror it.
+
 ### The development lamps' feed
 
 The development lamps follow the rolling `lampos-lamp-voice` release, not a
