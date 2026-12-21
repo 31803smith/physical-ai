@@ -111,6 +111,8 @@ jobs:
       # Only a commit on main is released: the guards below check the branch this run is on, and
       # inputs.commit can name any commit (first-hey's HOLD on #12222).
       - name: the commit is on main
+        # Only for a publishing run: a trial with publish off may build a branch's commit.
+        if: inputs.publish
         env:
           COMMIT: ${{ inputs.commit || github.sha }}
           MAIN: ${{ github.event.repository.default_branch }}
