@@ -16,6 +16,7 @@ import webbrowser
 from pathlib import Path
 
 from . import client, env_agent, env_check, env_new, env_output, env_submit, environments as data
+from ._version import DISTRIBUTION, __version__
 from .errors import LampError, Timeout, UnknownTopic
 from . import env_diagnostics
 
@@ -25,6 +26,7 @@ MARKER = ".pai-env.json"
 def register(commands):
     parser = commands.add_parser("env", help="create environments, practice locally and submit programs",
                                  description="Run pai env ls to find an environment ID. Try FILAMENT with pai env open dj-club. To build your own environment, start with pai env new --help.")
+    parser.epilog = f"{DISTRIBUTION} {__version__}"
     parser.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print machine-readable JSON")
     subs = parser.add_subparsers(dest="action", required=True)
     for name, help_text in (("ls", "list available environments"), ("open", "open the viewer and create or reuse a working folder"),

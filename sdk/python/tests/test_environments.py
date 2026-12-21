@@ -7,7 +7,14 @@ from urllib.request import urlopen
 
 import pytest
 
-from pai import cli, environments, sim_background, sim_files
+from pai import __version__, cli, environments, sim_background, sim_files
+
+
+def test_environment_help_identifies_the_running_sdk(capsys):
+    with pytest.raises(SystemExit) as done:
+        cli.main(["env", "--help"])
+    assert done.value.code == 0
+    assert f"physical-ai-sdk {__version__}" in capsys.readouterr().out
 
 
 def test_wheel_download_is_pinned_verified_and_cached(tmp_path, monkeypatch):
