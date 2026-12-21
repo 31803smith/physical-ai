@@ -37,7 +37,7 @@ pai --version
 It prints:
 
 ```text
-pai 0.1.113rc8 (physical-ai-sdk)
+pai 0.1.113rc9 (physical-ai-sdk)
 ```
 
 ## `hello` · The first thing to run (0.1.53)
@@ -711,7 +711,7 @@ computer; `login` and `submit` talk to the Store. None of them needs a robot.
 `PAI_HOME` (or the older `LAMPOS_HOME`), with mode 0600. A sign-in from either tool works for both. `PAI_STORE_TOKEN`
 (or the older `LAMP_STORE_TOKEN`) overrides the kept sign-in. `--staging`, or `--store URL` and `--account URL`, choose another Store
 than production's. The SDK's `lamp app status` follows the review. Checking a `skill.toml` needs
-`jsonschema`: `pip install 'physical-ai-sdk[check]==0.1.113rc8'`.
+`jsonschema`: `pip install 'physical-ai-sdk[check]==0.1.113rc9'`.
 
 These examples assume an existing app folder named `gym-coach`. Substitute your app’s path. See [the app format](../../os/docs/apps.md) for the required files.
 
