@@ -4,16 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from pai import cli, env_check, env_render, testing
+from pai import cli, env_check, env_render
 
 
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
     # A source checkout can predate the viewer build. Browser integration is
     # tested in test_env_render and required by the environment workflow.
-    pages = testing.mirror_pages()
-    if not pages or not (pages / "room-sources.json").is_file():
-        monkeypatch.setattr(env_render, "_chrome", lambda: None)
+    monkeypatch.setattr(env_render, "_chrome", lambda: None)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("PAI_ENV_JUDGE", raising=False)
     assert cli.main(["env", "new", "welcome-desk", "--author", "Sam"]) == 0
@@ -29,7 +28,10 @@ def test_new_check_and_variants(folder, monkeypatch, capsys):
     capsys.readouterr()
     assert cli.main(["env", "check", "--speed", "3", "--json", "--require-score"]) == 0
     report = json.loads(capsys.readouterr().out)
-    assert report["picture"] == [960, 540]
+    from pai import testing
+    pages = testing.mirror_pages()
+    packaged = pages and (pages / "creator-desk.jpg").is_file()
+    assert report["picture"] == ([1280, 720] if packaged else [960, 540])
     assert report["results"] == [dict(variation=i, good=1, weak=0, source="goals") for i in range(2)]
 
 
@@ -162,15 +164,11 @@ def test_agent_guide_practice(folder):
     import re
 
     guide = (folder / "AGENTS.md").read_text(encoding="utf-8")
-    people, steps, goals, wait = map(json.loads, re.findall(r"```json\n(.*?)\n```", guide, re.S))
-    scene = folder / "scene.json"
-    data = json.loads(scene.read_text())
-    data["place"]["spots"]["visitor"] = [-0.50, -0.90, 6]
-    data["place"]["people"] = people
-    scene.write_text(json.dumps(data))
+    practice, goals = map(json.loads, re.findall(r"```json\n(.*?)\n```", guide, re.S))
+    assert [goal["topic"] for goal in goals] == ["voice/said", "light/drawn", "world/contact"]
     challenge = folder / "challenge.json"
     data = json.loads(challenge.read_text())
-    data["practice"][0].update(start={"maya": {"at": "away"}}, steps=steps, goals=[*goals, wait])
+    data["practice"][0] = practice
     challenge.write_text(json.dumps(data))
     assert cli.main(["env", "check", str(folder), "--require-score", "--speed", "3"]) == 0
 
@@ -183,11 +181,14 @@ def test_generated_guest_and_two_inputs(folder):
     assert guest["at"] in scene["place"]["spots"] and guest["at"] != "away"
     guide = (folder / "AGENTS.md").read_text(encoding="utf-8")
     program, = re.findall(r"```python\n(.*?)\n```", guide, re.S)
-    (folder / "examples/good.py").write_text(program, encoding="utf-8")
+    # The guide's sweep is a snippet for an already connected program.
+    import textwrap
+    example = folder / "examples/good.py"
+    example.write_text(example.read_text() + textwrap.indent(program, "            ") + "\n", encoding="utf-8")
     challenge = folder / "challenge.json"
     data = json.loads(challenge.read_text())
     moment = data["practice"][0]
-    moment["steps"].insert(1, dict(at=2, do="say", who=guest["id"], text="Is it open?", takes=1.5))
+    moment["steps"].insert(2, dict(at=2.1, do="say", who=guest["id"], text="Is it open?", takes=1.5))
     challenge.write_text(json.dumps(data))
     assert cli.main(["env", "check", str(folder), "--require-score", "--speed", "3"]) == 0
 

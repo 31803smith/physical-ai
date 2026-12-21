@@ -21,12 +21,15 @@ from .errors import LampError
 
 
 def register(subparsers):
-    cmd = subparsers.add_parser("check", help="validate a folder and run its good and weak examples locally")
-    cmd.add_argument("folder", type=Path, nargs="?", default=Path("."))
+    cmd = subparsers.add_parser("check", help="check an environment source folder",
+                                 description="Run pai env check environments/my-place to check the source and run both examples locally. Only check code you trust.")
+    cmd.add_argument("folder", type=Path, nargs="?", default=Path("."), help="environment source folder (default: .)")
     cmd.add_argument("--speed", type=float, default=1, help="practice speed, 0.1 to 100 (default 1)")
-    cmd.add_argument("--require-render", action="store_true", help="fail if Chrome cannot draw the room")
-    cmd.add_argument("--require-score", action="store_true", help="fail if no comparison is available")
-    cmd.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    cmd.add_argument("--write-physics", action="store_true", help="update physics.json from the kit geometry before practice")
+    cmd.add_argument("--write-picture", action="store_true", help="replace picture.jpg with the opening view from Chrome")
+    cmd.add_argument("--require-render", action="store_true", help="fail if Chrome cannot draw the environment")
+    cmd.add_argument("--require-score", action="store_true", help="require a score comparison between good.py and weak.py")
+    cmd.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the checks and example results as JSON")
     cmd.set_defaults(run=run)
 
 
@@ -57,7 +60,7 @@ def _picture(folder):
 def _allowed(path, folder):
     name = folder.name
     rel = path.as_posix()
-    if rel in {"environment.json", "scene.json", "challenge.json", "room.json", "picture.jpg", "NOTES.md", "AGENTS.md",
+    if rel in {"environment.json", "physics.json", "scene.json", "challenge.json", "picture.jpg", "NOTES.md", "AGENTS.md", "CLAUDE.md",
                "starter/main.py", "starter/facts.json", "examples/good.py", "examples/weak.py", f"room/{name}.ts"}:
         return True
     if path.parent == Path("room"):
@@ -148,7 +151,17 @@ def _stop(proc):
         except ProcessLookupError:
             pass
     elif proc.poll() is None:
-        proc.terminate()
+        # On Windows a venv launcher can own a second Python process that
+        # keeps cwd and stderr open. Stop our example tree before cleaning up.
+        if os.name == "nt":
+            taskkill = Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"
+            try:
+                subprocess.run([str(taskkill), "/PID", str(proc.pid), "/T", "/F"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        if proc.poll() is None:
+            proc.terminate()
     try:
         proc.wait(timeout=2)
     except subprocess.TimeoutExpired:
@@ -198,7 +211,9 @@ def _play(path, scene, moment, facts, speed):
         # Use the same SDK as the checker even in a source-only checkout.
         env.update(PYTHONPATH=str(Path(__file__).resolve().parents[1]),
                    HOME=tmp, USERPROFILE=tmp, ROBOT=f"127.0.0.1:{bridge.port}", PYTHONUTF8="1")
-        with (root / "errors").open("w+b") as log:
+        # Windows may still hold inherited stderr while the worker exits.
+        # Keep it out of the example directory and delete on last close.
+        with tempfile.TemporaryFile(mode="w+b") as log:
             proc = subprocess.Popen([sys.executable, "-u", "main.py"], cwd=root, env=env,
                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
                                     start_new_session=os.name == "posix")
@@ -214,17 +229,25 @@ def _play(path, scene, moment, facts, speed):
                 # Allow the connected program to install its listeners.
                 time.sleep(0.5)
                 start = player.play({"moment": moment["name"], "speed": speed})
-                deadline = time.monotonic() + moment["lasts"] / speed + 5
+                deadline = time.monotonic() + 15
+                progress = 0.
                 # One clock driver for headless checks. Aim for a tick every 0.1
                 # simulated seconds, capped at 50 Hz to bound the work at high speed.
                 interval = max(0.02, 0.1 / max(1, speed))
+                if player.physics:
+                    interval = min(interval, .4 / speed)
                 while True:
                     if proc.poll() not in (None, 0):
                         log.seek(max(0, log.tell() - 1200))
                         raise ValueError(f"{path.name} exited {proc.returncode}: {log.read().decode(errors='replace')}")
                     # A delayed wakeup must not jump over input events and their
                     # response windows. Catch up in bounded steps, yielding between them.
-                    state = player.advance(min(time.monotonic(), player.last + interval))
+                    now = time.monotonic()
+                    player.last = max(player.last, now - interval)
+                    state = player.advance(now)
+                    if state["elapsed_s"] > progress:
+                        progress = state["elapsed_s"]
+                        deadline = now + 15
                     if state["run"] != start["run"] or time.monotonic() > deadline:
                         raise ValueError(f"{path.name}: interrupted or timed out")
                     if not state["playing"]:
@@ -254,6 +277,17 @@ def _score(item, goals, record):
     return "unavailable", None
 
 
+def _print_geometry(geometry):
+    print(f"Solids ({len(geometry['solids'])}) · frame {json.dumps(geometry['frame'], ensure_ascii=False)}")
+    for solid in geometry["solids"]:
+        print(f"  {solid['part']} · {solid['shape']} · position {solid['position']} · "
+              f"size {solid['size']} · turn {solid['turn']}")
+    for change in geometry["changes"]:
+        print(f"  Kit adjustment: {change}")
+    for part in geometry["missing"]:
+        print(f"  Warning: {part} was drawn without a solid. Check its collision shape.")
+
+
 def run(args):
     if args.target or not 0.1 <= args.speed <= 100:
         raise ValueError("Use a local folder and a speed from 0.1 to 100")
@@ -261,12 +295,34 @@ def run(args):
     results = []
     failures = []
     try:
-        from . import env_render
+        print("Only check environments you trust. This runs room code in a browser and Python examples "
+              "with your permissions. The browser and optional scoring command inherit your environment.",
+              file=sys.stderr, flush=True)
+        from . import env_render, env_room
         size, cases = _validate(folder)
-        render = env_render.check(folder, cases, required=args.require_render)
+        if getattr(args, "write_physics", False):
+            if not (folder / "physics.json").is_file():
+                raise ValueError("--write-physics needs an existing physics.json. Start with pai env new.")
+            draft = env_render.check(folder, cases, required=True, exporting=True)
+            env_room.export(folder, draft)
+            size, cases = _validate(folder)
+        if getattr(args, "write_picture", False):
+            render = env_render.check(folder, cases, required=True, picture=True)
+            size = _picture(folder)
+            if not args.json:
+                print("Updated picture.jpg from the opening view.")
+        else:
+            render = env_render.check(folder, cases, required=args.require_render)
+        from .env_reach import placement_warnings
+        warnings = placement_warnings(cases[0][0].get("physics")) if cases else []
+        warnings.extend(env_room.fork_warnings(folder, render))
         if not args.json:
+            for warning in warnings:
+                print(f"Warning: {warning}")
             print(render["message"], flush=True)
-            print(f"{folder.name}: rendered {size[0]}×{size[1]} JPEG. {len(cases)} practice variation(s).")
+            if "geometry" in render:
+                _print_geometry(render["geometry"])
+            print(f"{folder.name}: verified {folder / 'picture.jpg'} ({size[0]}×{size[1]} JPEG). {len(cases)} practice variation(s).")
         for index, (scene, moment, facts, item) in enumerate(cases):
             scores = {}
             for program in ("good", "weak"):
@@ -290,5 +346,5 @@ def run(args):
     except (OSError, KeyError, TypeError, AttributeError, SyntaxError, ValueError, LampError) as exc:
         raise ValueError(f"{folder}: {exc}") from exc
     if args.json:
-        print(json.dumps(dict(folder=str(folder), picture=size, render=render, results=results)))
+        print(json.dumps(dict(folder=str(folder), picture=size, render=render, results=results, warnings=warnings)))
     return 0
