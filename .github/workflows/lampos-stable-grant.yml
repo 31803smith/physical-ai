@@ -11,6 +11,7 @@ on:
       - '.github/scripts/lampos-mirror.py'
       - '.github/scripts/lampos-publish.py'
       - '.github/scripts/lampos-rollout*'
+      - '.github/scripts/lampos-wave-watch*'
       - '.github/scripts/stable-install.py'
       - 'os/crates/update/src/rollout.rs'
   workflow_dispatch:
@@ -63,6 +64,7 @@ jobs:
         run: |
           python3 -IB .github/scripts/lampos-rollout-test.py
           python3 -IB .github/scripts/lampos-stable-grant-test.py
+          python3 -IB .github/scripts/lampos-wave-watch-test.py
       - name: Record the verified envelopes and requested share
         if: github.event_name == 'workflow_dispatch'
         env:
