@@ -1,0 +1,15 @@
+Reachy Mini 1.16.0
+Copyright 2025 Pollen Robotics
+https://github.com/pollen-robotics/reachy_mini/tree/9746f0fadf5249790e6b6922cfd764bf4b6a42b0
+https://pypi.org/project/reachy-mini/1.16.0/
+
+Reachy Mini identifies the robot made by Pollen Robotics. The original
+software licence is reproduced in LICENSE. The upstream README states the following.
+
+Hardware design files are licensed under Creative Commons BY-SA-NC.
+Retain this notice with the model.
+
+Physical AI reads the MJCF, referenced meshes and kinematics data from
+Pollen Robotics' package on the user's machine. The simulator adjusts the
+mount and collision settings. The viewer transforms coordinates and converts
+visual meshes in memory for display. No model geometry is bundled.

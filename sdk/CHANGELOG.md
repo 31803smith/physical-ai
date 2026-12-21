@@ -26,7 +26,7 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 | `say` for think fast and think slow | 0.1.48 |
 | `pai program deploy` takes the library along to an older lamp | 0.1.46 |
 
-## 0.1.113rc10.dev0 · not released
+## 0.1.113rc10 · not released
 
 - Select a named robot with `pai robot use NAME` or `--robot NAME`. A virtual lamp is ready by default.
   Use `pai robot new reachy-mini desk` to start Reachy Mini. The first start fetches and verifies the upstream model, then caches it locally.

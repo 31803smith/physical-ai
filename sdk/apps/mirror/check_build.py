@@ -8,7 +8,8 @@ import re
 
 def digest(path):
     data = path.read_bytes()
-    if path.suffix in {".ts", ".tsx", ".js", ".jsx", ".css", ".html", ".json", ".svg", ".txt", ".md"}:
+    # Text, whose line endings a Windows checkout changes: by suffix, and the credit files, which have none.
+    if path.suffix in {".ts", ".tsx", ".js", ".jsx", ".css", ".html", ".json", ".svg", ".txt", ".md"} or path.name in {"LICENSE", "NOTICE"}:
         data = data.replace(b"\r\n", b"\n")
     return sha256(data).hexdigest()
 
