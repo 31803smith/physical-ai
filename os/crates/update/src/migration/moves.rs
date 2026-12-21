@@ -153,9 +153,15 @@ fn pairs(root: &Path) -> Result<BTreeSet<(String, String)>, String> {
 // Also catch bind mounts which share a device number. The paths in the
 // fixed catalog and validated app names have no mountinfo escape bytes.
 pub(in crate::migration) fn mounts(root: &Path) -> Result<Vec<PathBuf>, String> {
+    mounts_in(Path::new("/proc/self/mountinfo"), root)
+}
+
+/// [`mounts`], as the mount table at `table` lists them: another process's
+/// (`/proc/<pid>/mountinfo`) sees the mounts of its own namespace.
+pub(in crate::migration) fn mounts_in(table: &Path, root: &Path) -> Result<Vec<PathBuf>, String> {
     #[cfg(target_os = "linux")]
     {
-        let table = fs::read_to_string("/proc/self/mountinfo").map_err(|_| BAD)?;
+        let table = fs::read_to_string(table).map_err(|_| BAD)?;
         let mut paths = vec![];
         for row in table.lines() {
             let name = row.split_ascii_whitespace().nth(4).ok_or(BAD)?;
@@ -173,7 +179,7 @@ pub(in crate::migration) fn mounts(root: &Path) -> Result<Vec<PathBuf>, String> 
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = root;
+        let _ = (table, root);
         Ok(vec![])
     }
 }
@@ -735,6 +741,31 @@ pub(super) fn isolate(root: &Path, j: &Journal) -> Result<Vec<String>, String> {
 mod tests {
     use super::super::tests::image;
     use super::*;
+
+    /// The mounts are read from the table given, so a check can look at
+    /// the host's (PID 1's) instead of its own sandbox's: there the updater's
+    /// own bind of the bus is no mount of the host's (#12192).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn mounts_are_read_from_the_table_given() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sandbox = tmp.path().join("sandbox");
+        let host = tmp.path().join("host");
+        fs::write(
+            &sandbox,
+            "21 1 0:20 / /run rw - tmpfs tmpfs rw\n\
+             40 21 0:20 /lampos-bus /run/lampos-bus rw - tmpfs tmpfs rw\n",
+        )
+        .unwrap();
+        fs::write(&host, "21 1 0:20 / /run rw - tmpfs tmpfs rw\n").unwrap();
+        let run = Path::new("/run");
+        assert_eq!(
+            mounts_in(&sandbox, run).unwrap(),
+            [PathBuf::from("/run"), PathBuf::from("/run/lampos-bus")]
+        );
+        assert_eq!(mounts_in(&host, run).unwrap(), [PathBuf::from("/run")]);
+        assert!(mounts_in(&tmp.path().join("missing"), run).is_err());
+    }
 
     #[test]
     fn every_rename_cut_preserves_one_inode_and_replays_twice() {

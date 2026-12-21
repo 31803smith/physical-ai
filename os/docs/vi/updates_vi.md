@@ -238,6 +238,22 @@ thay đổi. Khi Auto update tắt, lần thử vẫn kết thúc `not-quiet`, v
 đang chờ người dùng bấm Update now. Nội dung lý do hoãn vẫn chỉ nằm trong
 nhật ký của lamp-update, dạng `automatic migration deferred: …`.
 
+Quy trình thiết lập giữ lại một lần thử chuyển đổi tự động như cách nó giữ
+một vòng cập nhật thường (#3689): tối đa `walk::MOST_HELD` lần thử, đếm
+trong cùng tệp `walk-held`, sau đó lần thử tiếp tục. Khi Auto update tắt,
+mỗi lần người dùng bấm Update now cũng được đếm như vậy. Vòng lặp chỉ dành cho
+trình cập nhật không chạy vòng thường nào, nên việc chuyển đổi tự đếm số
+lần thử của mình; nếu không, một quy trình thiết lập bỏ dở sẽ giữ việc
+chuyển đổi mãi mãi (#12192).
+
+Bước kiểm tra các mục `/run` đã duyệt đọc bảng mount của máy chủ (của
+PID 1), không phải của chính trình cập nhật. Trên sản phẩm cũ, sandbox của
+dịch vụ cập nhật bind thư mục bus của sản phẩm cũ lên chính nó (`ReadWritePaths`),
+nên trong bảng của trình cập nhật, bus luôn là một điểm mount trên mọi đèn.
+Điều đó khiến mọi lần thử tự động bị từ chối với `unverified product runtime
+path`. Tác vụ chuyển đổi và lệnh `migrate --check` chạy trong namespace của
+máy chủ, nơi hai bảng giống nhau (#12192).
+
 Lần chuyển đã giữ (`migration-kept.json`), trình cập nhật đang chờ
 (`self.json`) hoặc lần hoàn tác sau rào chắn (`migration-reversed.json` ở
 Stopping, Graph, Settings hay Switch) dừng hẳn việc chuyển đổi tự động.

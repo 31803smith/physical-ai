@@ -26,7 +26,7 @@ mod moves;
 mod personal_apps;
 #[path = "scratch.rs"]
 mod scratch;
-pub(super) use moves::mounts;
+pub(super) use moves::mounts_in;
 
 pub(super) fn preflight_reverse(root: &Path, sequence: u64) -> Result<(), String> {
     let journal = Journal::load(root, sequence)?;

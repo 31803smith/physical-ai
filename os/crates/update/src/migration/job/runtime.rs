@@ -13,6 +13,14 @@ const AGENT: &str = "/run/pai-agent";
 // The earlier products' link at the old socket name, inside a real folder.
 const OLD_SOCKET_LINK: &str = "/run/pai-agent/agent.sock";
 const BAD: &str = "unverified product runtime path";
+/// The host's mount table: PID 1's, never the checking process's own.
+/// `lamp-update.service`'s sandbox on the old product (`ProtectSystem=strict`
+/// with `ReadWritePaths=… -/run/lampos-bus`) binds the bus onto itself in
+/// the updater's own namespace, so its own table lists `/run/lampos-bus` as
+/// a mount point on every lamp: the automatic migration's check, which runs
+/// inside that service, refused every 21233 lamp (#12192). The job and a
+/// person's check run in the host's namespace, where both tables agree.
+const HOST_MOUNTS: &str = "/proc/1/mountinfo";
 
 fn account(root: &Path, file: &str, user: &str) -> Result<u32, String> {
     let data = regular_file::read(&root.join(file), 4 * 1024 * 1024).map_err(|_| BAD)?;
@@ -195,8 +203,9 @@ fn project(root: &Path, forward: bool, legacy: &[u8], action: Action) -> Result<
         return Err(BAD.into());
     }
     // A bind mount can expose a sealed directory under an otherwise
-    // legitimate runtime name, even on the same filesystem.
-    let mounts = crate::migration::transaction::mounts(&run)?;
+    // legitimate runtime name, even on the same filesystem: as the host
+    // sees it, never as the updater's own sandbox does (`HOST_MOUNTS`).
+    let mounts = crate::migration::transaction::mounts_in(Path::new(HOST_MOUNTS), &run)?;
     // The old name of the agent's folder is the new OS's link to the new
     // one (#9961). A return takes it first, so the old profile's own
     // folder is made in its place.
