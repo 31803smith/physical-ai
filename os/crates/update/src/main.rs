@@ -1077,11 +1077,14 @@ fn config(
     // product lamp, since lamp-update's own unit is never carried by a round
     // (own_unit_line_tests) and so can't be given the switch on a lamp in a
     // home; LAMP_FIRST_UPDATE=off turns it off, and another lamp needs `on`.
+    // The stable migration job is started without `--apply` or the unit's
+    // environment, and must judge the setup walk as the `serve` that
+    // started it did (Reviewer 4 on #12192).
     config.first_update = pai_update::hermes_install::wanted(
         std::env::var(pai_update::first_update::SWITCH)
             .ok()
             .as_deref(),
-        config.apply
+        (config.apply || command == "stable-migration-job")
             && pai_update::harness_install::product::product_lamp(
                 &config.root,
                 &config.on(&config.units),

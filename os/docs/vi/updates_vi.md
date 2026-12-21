@@ -554,6 +554,13 @@ Quyền cài sản phẩm nằm trong `lampos-rollout.json` có chữ ký riêng
 mã băm của cùng bản phát hành trên hai nguồn. Thiếu quyền, hết hạn, tạm dừng,
 đổi danh tính hoặc dùng phiên bản quyền cũ đều phải chờ. Trình cập nhật kiểm
 tra lại quyền trước khi chuyển bản.
+Lần kiểm tra cuối cùng diễn ra sau rào chắn, khi sản phẩm cũ đã dừng và các
+kho dữ liệu đã được chuyển, nơi một lần hoàn tác không bao giờ được thử lại.
+Ở đó, nếu không đọc được quyền (Wi-Fi vừa có lại sau khi mất, nguồn trả lỗi
+5xx, trình ký đang thay quyền) hoặc quyền chưa dành cho bản phát hành này,
+trình cập nhật hỏi lại mỗi 20 giây, 30 lần: khoảng 10 đến 20 phút, vì mỗi
+lần tải không có phản hồi cũng tự thử lại (`switch::approved_after_fence`, #12192). Lệnh tạm dừng hoặc lý do từ chối
+khác có hiệu lực ngay.
 
 ### Một tỷ lệ stable nhận những đèn nào
 

@@ -5149,6 +5149,13 @@ a separate signed `lampos-rollout.json` for the exact release. The grant binds
 both mirror hashes and one revision. Both feeds use the same assignment.
 A missing or expired grant, a pause, a changed identity or an older revision
 leaves the product waiting. Admission is checked again before switching.
+The last of those checks comes after the fence, once the old OS is stopped
+and the stores have moved, where a reversal is never tried again. There, a
+grant that can't be read (Wi-Fi back after a drop, the feed's 5xx, the
+signer swapping the grant) or one not yet this release's is asked again
+every 20 s, 30 times: about 10 to 20 minutes, as each unanswered fetch
+spends its own retries too (`switch::approved_after_fence`, #12192).
+A pause or another refusal stands at once.
 
 ### Which lamps a stable share takes
 

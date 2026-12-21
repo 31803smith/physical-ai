@@ -47,6 +47,11 @@ struct Envelope {
 }
 
 pub const ASSET: &str = "lampos-rollout.json";
+/// No grant could be read: the feed was out of reach, said no, or had none.
+pub(crate) const NO_GRANT: &str = "waiting for a signed rollout grant";
+/// A grant was read, but not for this release or not now: another build's,
+/// another envelope's, or outside its window.
+pub(crate) const NOT_THIS: &str = "rollout grant does not authorize this release or time";
 pub const FORMAT: &str = "lampos-rollout/1";
 pub const MAX_GRANT: usize = 8192;
 
@@ -211,7 +216,7 @@ impl Lease<'_> {
             || now < grant.not_before
             || now >= grant.expires_at
         {
-            return Err("rollout grant does not authorize this release or time");
+            return Err(NOT_THIS);
         }
         let allowed = match grant.audience {
             Audience::Stable if grant.gate_ids.is_empty() => {
@@ -325,7 +330,7 @@ pub(crate) fn authorize_for(
             MAX_GRANT as u64,
             &mut bytes,
         )
-        .map_err(|_| "waiting for a signed rollout grant")?;
+        .map_err(|_| NO_GRANT)?;
     let prior = previous.as_ref().map(|s| &s.receipt);
     let admission = admit(
         release,

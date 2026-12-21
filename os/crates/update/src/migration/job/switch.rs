@@ -21,6 +21,11 @@ pub(in crate::migration) const ACTIVE: &str = "migration-active.json";
 pub(in crate::migration) const HELD: &str = "migration-held.json";
 pub(super) const KEPT: &str = "migration-kept.json";
 pub(super) const MAX: u64 = 32 * 1024 * 1024;
+/// After the fence, a grant that can't be read is asked again this often,
+/// up to [`FENCE_ASKS`] times: 10 minutes of waiting, nearer 20 with each
+/// unanswered fetch's own retries (Reviewers 4 and 1 on #12192, #12275).
+const FENCE_PAUSE: Duration = Duration::from_secs(20);
+const FENCE_ASKS: u32 = 30;
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Copy)]
 enum Phase {
@@ -262,6 +267,33 @@ fn approved(
         .map_err(String::from)
 }
 
+/// [`approved`] once the fence has stopped the old OS and the stores have
+/// moved: a reversal from here is never tried again (`retry_allowed`), so a
+/// grant that can't be read (Wi-Fi back after a drop, the feed's 5xx, the
+/// signer swapping the grant) or a feed caught between two signings is
+/// asked again for 10 to 20 minutes before the move is undone (Reviewer 4
+/// on #12192). Any other refusal, a pause or the policy, stands at once.
+fn approved_after_fence(
+    mut ask: impl FnMut() -> Result<(), String>,
+    sleep: &mut dyn FnMut(Duration),
+) -> Result<(), String> {
+    let mut left = FENCE_ASKS;
+    loop {
+        match ask() {
+            Err(why) if left > 1 && unread(&why) => {
+                left -= 1;
+                sleep(FENCE_PAUSE);
+            }
+            other => return other,
+        }
+    }
+}
+
+/// A grant that couldn't be read, or wasn't this release's when it was.
+fn unread(why: &str) -> bool {
+    why == rollout::NO_GRANT || why == rollout::NOT_THIS
+}
+
 fn health(mut sample: impl FnMut() -> Result<(), String>, wait: Duration) -> Result<(), String> {
     let until = Instant::now() + wait;
     loop {
@@ -357,7 +389,10 @@ impl Job {
                 .insert(model.path.clone(), model.sha256.clone());
         }
         host::programs::verify(root, build)?;
-        approved(route, config, channel, records, self.release.as_bytes())?;
+        approved_after_fence(
+            || approved(route, config, channel, records, self.release.as_bytes()),
+            &mut std::thread::sleep,
+        )?;
         let (steps, backs) = super::skills::plan(root, &bundle, &build.settings, &mut next)?;
         self.baseline.save_launcher(root)?;
         setting_paths::check(root, records.folder(), true)?;
@@ -1190,6 +1225,47 @@ mod tests {
                 set(before.as_deref());
             }
         }
+    }
+
+    /// After the fence a grant that can't be read, or isn't this release's
+    /// yet, is asked again for ten minutes; a pause stands at once, and so
+    /// does the last answer once the asks run out (#12192).
+    #[test]
+    fn after_the_fence_an_unread_grant_is_asked_again_and_a_pause_stands() {
+        let mut slept = Vec::new();
+        let mut answers = vec![
+            Err(rollout::NO_GRANT.to_owned()),
+            Err(rollout::NOT_THIS.to_owned()),
+            Ok(()),
+        ]
+        .into_iter();
+        let asked = approved_after_fence(|| answers.next().unwrap(), &mut |d| slept.push(d));
+        assert_eq!(asked, Ok(()));
+        assert_eq!(slept, [super::FENCE_PAUSE; 2]);
+        let pause = "waiting for this lamp's rollout wave";
+        let mut asks = 0;
+        let asked = approved_after_fence(
+            || {
+                asks += 1;
+                Err(pause.to_owned())
+            },
+            &mut |_| panic!("a pause is never waited on"),
+        );
+        assert_eq!((asked, asks), (Err(pause.to_owned()), 1));
+        let mut asks = 0;
+        let mut waited = Duration::ZERO;
+        let asked = approved_after_fence(
+            || {
+                asks += 1;
+                Err(rollout::NO_GRANT.to_owned())
+            },
+            &mut |d| waited += d,
+        );
+        assert_eq!(asked, Err(rollout::NO_GRANT.to_owned()));
+        assert_eq!(
+            (asks, waited),
+            (super::FENCE_ASKS, Duration::from_secs(580))
+        );
     }
 
     #[test]
