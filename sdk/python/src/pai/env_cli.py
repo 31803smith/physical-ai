@@ -22,6 +22,24 @@ from . import env_diagnostics
 
 MARKER = ".pai-env.json"
 
+# Remove a line to bring that environment back to the default listing.
+HIDDEN_ENVIRONMENTS = {
+    "bedside-table",
+    "home-gym",
+    "home-office-night",
+    "hotel-front-desk",
+    "house-party",
+    "kitchen-counter",
+    "living-room",
+    "meeting-room",
+    "museum-exhibit",
+    "office-reception",
+    "photo-booth",
+    "poker-night",
+    "repair-shop",
+    "vet-reception",
+}
+
 
 def register(commands):
     parser = commands.add_parser("env", help="create environments, practice locally and submit programs",
@@ -43,6 +61,7 @@ def register(commands):
         sub.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
                          help="print one JSON object per event" if name == "test" else "print the result as JSON")
         if name == "ls":
+            sub.add_argument("--all", action="store_true", help="include all environments in the catalog")
             sub.add_argument("--kind", help="filter by robot ID, for example lamp")
         if name == "open":
             sub.add_argument("name", help="environment ID from pai env ls")
@@ -65,6 +84,8 @@ def run(args):
         entries = [data.listing(row) for row in data.catalog()["entries"].values()]
         if not entries:
             raise ValueError("No environments found. Set PAI_ENVIRONMENTS to the absolute path of your environments folder.")
+        if not args.all:
+            entries = [entry for entry in entries if entry["name"] not in HIDDEN_ENVIRONMENTS]
         if args.kind:
             entries = [entry for entry in entries if entry["robot"] == args.kind]
         if args.json:

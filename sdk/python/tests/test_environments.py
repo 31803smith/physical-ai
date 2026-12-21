@@ -192,6 +192,22 @@ def test_notes_refresh_without_overwriting_user_edits(tmp_path):
     assert brief.read_text() == "My own notes"
 
 
+def test_default_list_keeps_local_projects_and_all_restores_hidden_rooms(monkeypatch, capsys):
+    from pai import env_cli
+
+    monkeypatch.setattr(env_cli, "HIDDEN_ENVIRONMENTS", {"photo-booth"})
+    names = ["dj-club", "photo-booth", "my-club"]
+    entries = {name: {"info": dict(name=name, title=name, teaser="Try it", scored_by="goals")}
+               for name in names}
+    monkeypatch.setattr(environments, "catalog", lambda: {"entries": entries})
+    assert cli.main(["env", "ls"]) == 0
+    assert [row.split()[0] for row in capsys.readouterr().out.splitlines()] == ["dj-club", "my-club"]
+    for flags, expected in [([], ["dj-club", "my-club"]), (["--all"], names)]:
+        assert cli.main(["env", "ls", "--json", "--kind", "lamp", *flags]) == 0
+        assert [row["name"] for row in json.loads(capsys.readouterr().out)] == expected
+    assert "photo-booth" in environments.catalog()["entries"]
+
+
 def test_scoring_labels(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("PAI_ENVIRONMENTS", str(tmp_path))
     for name, practice in [("desk", [{"goals": []}]), ("booth", [{"rubric": ["photo"]}])]:
