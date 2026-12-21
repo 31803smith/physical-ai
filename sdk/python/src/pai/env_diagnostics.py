@@ -10,7 +10,7 @@ from pathlib import Path
 from .errors import LampError
 
 READY = "PAI_ENV_READY"
-CONNECT_SECONDS = 5
+CONNECT_SECONDS = 15
 
 
 def check_source():

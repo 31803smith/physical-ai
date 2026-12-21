@@ -107,7 +107,7 @@ jobs:
         run: |
           cd "$KIT_ROOT"
           # jsonschema: the kit's [check] extra, which pai app check's skill.toml tests need.
-          python -m pip install build pytest jsonschema
+          python -m pip install build pytest jsonschema "setuptools>=77"
           python -m build --wheel sdk/python --outdir "$RUNNER_TEMP/kit-dist"
           python -m pip install "$RUNNER_TEMP"/kit-dist/*.whl
           python -m pip check

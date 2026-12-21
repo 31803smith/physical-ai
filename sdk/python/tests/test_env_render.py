@@ -38,7 +38,7 @@ def test_missing_guest(monkeypatch):
     state = dict(place="lobby", drawn="lobby", people=["ana"])
     monkeypatch.setattr(env_render, "_call", lambda *a, **k: {"result": {"value": state}})
     monkeypatch.setattr(env_render, "DRAW_TIMEOUT", 0.1)
-    with pytest.raises(ValueError, match="missing people in Mirror: sam"):
+    with pytest.raises(ValueError, match="waiting for guests in Mirror: sam"):
         env_render._wait(None, "lobby", {"ana", "sam"})
 
 

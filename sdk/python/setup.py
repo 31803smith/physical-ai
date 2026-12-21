@@ -26,6 +26,7 @@ if not MIRROR.is_dir():
 
 def environment_index(target):
     """Pin raw public files to one Git tree. An sdist already contains that index."""
+    target.parent.mkdir(parents=True, exist_ok=True)
     root = HERE.parents[1] / "environments"
     index = HERE / "environments.json"
     if (HERE / "PKG-INFO").is_file() and index.is_file():
@@ -44,22 +45,22 @@ def environment_index(target):
                 _, name, *path = parts
                 rel = Path(*path)
                 if rel.as_posix() not in {"environment.json", "scene.json", "challenge.json", "NOTES.md",
-                                        "starter/main.py", "starter/facts.json", "picture.jpg"} and not (
+                                        "starter/main.py", "starter/facts.json", "picture.jpg", "physics.json",
+                                        "examples/good.py", "examples/weak.py"} and not (
                     path[0] in {"room", "voices"} and rel.suffix.lower() in
                     {".glb", ".gltf", ".bin", ".webp", ".hdr", ".jpg", ".jpeg", ".png", ".json", ".wav", ".mp3", ".ogg"}
                 ):
                     continue
                 entry = entries.setdefault(name, {"files": {}})
                 content = archive.extractfile(item).read()
+                entry["files"][rel.as_posix()] = hashlib.sha256(content).hexdigest()
                 if path == ["environment.json"]:
                     entry["info"] = json.loads(content)
                     if entry["info"]["name"] != name:
                         raise ValueError(f"Name must match {name}")
-                else:
-                    entry["files"][rel.as_posix()] = hashlib.sha256(content).hexdigest()
-                    if path == ["challenge.json"]:
-                        practice = json.loads(content)["practice"]
-                        entry["scored"] = any(bool(case.get("rubric")) for case in practice)
+                elif path == ["challenge.json"]:
+                    practice = json.loads(content)["practice"]
+                    entry["scored"] = any(bool(case.get("rubric")) for case in practice)
         for name, entry in entries.items():
             required = {"scene.json", "challenge.json", "picture.jpg", "starter/main.py"}
             if "info" not in entry or not required.issubset(entry["files"]):

@@ -21,7 +21,7 @@ dependencies = ["mujoco==3.3.7; python_version < '3.14'", "Pillow>=10.1", "webso
 # without it the check says so and refuses (a push to the Store needs the whole check).
 check = ["jsonschema>=4.20"]
 # mcp: pai mcp writes out its own stdio side; a test holds it to the MCP package's client.
-test = ["pytest>=8", "jsonschema>=4.20", "mcp>=1.22,<2"]
+test = ["setuptools>=77", "pytest>=8", "jsonschema>=4.20", "mcp>=1.22,<2"]
 
 [project.scripts]
 pai = "pai.cli:main"

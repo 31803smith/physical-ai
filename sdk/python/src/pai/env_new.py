@@ -317,3 +317,11 @@ def run(args):
     print(json.dumps({"folder": str(target)}) if args.json else
           f"Created {target}. See {target}/AGENTS.md. Edit {target}/room/{args.name}.ts.\n{hint}")
     return 0
+
+
+def bundled(name):
+    from . import testing
+    pages = testing.mirror_pages()
+    if not pages or not (pages / "room-sources.json").is_file():
+        raise ValueError("Install the creator SDK with its bundled viewer.")
+    return any(key.startswith(name + "/room/") for key in environments.read(pages / "room-sources.json"))

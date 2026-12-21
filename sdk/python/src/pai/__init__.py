@@ -137,6 +137,8 @@ def connect(host: str | None = None, port: int = DEFAULT_PORT, *, timeout: float
             raise NotConnected(str(error)) from error
         if not host:
             raise NotConnected('which robot? pai.connect("lamp-xxxx.local"), or set ROBOT=lamp-xxxx.local')
+    if timeout == 5.0 and os.environ.get("PAI_ENV_PRACTICE") == "1" and host == os.environ.get("ROBOT"):
+        timeout = 12.0
     connection = client.connect(host, port, timeout=timeout)
     with client._this_process().default_lock:  # this process's own: never one a parent held as it forked
         if _default is None or _default.closed:  # a parent's is closed here, untouched

@@ -4,10 +4,11 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
-from . import environments
+from . import environments, env_room
 
 
 def _write(path, content):
@@ -25,15 +26,49 @@ def _files(folder):
     for path in paths:
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"Expected a regular file at {path.name}")
-    return paths
+    extra = room.with_name(f"{folder.name}-crowd.ts"), folder / "physics.json", folder / "environment.json"
+    for path in extra:
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise ValueError(f"Expected a regular file at {path.name}")
+    return paths + extra
 
 
 def _revision(paths):
-    return [f"{s.st_mtime_ns:x}.{s.st_size:x}.{s.st_ino:x}" for s in map(os.stat, paths)]
+    def stamp(path):
+        if not path.exists():
+            return "none"
+        s = os.stat(path)
+        return f"{s.st_mtime_ns:x}.{s.st_size:x}.{s.st_ino:x}"
+
+    room, scene, job, crowd, physics, meta = map(stamp, paths)
+    return [room + "-" + crowd, scene, job, physics + "-" + meta]
+
+
+def _publish(target, name, paths, revision):
+    source, _, _, crowd, physical, metadata = paths
+    code = source.read_text(encoding="utf-8")
+    info = environments.read(metadata)
+    world = environments.read(physical) if physical.is_file() else {}
+    if crowd.is_file():
+        # One local companion, never an arbitrary path or an imports directory.
+        module = f"local-room-{name}-crowd.js"
+        code = re.sub(r"""(from\s*['"])\./""" + re.escape(crowd.stem) + r"""(?:\.ts)?(['"])""",
+                      lambda m: m[1] + f"./{module}?v={revision[0]}" + m[2], code)
+        _write(target / module, crowd.read_bytes())
+    _write(target / f"local-room-{name}.js", code.encode())
+    attrs = {"title": info["title"], "revision": revision[0], "world": revision[3],
+             "music": info.get("music", ""), "loose": json.dumps([item["id"] for item in world.get("loose", [])]),
+             "palette": json.dumps(dict(env_room.palette(), world=world), allow_nan=False, separators=(",", ":"))}
+    tags = " ".join(f'data-{key}="{html.escape(value)}"' for key, value in attrs.items())
+    tag = f'<meta name="pai-local-room" content="{name}" {tags}>'
+    index = target / "index.html"
+    page = re.sub(r'<meta name="pai-local-room" [^>]*>', '', index.read_text(encoding="utf-8"))
+    _write(index, page.replace("</head>", tag + "</head>").encode())
+
 
 
 def _status(target, name, revision, error=""):
-    state = dict(name=name, revision=revision, room=revision[0] if revision else "", error=error)
+    state = dict(name=name, revision=revision, room=revision[0] if revision else "", world=revision[3] if revision else "", error=error)
     _write(target / "preview.json", json.dumps(state).encode())
 
 
@@ -46,11 +81,7 @@ def select(folder: Path, name: str, target: Path, *, trusted=False):
         return
     paths = _files(folder)
     revision = _revision(paths)
-    title = html.escape(environments.read(folder / "environment.json")["title"])
-    _write(target / f"local-room-{name}.js", paths[0].read_bytes())
-    index = target / "index.html"
-    tag = f'<meta name="pai-local-room" content="{name}" data-title="{title}" data-revision="{revision[0]}">'
-    _write(index, index.read_text(encoding="utf-8").replace("</head>", tag + "</head>").encode())
+    _publish(target, name, paths, revision)
     _status(target, name, revision)
 
 
@@ -89,16 +120,12 @@ class Preview:
                         if self.player.playing or self.player.file["name"] != name:
                             return
                         self.player.scene(scene)
-                if revision[0] != previous[0]:
-                    _write(self.target / f"local-room-{name}.js", paths[0].read_bytes())
-                    index = self.target / "index.html"
-                    page = index.read_text(encoding="utf-8")
-                    _write(index, page.replace(f'data-revision="{previous[0]}"',
-                                               f'data-revision="{revision[0]}"').encode())
+                if revision[0] != previous[0] or revision[3] != previous[3]:
+                    _publish(self.target, name, paths, revision)
                 self.failed = None
                 _status(self.target, name, revision)
             except (ValueError, OSError, TypeError, KeyError, AttributeError, IndexError, RecursionError) as exc:
-                message = f"Check scene.json, challenge.json and room/{name}.ts. {exc}"
+                message = f"Check scene.json, challenge.json, physics.json and room/{name}.ts. {exc}"
                 if current["error"] != message:
                     _status(self.target, name, current["revision"], message)
                 if not isinstance(exc, OSError) and revision:
