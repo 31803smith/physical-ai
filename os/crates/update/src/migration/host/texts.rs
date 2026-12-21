@@ -423,8 +423,8 @@ fn without_our_mcp(text: &[u8]) -> Option<Vec<u8>> {
 /// The new OS's entry's name, and the old OS's (21233's Tasks wrote
 /// `lamp-services`, running its own program with `LAMP_CONTROL_*`).
 const OUR_MCP: &str = "pai-services";
-const OLD_MCP: &str = "lamp-services";
-const OLD_MCP_COMMAND: &str = "/opt/lampOS/services/current/lamp-services";
+pub const OLD_MCP: &str = "lamp-services";
+pub const OLD_MCP_COMMAND: &str = "/opt/lampOS/services/current/lamp-services";
 const NEW_MCP_COMMAND: &str = "/opt/pai/services/current/pai-services";
 /// The control socket's environment prefix in the entry's `env:`, old and
 /// new. Prefixes, not switches: built in two pieces so the flag check

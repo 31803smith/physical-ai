@@ -14,6 +14,9 @@ pub mod programs;
 pub(super) mod sdk;
 mod settings;
 pub(in crate::migration) mod texts;
+/// The old OS's Hermes MCP entry and the program it ran, for pai-tasks's
+/// own write of Hermes's settings to take out where an early move left it.
+pub use texts::{OLD_MCP, OLD_MCP_COMMAND};
 
 use super::{catalog, graph::Graph};
 use crate::{

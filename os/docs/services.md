@@ -2763,7 +2763,12 @@ never through an open socket.
   is left in it. Any other shape (a flow mapping, a list, an anchor, an
   uneven indent) is the person's and is kept byte for byte, on or off (on,
   without the lamp's entry), and never stops the rest of the merge, so the
-  provider lines are still written. Set the switch alike in pai-tasks,
+  provider lines are still written. On or off, the old OS's own
+  `lamp-services` entry (one that runs the old OS's services program) is
+  taken out of a block, with the key when nothing else is left: the move
+  renames it (#11564), but a lamp moved before that fix kept it beside
+  `pai-services` (Kai, 21 Dec). A `lamp-services` that runs anything else is
+  the person's and is kept. Set the switch alike in pai-tasks,
   pai-skills, pai-skills-manage@, pai-voice and pai-control: pai-voice
   makes a connector skill as a `do.task` ([skills.md](skills.md)),
   pai-skills and pai-skills-manage@ take its service grants as they load

@@ -29,7 +29,9 @@
 //!   `PAI_CONTROL_TOKEN` by Hermes's own `${VAR}` interpolation, so it
 //!   reaches the linked services only through pai-control under the run's
 //!   grants; with it off, that one entry is taken out (a person's other
-//!   servers are kept).
+//!   servers are kept). Either way the old OS's `lamp-services` entry,
+//!   when it runs the old OS's own program, is taken out: a lamp moved
+//!   before the move renamed it (#11564) kept it beside ours.
 //! - with pai-cloud's search token ([`SEARCH_TOKEN_PATH`]), web search
 //!   through the lamp's own search route first: `.env`'s [`SEARCH_ENV`]
 //!   line ([`search_url`], SearXNG-shaped, so Hermes's bundled `searxng`
@@ -120,6 +122,9 @@ pub const AGENT_SERVICES_SWITCH: &str = "PAI_AGENT_SERVICES";
 pub const MCP_NAME: &str = "pai-services";
 /// What it runs (`pai_services::mcp_server::COMMAND`), with `mcp`.
 pub const MCP_COMMAND: &str = "/opt/pai/services/current/pai-services";
+// The old OS's entry (21233's Tasks wrote `lamp-services`) and the
+// program it ran, gone since the move (#11564): the move's own names.
+use pai_update::migration::host::{OLD_MCP as OLD_MCP_NAME, OLD_MCP_COMMAND};
 
 /// Whether [`AGENT_SERVICES_SWITCH`] is on in this process.
 pub fn agent_services_on() -> bool {
@@ -795,6 +800,7 @@ fn servers(parts: &[Part]) -> Servers {
 /// merge still goes on. Off, the key is touched only when it is a block
 /// holding the lamp's entry, and goes only when nothing else is left in it.
 fn merge_mcp_servers(parts: &mut Vec<Part>, agent_services: bool) -> Result<(), Refused> {
+    without_old_entry(parts)?;
     match (servers(parts), agent_services) {
         (Servers::Missing | Servers::Unset | Servers::Block { .. }, true) => {
             let entry = mcp_entry();
@@ -812,6 +818,53 @@ fn merge_mcp_servers(parts: &mut Vec<Part>, agent_services: bool) -> Result<(), 
         }
         _ => Ok(()),
     }
+}
+
+/// The old OS's own entry ([`OLD_MCP_NAME`] running [`OLD_MCP_COMMAND`])
+/// taken out of a block `mcp_servers`, and the key with it when nothing
+/// else is left there, whether the switch is on or off. The move renames
+/// it (#11564), but a lamp moved before that fix kept it beside ours, its
+/// command gone (Kai, #9961 c7899406110). A `lamp-services` that runs
+/// anything else is the person's, and any shape but a block is left.
+fn without_old_entry(parts: &mut Vec<Part>) -> Result<(), Refused> {
+    let Some(part) = parts
+        .iter()
+        .find(|part| part.key.as_deref() == Some("mcp_servers"))
+    else {
+        return Ok(());
+    };
+    if !inline_value(&part.lines[0]).is_empty() {
+        return Ok(());
+    }
+    let Ok((_, starts)) = children(part, "mcp_servers") else {
+        return Ok(());
+    };
+    let old: Vec<usize> = starts
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, key))| key == OLD_MCP_NAME)
+        .map(|(position, _)| position)
+        .collect();
+    let [position] = old[..] else {
+        return Ok(());
+    };
+    let (begin, end) = child_span(part, &starts, position);
+    let runs_old = part.lines[begin + 1..end].iter().any(|line| {
+        line.trim_start()
+            .strip_prefix("command:")
+            .is_some_and(|command| command.trim().trim_matches(['"', '\'']) == OLD_MCP_COMMAND)
+    });
+    if !runs_old {
+        return Ok(());
+    }
+    set_child(parts, "mcp_servers", OLD_MCP_NAME, None)?;
+    parts.retain(|part| {
+        part.key.as_deref() != Some("mcp_servers")
+            || part.lines[1..]
+                .iter()
+                .any(|line| !is_blank_or_comment(line))
+    });
+    Ok(())
 }
 
 /// `.env`'s text with [`TOKEN_ENV`] set to `token`, the [`DROPPED_KEYS`]
@@ -1233,6 +1286,42 @@ custom_providers:
                 .unwrap()
                 .starts_with(theirs)
         );
+    }
+
+    /// A lamp moved before #11564 kept the old OS's `lamp-services` entry
+    /// beside ours (Kai, #9961 c7899406110): the next merge takes it out,
+    /// on and off, and keeps a person's `lamp-services` that runs their own.
+    #[test]
+    fn the_old_oses_entry_left_by_an_early_move_goes() {
+        let old = "mcp_servers:\n  lamp-services:\n    command: \"/opt/lampOS/services/current/lamp-services\"\n    args:\n    - \"mcp\"\n    env:\n      LAMP_CONTROL_SOCKET: \"${LAMP_CONTROL_SOCKET}\"\n      LAMP_CONTROL_TOKEN: \"${LAMP_CONTROL_TOKEN}\"\n";
+        let kai = format!("{old}{}", &SERVERS[13..]);
+        let on = merge_config_for(&kai, 7741, true, false).unwrap();
+        assert!(on.contains(SERVERS), "{on}");
+        assert!(
+            !on.contains(OLD_MCP_NAME) && !on.contains("/opt/lampOS"),
+            "{on}"
+        );
+        assert_eq!(on, merge_config_for(SERVERS, 7741, true, false).unwrap());
+        // Off: both go, and the emptied key with them.
+        let off = merge_config_for(&kai, 7741, false, false).unwrap();
+        assert_eq!(off, merge_config_for(SERVERS, 7741, false, false).unwrap());
+        assert!(!off.contains("mcp_servers"), "{off}");
+        let alone = merge_config_for(old, 7741, false, false).unwrap();
+        assert!(!alone.contains("mcp_servers"), "{alone}");
+        // Unquoted, beside a person's server: theirs is kept.
+        let unquoted = "mcp_servers:\n  notes:\n    command: /x\n  lamp-services:\n    command: /opt/lampOS/services/current/lamp-services\n";
+        let kept = merge_config_for(unquoted, 7741, true, false).unwrap();
+        assert!(
+            kept.starts_with("mcp_servers:\n  notes:\n    command: /x\n  pai-services:\n"),
+            "{kept}"
+        );
+        assert!(!kept.contains(OLD_MCP_NAME), "{kept}");
+        // A `lamp-services` running anything else is the person's.
+        let theirs = "mcp_servers:\n  lamp-services:\n    command: /home/me/mine\n";
+        for on in [false, true] {
+            let merged = merge_config_for(theirs, 7741, on, false).unwrap();
+            assert!(merged.starts_with(theirs), "{merged}");
+        }
     }
 
     /// A skill's run sees the server with its own token: the entry names

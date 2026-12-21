@@ -2894,7 +2894,12 @@ qua một socket mở.
   (flow mapping, danh sách, anchor, thụt lề không đều) là của người dùng và
   được giữ nguyên từng byte, dù bật hay tắt (bật thì không thêm mục của
   đèn), và không bao giờ chặn phần còn lại của bước gộp, nên các dòng
-  provider vẫn được ghi. Đặt công tắc giống nhau trong pai-tasks,
+  provider vẫn được ghi. Dù bật hay tắt, mục `lamp-services` của chính OS
+  cũ (mục chạy chương trình services của OS cũ) bị bỏ khỏi một khối, cùng
+  khóa khi không còn gì khác: bước chuyển đổi tên nó (#11564), nhưng một
+  đèn đã chuyển trước bản sửa đó vẫn giữ nó bên cạnh `pai-services` (Kai,
+  21/12). Một `lamp-services` chạy thứ khác là của người dùng và được giữ.
+  Đặt công tắc giống nhau trong pai-tasks,
   pai-skills, pai-skills-manage@, pai-voice và pai-control: pai-voice
   làm kỹ năng kết nối thành một `do.task` ([skills_vi.md](skills_vi.md)),
   pai-skills và pai-skills-manage@ nhận quyền dịch vụ của nó khi nạp và
