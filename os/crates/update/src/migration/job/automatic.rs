@@ -125,18 +125,34 @@ pub(super) fn policy(config: &Config, release: Option<&str>) -> Result<(), Strin
     Ok(())
 }
 
+/// How far one [`advance`] got, for `update/status` (#12192): a lamp on the
+/// old product says nothing else of its migration, and its reason text may
+/// name paths, so only these fixed values are said.
+#[derive(Debug, Default, PartialEq)]
+pub struct Said {
+    /// The last step it reached, by the name a refused round's reason has
+    /// ([`pai_msgs::UpdateResult::REASONS`]): `checking` for the lamp's own
+    /// checks and reading the feed, `fetching` for the rollout grant, and
+    /// `switching` from the grant on, up to starting the job.
+    pub phase: Option<&'static str>,
+    /// The build the feed offers, once its envelope was read and checked.
+    pub build: Option<Build>,
+    /// With Auto update off and no ask, the build that waits for the
+    /// owner's Update now: it ends [`crate::auto::OFF_WAITS`].
+    pub waits: Option<Build>,
+}
+
 /// Called outside round's records lock. A rollback never needs a live feed.
-/// `now`: the owner's Update now, vouched for, started this try. With Auto
-/// update off and no such ask, the build that waits for one is put in
-/// `waits`, for `update/status`, and it ends [`crate::auto::OFF_WAITS`].
+/// `now`: the owner's Update now, vouched for, started this try. How far it
+/// got is put in `said`, for `update/status`, whether it ends well or not.
 pub fn advance(
     config: &Config,
     channel: &mut dyn Channel,
     manager: &mut dyn Systemd,
     now: bool,
-    waits: &mut Option<Build>,
+    said: &mut Said,
 ) -> Result<(), String> {
-    advance_once(config, channel, manager, true, now, waits)
+    advance_once(config, channel, manager, true, now, said)
 }
 fn advance_once(
     config: &Config,
@@ -144,8 +160,9 @@ fn advance_once(
     manager: &mut dyn Systemd,
     allow_install: bool,
     now: bool,
-    waits: &mut Option<Build>,
+    said: &mut Said,
 ) -> Result<(), String> {
+    said.phase = Some("checking");
     if config.root != Path::new("/")
         || !config.apply
         || !config.self_switch
@@ -216,13 +233,17 @@ fn advance_once(
     if !rollout::renamed(&build) || build.channel != config.channel || build.sequence <= 21525 {
         return Err("not a rename candidate".into());
     }
+    said.build = Some(Build {
+        sequence: build.sequence,
+        commit: build.commit.clone(),
+    });
     let pin = manifest::sha256_hex(&bytes);
     if now {
         remember_ask(&records, &pin)?;
         // The rest of the policy (the setup walk) before anything else.
         policy(config, Some(&pin))?;
     } else if off {
-        *waits = Some(Build {
+        said.waits = Some(Build {
             sequence: build.sequence,
             commit: build.commit.clone(),
         });
@@ -234,7 +255,9 @@ fn advance_once(
     let authorize = |channel: &mut dyn Channel| {
         rollout::authorize_for(config, records.folder(), channel, &bytes, path.switch())
     };
+    said.phase = Some("fetching");
     authorize(channel)?;
+    said.phase = Some("switching");
     if hop {
         if !allow_install {
             return Err("21233 switch did not settle".into());
@@ -267,7 +290,7 @@ fn advance_once(
         {
             return Err("21233 receipt missing after switch".into());
         }
-        return advance_once(config, channel, manager, false, now, waits);
+        return advance_once(config, channel, manager, false, now, said);
     }
     runtime::admit(&config.root, manager)?;
     let baseline = crate::migration::host::capture(&config.root, &state)?;
@@ -357,6 +380,51 @@ mod tests {
             now - std::time::Duration::from_secs(60),
             &mut || true
         ));
+    }
+
+    /// A feed no check-stopped try may read.
+    struct Unread;
+
+    impl Channel for Unread {
+        fn fetch(
+            &mut self,
+            _: &str,
+            _: u64,
+            _: &mut dyn std::io::Write,
+        ) -> Result<u64, crate::fetch::Fetch> {
+            unreachable!("a try stopped by the lamp's own checks reads no feed")
+        }
+    }
+
+    /// A try stopped by the lamp's own checks is said as `checking`, with
+    /// no build and nothing waiting (#12192): `update/status` says how far
+    /// a deferred migration got, never its text.
+    #[test]
+    fn a_try_stopped_by_the_lamps_own_checks_is_said_as_checking() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let mut said = Said {
+            phase: Some("switching"),
+            ..Said::default()
+        };
+        let tried = advance(
+            &config(&root),
+            &mut Unread,
+            &mut crate::world::Systemctl::default(),
+            false,
+            &mut said,
+        );
+        assert_eq!(tried, Err("automatic migration unavailable".into()));
+        assert_eq!(
+            said,
+            Said {
+                phase: Some("checking"),
+                ..Said::default()
+            }
+        );
+        for phase in ["checking", "fetching", "switching"] {
+            assert!(pai_msgs::UpdateResult::REASONS.contains(&phase), "{phase}");
+        }
     }
 
     fn config(root: &Path) -> Config {

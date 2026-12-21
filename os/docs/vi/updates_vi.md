@@ -213,6 +213,31 @@ GitHub cố định phải khớp số thứ tự đã xác nhận và có quy�
 ghi rõ đèn. Đèn thử nghiệm ở bản gốc không có ý định cập nhật trung gian
 vẫn cần quy trình thủ công. Lệnh thủ công không nhận quyền kênh ổn định.
 
+Khi sản phẩm cũ còn chạy, vòng lặp chỉ dành cho trình cập nhật là nơi duy
+nhất báo `update/status` (#12192), ngay từ khi bắt đầu: lần tự xác nhận
+sau khi trình cập nhật được nâng cấp được báo là kết quả gần nhất, nên cảnh
+báo cập nhật của sản phẩm cũ gửi `self-confirmed`. Mỗi lần thử chuyển đổi
+tự động cũng được báo, chỉ bằng các giá trị cố định, không bao giờ kèm nội
+dung lý do hoãn vì nội dung đó có thể chứa đường dẫn. Lần thử khởi động
+được tác vụ báo `switching` kèm bản sẽ chuyển sang. Lần thử bị hoãn kết
+thúc `refused` cho bản trên kênh (`sequence` của bản đó, khi đã đọc bản
+kê), và `reason` là bước nó đã tới (`job::Said`):
+
+| `reason` | Lần thử dừng ở đâu |
+|---|---|
+| `checking` | các bước tự kiểm của đèn (Auto update và quy trình thiết lập, sản phẩm cũ đã ổn định, trình cập nhật đã xác nhận) hoặc khi đọc kênh |
+| `fetching` | quyền cập nhật theo đợt: chưa có, hoặc đèn nằm ngoài phần được cấp |
+| `switching` | sau khi có quyền, cho đến lúc khởi động tác vụ |
+
+Đèn dưới 21233 cài bước 21233 đã ký rồi đi lại các bước kiểm tra, nên lần
+thử dừng ở đó báo `checking`.
+
+Cùng một lý do hoãn lặp lại mỗi 900 giây được coi là cùng một kết quả,
+nên cảnh báo của sản phẩm cũ chỉ gửi một lần, và gửi lại khi bước dừng
+thay đổi. Khi Auto update tắt, lần thử vẫn kết thúc `not-quiet`, với bản
+đang chờ người dùng bấm Update now. Nội dung lý do hoãn vẫn chỉ nằm trong
+nhật ký của lamp-update, dạng `automatic migration deferred: …`.
+
 Lần chuyển đã giữ (`migration-kept.json`), trình cập nhật đang chờ
 (`self.json`) hoặc lần hoàn tác sau rào chắn (`migration-reversed.json` ở
 Stopping, Graph, Settings hay Switch) dừng hẳn việc chuyển đổi tự động.

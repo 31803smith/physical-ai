@@ -945,6 +945,36 @@ fn seconds(
     }
 }
 
+/// One try of the automatic migration, on `update/status` (#12192): its
+/// job started is said as `switching` the build it goes to; a try it
+/// deferred ends `refused` for that build, its reason the step it reached
+/// ([`pai_update::migration::job::Said`]), never the deferral's text.
+fn tell_migration(
+    telling: &mut pai_update::status::Telling,
+    tried: Result<(), String>,
+    said: pai_update::migration::job::Said,
+) {
+    match tried {
+        Ok(()) => {
+            telling.phase("switching");
+            if let Some(build) = &said.build {
+                telling.target(build);
+            }
+        }
+        Err(why) => {
+            let refused = round::Outcome::Refused(why);
+            let mut result = pai_update::status::ended(
+                &refused,
+                pai_update::records::unix_ms(),
+                said.phase,
+                None,
+            );
+            result.sequence = said.build.map(|build| build.sequence);
+            telling.finish(&refused, result);
+        }
+    }
+}
+
 /// The configuration of a round on the lamp, from its options.
 fn config(
     command: &str,
@@ -1350,7 +1380,20 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
             pai_update::app_check::AppCheck::new(&bus_root, &mut say)
                 .with_now(pai_update::update_now::Marks::legacy_under(&config.root))
         });
-    let mut migration_telling: Option<pai_update::status::Telling> = None;
+    // While the old product runs, this loop is the lamp's only teller of
+    // `update/status` (#12192): from its start, so the self-confirm a climb
+    // ends with is said, and each try of the migration after it.
+    let mut migration_telling =
+        (config.apply && command == "serve" && pai_update::migration::updater_only(&config.root))
+            .then(|| {
+                pai_update::status::Telling::start(
+                    &bus_root,
+                    &config.on(&config.records),
+                    false,
+                    None,
+                    &mut say,
+                )
+            });
     let mut lease = None;
     let mut recovery_attempts = 0;
     let mut retry = std::time::Instant::now();
@@ -1394,21 +1437,23 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
         let asked_now = migration_check
             .as_mut()
             .is_some_and(|check| check.take_now(&mut say));
-        let mut waits = None;
-        if lease.is_none()
+        let mut said = pai_update::migration::job::Said::default();
+        let tried = (lease.is_none()
             && config.self_switch
-            && matches!(outcome, round::Outcome::Refused(_))
-            && let Err(why) = pai_update::migration::job::advance(
+            && matches!(outcome, round::Outcome::Refused(_)))
+        .then(|| {
+            pai_update::migration::job::advance(
                 &config,
                 &mut channel,
                 &mut systemd,
                 asked_now,
-                &mut waits,
+                &mut said,
             )
-        {
+        });
+        if let Some(Err(why)) = &tried {
             eprintln!("lamp-update: automatic migration deferred: {why}");
         }
-        if let Some(build) = waits {
+        if let Some(build) = said.waits.take() {
             let telling = migration_telling.get_or_insert_with(|| {
                 pai_update::status::Telling::start(
                     &bus_root,
@@ -1424,6 +1469,8 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
                 &round::Outcome::NotQuiet(pai_update::auto::OFF_WAITS.into()),
                 pai_update::records::unix_ms(),
             );
+        } else if let (Some(tried), Some(telling)) = (tried, migration_telling.as_mut()) {
+            tell_migration(telling, tried, said);
         }
         eprintln!("lamp-update: {outcome}");
         // A namespace restart midway through the job must observe the

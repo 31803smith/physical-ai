@@ -4846,6 +4846,31 @@ requires the exact confirmed sequence and a live grant naming the lamp.
 A clean gate baseline without step-up intent still needs the manual
 gate procedure. The manual commands never accept a stable grant.
 
+While the old product runs, the updater-only loop is the lamp's only
+teller of `update/status` (#12192), from its start: the self-confirm a
+climb ends with is said as the last end, so the old product's update
+alerts tell `self-confirmed`. Each try of the automatic migration is said
+too, by fixed values only, never the deferral's text, which may name
+paths. A try that starts the job says `switching`, with the build it goes
+to. A deferred try ends `refused` for the feed's build (its `sequence`,
+once the envelope was read), and its `reason` is the step it reached
+(`job::Said`):
+
+| `reason` | Where the try stopped |
+|---|---|
+| `checking` | the lamp's own checks (Auto update and the setup walk, the settled old product, the confirmed updater) or reading the feed |
+| `fetching` | the rollout grant: none yet, or the lamp is outside its share |
+| `switching` | after the grant, up to starting the job |
+
+A lamp below 21233 that installs the signed 21233 step goes through the
+checks again after it, so a try that stops there says `checking`.
+
+The same deferral every 900 s is the same end, so the old product's alerts
+tell it once, and again only when the step changes. With Auto update off
+the try still ends `not-quiet`, its build waiting for Update now. The
+deferral's own text stays in lamp-update's journal, as `automatic
+migration deferred: …`.
+
 A kept switch (`migration-kept.json`), a pending updater (`self.json`) or
 a reversal after the fence (`migration-reversed.json` from Stopping, Graph,
 Settings or Switch) stops automatic migration for good. A reversal before

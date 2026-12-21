@@ -3,7 +3,7 @@
 mod automatic;
 mod essentials;
 pub mod guard;
-pub use automatic::{advance, continue_stable};
+pub use automatic::{Said, advance, continue_stable};
 mod exits;
 mod held;
 mod mounts;
