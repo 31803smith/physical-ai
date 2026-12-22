@@ -96,6 +96,16 @@ pub(crate) fn renamed(build: &Manifest) -> bool {
         || build.units.iter().any(|u| u.unit.starts_with("pai-"))
 }
 
+/// Whether an ordinary round asks a grant for `build`. After the move (the
+/// product owner, 22 Dec, #12192 c7932980096) a renamed release is an
+/// ordinary update for a lamp already renamed: `admission::ordinary` keeps it
+/// off any other lamp, and a lamp still on 21233 crosses only by the
+/// migration job, which asks its own grant (`migration/job`). A staged
+/// release that isn't renamed still asks one.
+pub(crate) fn ordinary_grant(build: &Manifest) -> bool {
+    build.rollout_bps.is_some() && !renamed(build)
+}
+
 pub fn check_policy(build: &Manifest) -> Result<(), &'static str> {
     if build.files.iter().any(|f| reserved(&f.name))
         || build.units.iter().any(|u| reserved(&u.unit))

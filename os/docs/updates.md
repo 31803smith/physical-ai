@@ -5157,6 +5157,14 @@ every 20 s, 30 times: about 10 to 20 minutes, as each unanswered fetch
 spends its own retries too (`switch::approved_after_fence`, #12192).
 A pause or another refusal stands at once.
 
+Waves and grants are for the crossing from 21233 alone (the product owner,
+22 Dec, #12192). A lamp already on the renamed product takes a later renamed
+release as an ordinary update, with no grant, and a pause doesn't hold it
+(`rollout::ordinary_grant`). A bad release is fixed by promoting a newer one:
+a lamp never takes a build older than the one it runs. A lamp still on 21233
+crosses only under a grant for the build stable serves, so a promote meant to
+carry it also signs one. A staged release that isn't renamed still asks a grant.
+
 ### Which lamps a stable share takes
 
 A lamp on the stable feed takes a Stable grant: it names no lamps, and its

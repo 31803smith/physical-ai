@@ -562,6 +562,15 @@ trình cập nhật hỏi lại mỗi 20 giây, 30 lần: khoảng 10 đến 20 
 lần tải không có phản hồi cũng tự thử lại (`switch::approved_after_fence`, #12192). Lệnh tạm dừng hoặc lý do từ chối
 khác có hiệu lực ngay.
 
+Đợt cập nhật và quyền chỉ dành cho lần chuyển từ 21233 (chủ sản phẩm, 22/12,
+#12192). Đèn đã chạy sản phẩm đổi tên nhận bản đổi tên sau đó như một bản cập
+nhật thường, không cần quyền, và lệnh tạm dừng không giữ nó lại
+(`rollout::ordinary_grant`). Bản lỗi được sửa bằng cách đưa lên một bản mới
+hơn: đèn không bao giờ nhận bản cũ hơn bản đang chạy. Đèn còn ở 21233 chỉ
+chuyển khi có quyền cho đúng bản mà kênh ổn định đang phát, nên lần đưa bản
+nào cần mang theo các đèn này thì cũng ký một quyền. Bản phát hành theo đợt
+nhưng không đổi tên vẫn cần quyền.
+
 ### Một tỷ lệ stable nhận những đèn nào
 
 Đèn đọc nguồn stable nhận quyền Stable: quyền này không ghi tên đèn nào, và

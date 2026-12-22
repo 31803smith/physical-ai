@@ -1186,7 +1186,7 @@ impl Run<'_, '_> {
         }
         self.phase("switching");
         if changes.is_empty() && self.placings.is_empty() && self.setting_writes.is_empty() {
-            if manifest.rollout_bps.is_some()
+            if crate::rollout::ordinary_grant(&manifest)
                 && let Err(why) = crate::rollout::authorize(
                     self.config,
                     self.records.folder(),
@@ -1205,7 +1205,7 @@ impl Run<'_, '_> {
             build,
             changes,
             placing,
-            manifest.rollout_bps.is_some(),
+            crate::rollout::ordinary_grant(&manifest),
         )
     }
 
@@ -1410,13 +1410,15 @@ impl Run<'_, '_> {
             return Err(current);
         }
         self.check_refusal(state, manifest)?;
-        crate::rollout::authorize(
-            self.config,
-            self.records.folder(),
-            self.world.channel,
-            envelope,
-        )
-        .map_err(|why| Outcome::Refused(why.into()))?;
+        if crate::rollout::ordinary_grant(manifest) {
+            crate::rollout::authorize(
+                self.config,
+                self.records.folder(),
+                self.world.channel,
+                envelope,
+            )
+            .map_err(|why| Outcome::Refused(why.into()))?;
+        }
         self.envelope = envelope.to_vec();
         self.rollback_order = Some(changes.iter().map(|c| c.unit.clone()).collect());
         Ok(changes)
@@ -1450,7 +1452,7 @@ impl Run<'_, '_> {
                 )));
             }
         }
-        if manifest.rollout_bps.is_some() {
+        if crate::rollout::ordinary_grant(&manifest) {
             if !self.config.apply {
                 // A waiting lamp must be able to confirm the signed updater
                 // even before its own product wave or a writer refresh.

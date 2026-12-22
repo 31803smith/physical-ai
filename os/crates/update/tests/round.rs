@@ -3660,6 +3660,19 @@ fn changing_a_staged_product_replaces_its_grant_for_the_new_envelope() {
     assert!(admit(&lamp.channel.files[&grant]).unwrap().allowed);
 }
 
+/// After the move a renamed release is an ordinary update for a lamp
+/// already renamed (the product owner, 22 Dec, #12192 c7932980096): no
+/// grant is fetched or needed.
+#[test]
+fn a_renamed_lamp_takes_a_renamed_release_with_no_grant() {
+    let mut lamp = Lamp::installed();
+    product_build(&mut lamp, 2);
+    let grant = format!("{CHANNEL}{}", pai_update::rollout::ASSET);
+    assert!(lamp.channel.files.remove(&grant).is_some());
+    assert_eq!(lamp.round(), Outcome::Switched(2), "{:?}", lamp.said);
+    assert!(!lamp.channel.fetched.contains(&grant));
+}
+
 impl Lamp {
     /// A blank lamp given build 1 by `lamp-update install`, every part
     /// running through its `current` link.
