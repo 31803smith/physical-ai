@@ -29,7 +29,7 @@ Anyone on the same local network can control the lamp and deploy programs
 without pairing. Turn off **Connect SDK** in the app to close access.
 
 1. Add the lamp in the Autonomous app and connect it to Wi-Fi.
-2. [Install the CLI](../../README.md#set-up-your-robot) on a computer on the same network.
+2. [Install the CLI](../../README.md#get-started) on a computer on the same network.
 3. Run `pai robot ls` and replace the example name below with your lamp's name.
 
 ```sh

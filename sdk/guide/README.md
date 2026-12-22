@@ -13,14 +13,14 @@ Python package. Keep the same terminal open for the steps below.
 Use the default virtual lamp or start one with an unused name. Select it to see a nod.
 
 ```sh
-pai robot new lamp desk
-pai robot use desk
+pai robot new lamp my-lamp
+pai robot use my-lamp
 pai robot doctor
 ```
 
-Use `pai env open dj-club --robot desk` to [practice a DJ set](environments.md).
-When you finish, stop this robot with `pai robot stop desk`. Start it again
-with `pai robot start desk`. Run `pai robot ls` to see names you can reuse.
+Use `pai env open dj-club --robot my-lamp` to [practice a DJ set](environments.md).
+When you finish, stop this robot with `pai robot stop my-lamp`. Start it again
+with `pai robot start my-lamp`. Run `pai robot ls` to see names you can reuse.
 
 ### Connect a real robot
 
@@ -54,7 +54,7 @@ pai say "Hello, world"
 pai service call body/mood '{"gesture":"nod"}'
 ```
 
-Try [a quick answer](tutorials/cli/06-think-fast.md) or
+Try [a quick answer](tutorials/cli/06-think.md) or
 [send the robot's agent a task](tutorials/cli/07-think-slow.md).
 The simulator returns sample answers.
 
@@ -72,7 +72,7 @@ with pai.connect() as robot:
 
 ### JavaScript
 
-Use Node.js 22 or newer. For a virtual robot, set `ROBOT` to the address printed by `pai robot info desk`. [Install the JavaScript package](../js/README.md#set-up)
+Use Node.js 22 or newer. For a virtual robot, set `ROBOT` to the address printed by `pai robot info my-lamp`. [Install the JavaScript package](../js/README.md#set-up)
 in your project. Save this as `hello.mjs` and run `node hello.mjs` in the
 terminal where you set up the robot.
 

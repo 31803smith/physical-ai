@@ -71,7 +71,7 @@ Voice: spoken
 
 Look for PM2.5 (`pm2_5`, µg/m³), CO₂ (`co2_ppm`), humidity (%) and
 temperature (°C inside the base). `feel` describes the CO₂ reading.
-[Mirror](cli/08-mirror.md) shows the spoken line once.
+[Mirror](cli/08-live-view.md) shows the spoken line once.
 
 On a lamp, follow the prompts and let the air change naturally. Ctrl-C stops the wait.
 

@@ -71,3 +71,11 @@ def test_bad_input_never_committed(source, monkeypatch, tmp_path, corrupt):
     with pytest.raises(ValueError):
         model.model_path(fetch=True)
     assert not any(p.is_file() for p in tmp_path.rglob("*"))
+
+
+@pytest.mark.parametrize("version", [(3, 10), (3, 14)])
+def test_unsupported_python_explains_reachy_range_before_lookup(monkeypatch, version):
+    from pai import reachy_body
+    monkeypatch.setattr(reachy_body, "sys", SimpleNamespace(version_info=version))
+    with pytest.raises(ValueError, match="Reachy Mini needs Python 3.11 to 3.13"):
+        reachy_body.model_path(fetch=True)

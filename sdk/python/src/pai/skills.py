@@ -219,3 +219,9 @@ def _part(answer: dict[str, Any], service: str, key: str, kind: type) -> Any:
     if not isinstance(part, kind):
         raise ServiceError(f"{service} answered with no {key}: {answer!r}")
     return part
+
+
+deploy = push_skill
+ls = list_skills
+check = check_skill
+rm = remove_skill

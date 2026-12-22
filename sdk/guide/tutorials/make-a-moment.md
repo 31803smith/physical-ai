@@ -43,7 +43,7 @@ with hints, for any robot.
 
 2. **Tell the story.** `story` is the card's one line. Every step can carry
    a `caption`, the line Mirror shows while it plays. Give one to each
-   `event`, `screen` and `sound` step; people's actions and speech caption
+   `event`, `screen` and `sound` step; people's movements and speech caption
    themselves ("You stretch", "You: I need a coffee.").
 
 3. **Write at most three goals.** A goal checks one topic in a time window.

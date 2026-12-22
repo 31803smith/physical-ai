@@ -321,7 +321,7 @@ def _parser(json_errors: bool = False, moving: bool = False) -> argparse.Argumen
     move = command("move", _move, "play a move: frames of degrees from standing, and say whether it played")
     move.add_argument(
         "frames",
-        help="JSON list of frames in degrees, ordered head pitch, head roll, base yaw, shoulder, elbow. Start and end with five zeros. Duration is (frame count - 1) × --step-ms and must be 1.5 to 10 seconds. The order differs from body/joint_states.",
+        help="JSON list of frames in degrees, ordered head pitch, head roll, yaw, then shoulder and elbow for a lamp or right and left antenna for Reachy Mini. Start and end with five zeros. Duration is (frame count - 1) × --step-ms and must be 1.5 to 10 seconds. The order differs from body/joint_states.",
     )
     move.add_argument("--step-ms", type=int, default=600, help="milliseconds between frames, 40 to 1000 (default 600)")
     move.add_argument(
@@ -1622,7 +1622,7 @@ def _move(args: argparse.Namespace) -> int:
         raise _Usage(f"{error}") from None
     with _connect(args) as lamp:
         profile = robots.kind(lamp.server_info)
-        if profile not in ("lamp", "unknown") or "body/mood" not in lamp.services():
+        if profile not in ("lamp", "reachy-mini", "unknown") or "body/mood" not in lamp.services():
             raise _Usage("this robot does not offer the lamp's five-joint move; check pai service ls")
         # A frame past what a move may take a joint, where the robot says, is refused (ValueError:
         # exit 2) and nothing sent; one past a joint's least or most goes only as far as it reaches.
@@ -1718,7 +1718,7 @@ def _not_running(status: Any, name: str, target: str = "") -> str | None:
 def _apps(args: argparse.Namespace) -> int:
     target = f" --robot {args.target}" if args.target else ""
     with _connect(args) as lamp:
-        found = lamp.apps()
+        found = lamp.program.ls()
     if args.json or not isinstance(found, list):
         _print_json(found) if args.json else print(_readable(found))
         return OK
@@ -1804,7 +1804,7 @@ def _logs(args: argparse.Namespace) -> int:
     def logs(lamp: client.Lamp) -> int:
         overlap = bool(runs)  # a reconnect: what it gives first was said already
         runs.append(1)
-        with lamp.logs(args.name, follow=follow, timeout=0.2 if follow else None) as lines:
+        with lamp.program.logs(args.name, follow=follow, timeout=0.2 if follow else None) as lines:
             while until is None or time.monotonic() < until:
                 try:
                     line = next(lines)
@@ -1844,31 +1844,31 @@ def _log_line(line: Any) -> str:
 
 
 def _start(args: argparse.Namespace) -> int:
-    return _app_verb(args, "start_app", "started")
+    return _app_verb(args, "start", "started")
 
 
 def _stop(args: argparse.Namespace) -> int:
-    return _app_verb(args, "stop_app", "stopped")
+    return _app_verb(args, "stop", "stopped")
 
 
 def _rm(args: argparse.Namespace) -> int:
-    return _app_verb(args, "remove_app", "removed")
+    return _app_verb(args, "rm", "removed")
 
 
 def _app_verb(args: argparse.Namespace, method: str, done: str) -> int:
     with _connect(args) as lamp:
-        answer = getattr(lamp, method)(args.name)
+        answer = getattr(lamp.program, method)(args.name)
     if args.json:
         _print_json(answer)
     target = f" --robot {args.target}" if args.target else ""
-    trouble = _not_running(answer, args.name, target) if method == "start_app" else None
-    if method == "stop_app" and isinstance(answer, dict) and answer.get("state") not in (None, "stopped", "finished"):
+    trouble = _not_running(answer, args.name, target) if method == "start" else None
+    if method == "stop" and isinstance(answer, dict) and answer.get("state") not in (None, "stopped", "finished"):
         trouble = (f"{args.name} isn't stopped yet: it is {_cell(answer['state'])}; "
                    f"run pai program ls{target} to check again, and pai program logs {args.name}{target} to see why")
     if trouble is not None:  # asked to run it is not running: said as the bridge answered
         return _fail(FAILED, trouble, args.json)
     if not args.json:
-        finished = method == "start_app" and _finished(answer)
+        finished = method == "start" and _finished(answer)
         print(f"{done} {args.name}" + (", and it has finished already (exit 0)" if finished else ""))
     return OK
 

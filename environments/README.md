@@ -6,9 +6,9 @@ install the SDK and start a virtual lamp named `desk`. Have Chrome ready.
 ```sh
 python -m pip install -U physical-ai-sdk
 hash -r
-pai robot new lamp desk
+pai robot new lamp my-lamp
 pai env ls
-pai env open dj-club --robot desk
+pai env open dj-club --robot my-lamp
 cd dj-club
 pai env test --speed 4
 pai env replay
@@ -28,11 +28,11 @@ Official runs play in real time with a different crowd. Local practice needs no 
 cd ..
 pai env fork dj-club moon-radio
 pai env check environments/moon-radio --require-render --require-score --speed 4
-pai env open moon-radio --robot desk
+pai env open moon-radio --robot my-lamp
 ```
 
 Edit the room in `environments/moon-radio/` and the player in `moon-radio/main.py`.
-For a fresh scene, run `pai env new desk-bell --robot desk`. Each source folder
+For a fresh scene, run `pai env new desk-bell --robot my-lamp`. Each source folder
 includes `AGENTS.md` with examples and the available parts. See the
 [authoring guide](../sdk/guide/create-environment.md).
 

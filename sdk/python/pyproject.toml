@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "physical-ai-sdk"
 # 0.1.<n>: each change to the library takes the next n, here and in src/pai/_version.py (the
 # lamp's bridge reads it here; tests/test_version.py checks the two agree, and that it moves).
-version = "0.1.113rc10"
+version = "0.1.113rc11.dev0"
 description = "Control your robot from Python or the pai command line (Foxglove WebSocket protocol v1, JSON)"
 requires-python = ">=3.10"
 license = "Apache-2.0"
@@ -14,12 +14,21 @@ readme = "README.md"
 # websockets: 15.0 is the first whose sync client takes proxy=None (the lamp is on this network);
 # 17.x needs Python 3.11. Tested on 15.0.1 and 16.1.1. Its sync server also serves the tests' fake
 # bridge. tomli: pai skill check reads a skill's skill.toml, with Python's own tomllib from 3.11.
-dependencies = ["mujoco==3.3.7; python_version < '3.14'", "Pillow>=10.1", "websockets>=15,<17", "tomli>=2; python_version < '3.11'"]
+dependencies = [
+    "mujoco==3.3.7; python_version < '3.14'",
+    # CPython wheel targets for 1.0.3. Other targets can opt into a source build.
+    """reachy-mini-rust-kinematics==1.0.3; python_version >= '3.11' and python_version < '3.14' and implementation_name == 'cpython' and (\
+        (sys_platform == 'darwin' and (platform_machine == 'x86_64' or platform_machine == 'arm64')) or \
+        (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64' or \
+            platform_machine == 'armv7l' or platform_machine == 'i686')) or \
+        (sys_platform == 'win32' and (platform_machine == 'AMD64' or platform_machine == 'x86')))""",
+    "Pillow>=10.1",
+    "websockets>=15,<17",
+    "tomli>=2; python_version < '3.11'",
+]
 
 [project.optional-dependencies]
-reachy = [
-    "reachy-mini-rust-kinematics==1.0.3; python_version >= '3.11' and python_version < '3.14'",
-]
+reachy = ["reachy-mini-rust-kinematics==1.0.3; python_version >= '3.11' and python_version < '3.14'"]
 # pai skill check holds a skill.toml to the skill format's schema with it, as the SDK's lampos[check];
 # without it the check says so and refuses (a push to the Store needs the whole check).
 check = ["jsonschema>=4.20"]

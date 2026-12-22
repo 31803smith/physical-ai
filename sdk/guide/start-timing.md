@@ -1,6 +1,6 @@
 # Timing the PhysicalAI CLI installer
 
-Measure from pressing Enter on the [install command](../../README.md#set-up-your-robot)
+Measure from pressing Enter on the [install command](../../README.md#get-started)
 to the last line of installer output. Repeat in the same home
 directory to measure a warm install. [The Ubuntu check](../start-test.sh)
 allows 120 seconds for each run.

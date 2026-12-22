@@ -249,7 +249,7 @@ def test_fast_error_never_speaks(bridge):
     bridge.remove_service("think/fast")
     bridge.add_service("think/fast", lambda request: {"error": "fixture unavailable"})
     with pytest.raises(pai.ServiceError):
-        exec(program("08-think-fast"), {})
+        exec(program("08-think"), {})
     assert [name for name, _ in bridge.calls] == ["think/fast"]
     assert pai._default.closed
 

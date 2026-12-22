@@ -1,0 +1,382 @@
+{
+  "operations": [
+    {
+      "cli": "robot ls",
+      "python": "pai.robot.ls()",
+      "javascript": "await pai.robot.ls()",
+      "note": "Node uses the installed CLI."
+    },
+    {
+      "cli": "robot new",
+      "python": "pai.robot.new(\"lamp\", \"my-lamp\")",
+      "javascript": "await pai.robot.new(\"lamp\", \"my-lamp\")",
+      "note": "Node uses the installed CLI."
+    },
+    {
+      "cli": "robot use",
+      "python": "pai.robot.use(name)",
+      "javascript": "await pai.robot.use(name)",
+      "note": "Node uses the installed CLI."
+    },
+    {
+      "cli": "robot info",
+      "python": "pai.robot.info(name)",
+      "javascript": "await pai.robot.info(name)",
+      "note": "Node uses the installed CLI."
+    },
+    {
+      "cli": "program deploy",
+      "python": "pai.program.deploy(path)",
+      "javascript": "await pai.program.deploy(path)",
+      "note": "Node uses the Python SDK to read local files."
+    },
+    {
+      "cli": "program ls",
+      "python": "pai.program.ls()",
+      "javascript": "await pai.program.ls()",
+      "note": "Use the connected robot."
+    },
+    {
+      "cli": "program logs",
+      "python": "pai.program.logs(name)",
+      "javascript": "pai.program.logs(name)",
+      "note": "Iterate over the returned lines. In JavaScript use for await."
+    },
+    {
+      "cli": "program start",
+      "python": "pai.program.start(name)",
+      "javascript": "await pai.program.start(name)",
+      "note": "Use the connected robot."
+    },
+    {
+      "cli": "program stop",
+      "python": "pai.program.stop(name)",
+      "javascript": "await pai.program.stop(name)",
+      "note": "Use the connected robot."
+    },
+    {
+      "cli": "program rm",
+      "python": "pai.program.rm(name)",
+      "javascript": "await pai.program.rm(name)",
+      "note": "Use the connected robot."
+    },
+    {
+      "cli": "skill deploy",
+      "python": "pai.skill.deploy(path)",
+      "javascript": "await pai.skill.deploy(path)",
+      "note": "Node uses the Python SDK to read local files."
+    },
+    {
+      "cli": "skill ls",
+      "python": "pai.skill.ls()",
+      "javascript": "await pai.skill.ls()",
+      "note": "Use the connected robot."
+    },
+    {
+      "cli": "skill rm",
+      "python": "pai.skill.rm(name)",
+      "javascript": "await pai.skill.rm(name)",
+      "note": "Use the connected robot."
+    },
+    {
+      "cli": "skill check",
+      "python": "pai.skill.check(path)",
+      "javascript": "await pai.skill.check(path)",
+      "note": "The CLI checks a Store package locally. The SDK sends a robot skill folder to the connected robot for validation."
+    },
+    {
+      "cli": "say",
+      "python": "pai.say(text)",
+      "javascript": "await pai.say(text)",
+      "note": ""
+    },
+    {
+      "cli": "move",
+      "python": "pai.move(frames)",
+      "javascript": "await pai.move(frames)",
+      "note": ""
+    },
+    {
+      "cli": "think",
+      "python": "pai.think_fast(prompt)",
+      "javascript": null,
+      "note": "In JavaScript call the `think/fast` service."
+    },
+    {
+      "cli": "think --slow",
+      "python": "pai.think_slow(task)",
+      "javascript": null,
+      "note": "In JavaScript use the `think/slow` service and `think/slow/events` topic."
+    },
+    {
+      "cli": null,
+      "python": "pai.gesture(name)",
+      "javascript": "await pai.gesture(name)",
+      "note": "Direct SDK control. The CLI exposes the underlying topic or service."
+    },
+    {
+      "cli": null,
+      "python": "pai.light(colour, level)",
+      "javascript": "await pai.light(colour, level)",
+      "note": "Direct SDK control. The CLI exposes the underlying topic or service."
+    },
+    {
+      "cli": null,
+      "python": "pai.connect(\"my-lamp\")",
+      "javascript": "await pai.connect(\"my-lamp\")",
+      "note": "Use --robot NAME in the CLI. Browsers connect by address."
+    },
+    {
+      "cli": "topic ls",
+      "python": "pai.topics()",
+      "javascript": "robot.topics()",
+      "note": "Connection methods use the robot returned by connect."
+    },
+    {
+      "cli": "topic sub",
+      "python": "pai.subscribe(topic, fn)",
+      "javascript": "robot.subscribe(topic, fn)",
+      "note": "Connection methods use the robot returned by connect."
+    },
+    {
+      "cli": "topic pub",
+      "python": "pai.publish(topic, msg)",
+      "javascript": "robot.publish(topic, msg)",
+      "note": "Connection methods use the robot returned by connect."
+    },
+    {
+      "cli": "service ls",
+      "python": "pai.services()",
+      "javascript": "robot.services()",
+      "note": "Connection methods use the robot returned by connect."
+    },
+    {
+      "cli": "service call",
+      "python": "pai.call(service, request)",
+      "javascript": "await robot.call(service, request)",
+      "note": "Connection methods use the robot returned by connect."
+    },
+    {
+      "cli": null,
+      "python": "pai.latest(topic)",
+      "javascript": "await robot.latest(topic)",
+      "note": "SDK connection operation."
+    },
+    {
+      "cli": null,
+      "python": "pai.listen(topic)",
+      "javascript": "robot.listen(topic)",
+      "note": "SDK connection operation."
+    },
+    {
+      "cli": null,
+      "python": "pai.close()",
+      "javascript": "robot.close()",
+      "note": "SDK connection operation."
+    },
+    {
+      "cli": "env test",
+      "python": "pai.env.test()",
+      "javascript": null,
+      "note": "Python working folders. Use the CLI from Node."
+    },
+    {
+      "cli": "env submit",
+      "python": "pai.env.submit()",
+      "javascript": null,
+      "note": "Python working folders. Use the CLI from Node."
+    },
+    {
+      "cli": "env ls",
+      "python": null,
+      "javascript": null,
+      "note": "Environment setup and inspection use the CLI."
+    },
+    {
+      "cli": "env open",
+      "python": null,
+      "javascript": null,
+      "note": "Environment setup and inspection use the CLI."
+    },
+    {
+      "cli": "env replay",
+      "python": null,
+      "javascript": null,
+      "note": "Environment setup and inspection use the CLI."
+    },
+    {
+      "cli": "env parts",
+      "python": null,
+      "javascript": null,
+      "note": "Environment setup and inspection use the CLI."
+    },
+    {
+      "cli": "env new",
+      "python": null,
+      "javascript": null,
+      "note": "Environment setup and inspection use the CLI."
+    },
+    {
+      "cli": "env fork",
+      "python": null,
+      "javascript": null,
+      "note": "Environment setup and inspection use the CLI."
+    },
+    {
+      "cli": "env check",
+      "python": null,
+      "javascript": null,
+      "note": "Environment setup and inspection use the CLI."
+    },
+    {
+      "cli": "robot add",
+      "python": null,
+      "javascript": null,
+      "note": "Manage these registry and connection settings in the CLI."
+    },
+    {
+      "cli": "robot rename",
+      "python": null,
+      "javascript": null,
+      "note": "Manage these registry and connection settings in the CLI."
+    },
+    {
+      "cli": "robot start",
+      "python": null,
+      "javascript": null,
+      "note": "Manage these registry and connection settings in the CLI."
+    },
+    {
+      "cli": "robot stop",
+      "python": null,
+      "javascript": null,
+      "note": "Manage these registry and connection settings in the CLI."
+    },
+    {
+      "cli": "robot rm",
+      "python": null,
+      "javascript": null,
+      "note": "Manage these registry and connection settings in the CLI."
+    },
+    {
+      "cli": "robot doctor",
+      "python": null,
+      "javascript": null,
+      "note": "Manage these registry and connection settings in the CLI."
+    },
+    {
+      "cli": "robot forward",
+      "python": null,
+      "javascript": null,
+      "note": "Manage these registry and connection settings in the CLI."
+    },
+    {
+      "cli": "topic hz",
+      "python": null,
+      "javascript": null,
+      "note": "Inspect topic metadata or rates in the CLI."
+    },
+    {
+      "cli": "topic info",
+      "python": null,
+      "javascript": null,
+      "note": "Inspect topic metadata or rates in the CLI."
+    },
+    {
+      "cli": "skill publish",
+      "python": null,
+      "javascript": null,
+      "note": "Interactive Store publishing uses the CLI."
+    },
+    {
+      "cli": "login",
+      "python": null,
+      "javascript": null,
+      "note": "Account and agent setup use the CLI."
+    },
+    {
+      "cli": "logout",
+      "python": null,
+      "javascript": null,
+      "note": "Account and agent setup use the CLI."
+    },
+    {
+      "cli": "mcp",
+      "python": null,
+      "javascript": null,
+      "note": "Account and agent setup use the CLI."
+    },
+    {
+      "cli": null,
+      "python": "pai.features()",
+      "javascript": null,
+      "note": "Python runtime helper."
+    },
+    {
+      "cli": null,
+      "python": "pai.flush()",
+      "javascript": null,
+      "note": "Python runtime helper."
+    },
+    {
+      "cli": null,
+      "python": "pai.move_counts(frames)",
+      "javascript": null,
+      "note": "Python runtime helper."
+    },
+    {
+      "cli": null,
+      "python": "pai.now()",
+      "javascript": null,
+      "note": "Python runtime helper."
+    },
+    {
+      "cli": null,
+      "python": "pai.sleep(seconds)",
+      "javascript": null,
+      "note": "Python runtime helper."
+    },
+    {
+      "cli": null,
+      "python": "pai.thumbnail(image)",
+      "javascript": null,
+      "note": "Python runtime helper."
+    },
+    {
+      "cli": null,
+      "python": "pai.deployed()",
+      "javascript": null,
+      "note": "Python runtime helper."
+    },
+    {
+      "cli": null,
+      "python": "pai.run(main)",
+      "javascript": null,
+      "note": "Python runtime helper."
+    },
+    {
+      "cli": null,
+      "python": null,
+      "javascript": "pai.theRobot()",
+      "note": "JavaScript runtime helper."
+    },
+    {
+      "cli": null,
+      "python": null,
+      "javascript": "pai.topicProblem(name)",
+      "note": "JavaScript runtime helper."
+    }
+  ],
+  "python_aliases": {
+    "apps": "program.ls",
+    "deploy": "program.deploy",
+    "logs": "program.logs",
+    "start_app": "program.start",
+    "stop_app": "program.stop",
+    "remove_app": "program.rm",
+    "skills.check_skill": "skill.check",
+    "skills.push_skill": "skill.deploy",
+    "skills.list_skills": "skill.ls",
+    "skills.remove_skill": "skill.rm"
+  }
+}

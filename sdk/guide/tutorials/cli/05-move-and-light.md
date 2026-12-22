@@ -96,4 +96,4 @@ It prints:
 
 To borrow the ring, use Python's `pai.light`: it gives the ring back by itself.
 
-Next → [Think fast](06-think-fast.md)
+Next → [Think](06-think.md)

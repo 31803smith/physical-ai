@@ -21,7 +21,7 @@ function place(node: T.Object3D, pose?: Transform) {
 }
 
 export async function localReachy() {
-  const message = 'Reachy Mini needs Python 3.11 to 3.13. The lamp works on Python 3.10 to 3.13. Python 3.14 supports the lamp without physics. Install Reachy support with python -m pip install "physical-ai-sdk[reachy]" in its environment and reopen the room.';
+  const message = 'Reachy Mini needs Python 3.11 to 3.13. The lamp works on Python 3.10 to 3.13. Python 3.14 supports the lamp without physics. Repair the SDK with python -m pip install --upgrade "physical-ai-sdk" in its environment and reopen the room.';
   if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error(message);
   const response = await fetch('/reachy-mini.bin', { cache: 'no-store' });
   if (!response.ok) throw new Error(message);

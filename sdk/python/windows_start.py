@@ -30,18 +30,26 @@ def test_first_program(tmp_path):
         assert "stand-in answer" in run("pai", "think", "Say good morning")
         assert "stand-in plan" in run("pai", "think", "--slow", "Plan my evening")
 
-        # Exercise the actual examples, including the published npm version on the page.
+        # Exercise the actual examples, including a published npm version when the page pins one.
         guide = (Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
         examples = guide.split("## Write your first program", 1)[1].split("## ", 1)[0]
         first = tmp_path / "first.py"
         first.write_text(examples.split("```python\n", 1)[1].split("```", 1)[0], encoding="utf-8")
         run(sys.executable, str(first))
 
-        package = re.search(r"^npm install (@autonomous-ai/physical-ai@[0-9a-z.-]+)$", examples, re.M)
+        package = re.search(r"(?:^|`)npm install (@autonomous-ai/physical-ai(?:@[0-9a-z.-]+)?)(?=`|$)", examples, re.M)
         assert package
         npm = shutil.which("npm")
         assert npm
-        run(npm, "install", "--ignore-scripts", "--no-audit", package[1])
+        spec = package[1]
+        if spec == "@autonomous-ai/physical-ai":
+            # Before release, npm latest lacks the API introduced by this checkout.
+            js = Path(__file__).resolve().parents[1] / "js"
+            assert json.loads((js / "package.json").read_text(encoding="utf-8"))["name"] == spec
+            run(npm, "pack", str(js), "--silent")
+            archive, = tmp_path.glob("*.tgz")
+            spec = str(archive)
+        run(npm, "install", "--ignore-scripts", "--no-audit", spec)
         script = tmp_path / "first.mjs"
         script.write_text(examples.split("```js\n", 1)[1].split("```", 1)[0], encoding="utf-8")
 

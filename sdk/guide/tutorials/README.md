@@ -16,9 +16,9 @@ For Physical Skills, use a real lamp or the
 3. [Services](cli/03-services.md): make it speak and nod.
 4. [Your topic](cli/04-your-topic.md): publish your own messages.
 5. [Move and light](cli/05-move-and-light.md): a move of your own, the ring's light.
-6. [Think fast](cli/06-think-fast.md): a quick line from the robot's chat model.
+6. [Think](cli/06-think.md): a quick line from the robot's chat model.
 7. [Think slow](cli/07-think-slow.md): a task for the robot's agent.
-8. [Mirror](cli/08-mirror.md): watch the robot live in your browser.
+8. [Mirror](cli/08-live-view.md): watch the robot live in your browser.
 9. [What your robot senses](cli/09-senses.md): pat the head for a nod.
 
 [Your first moment](your-first-moment.md) walks you through a focus timer in Mirror with Python. Then [make a moment](make-a-moment.md) of your own.
@@ -44,7 +44,7 @@ Start with the [JavaScript and TypeScript examples](../../js/README.md) or follo
 5. [A reflex](05-reflex.md): a nod when someone sits down.
 6. [A move](06-move.md): three poses, in degrees from standing.
 7. [Camera and microphone](07-camera-and-mic.md): frames and sound, without recording.
-8. [Think fast](08-think-fast.md): a line from the robot's chat model.
+8. [Think](08-think.md): a line from the robot's chat model.
 9. [Think slow](09-think-slow.md): a task for the robot's agent, followed to its answer.
 10. [What your robot senses](10-senses.md): speak when the air turns stuffy.
 

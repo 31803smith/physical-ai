@@ -79,6 +79,8 @@ test("registered robot, ROBOT and explicit host in increasing priority", async (
     current: "desk", robots: { desk: { host, model: "lamp" } },
   }));
   select(sim.at);
+  assert.equal((await pai.robot.info()).name, "desk");
+  assert.equal((await pai.robot.ls()).find(r => r.current).address, sim.at);
   (await pai.connect()).close();
   select("127.0.0.1:1");
   t.after(() => rmSync(join(home, "robots.json"), { force: true }));
@@ -139,4 +141,36 @@ test("the public API exports only the robot names for connections and errors", (
   for (const old of ["Lamp", "theLamp", "LampError"]) assert.ok(!(old in pai));
   assert.equal(new pai.RobotError("example").name, "RobotError");
   assert.ok(new pai.NotConnected("example") instanceof pai.RobotError);
+});
+
+test("Node resolves explicit robot names without changing the selection or falling through to DNS", async (t) => {
+  const file = join(home, "robots.json");
+  const before = process.env.ROBOT;
+  t.after(() => {
+    rmSync(file, { force: true });
+    if (before === undefined) delete process.env.ROBOT;
+    else process.env.ROBOT = before;
+  });
+  process.env.ROBOT = "127.0.0.1:1";
+  writeFileSync(file, JSON.stringify({
+    current: "other", robots: {
+      "my-lamp": { host: sim.at, model: "lamp" },
+      other: { id: "a".repeat(32), model: "lamp" },
+    },
+  }));
+  (await pai.connect("my-lamp")).close();
+  await assert.rejects(pai.connect("other"), /pai robot start other/);
+  (await pai.connect(sim.at)).close();
+});
+
+test("the selected connection and the module expose the same operations", async () => {
+  const link = await pai.connect(sim.at);
+  try {
+    assert.equal((await pai.say("Hello")).outcome, "spoken");
+    await link.gesture("nod");
+    const rest = [0, 0, 0, 0, 0];
+    assert.equal((await pai.move([rest, [3, 0, 5, 0, 0], rest, rest])).state, "over");
+    assert.deepEqual(await pai.program.ls(), await link.program.ls());
+    assert.deepEqual(await pai.skill.ls(), await link.skill.ls());
+  } finally { link.close(); }
 });

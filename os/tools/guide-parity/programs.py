@@ -25,7 +25,7 @@ class Program:
 
 
 # Compare only the supplied virtual lamp. Skip network discovery and browser launch.
-NOT_RUN = ("pai robot ls", "pai robot new lamp desk", "pai robot use desk")
+NOT_RUN = ("pai robot ls", "pai robot new lamp my-lamp", "pai robot use my-lamp")
 
 
 # Part 3: the lessons.
@@ -37,7 +37,7 @@ PROGRAMS = [
     Program("py05", "guide/tutorials/05-reflex.md", timeout=20, scenario="arrive"),
     Program("py06", "guide/tutorials/06-move.md"),
     Program("py07", "guide/tutorials/07-camera-and-mic.md"),
-    Program("py08", "guide/tutorials/08-think-fast.md"),
+    Program("py08", "guide/tutorials/08-think.md"),
     Program("py09", "guide/tutorials/09-think-slow.md", timeout=120),
     # Part 1: the CLI pages. The timeout is each line's.
     Program("cli01", "guide/tutorials/cli/01-at-a-glance.md"),
@@ -45,9 +45,9 @@ PROGRAMS = [
     Program("cli03", "guide/tutorials/cli/03-services.md"),
     Program("cli04", "guide/tutorials/cli/04-your-topic.md"),
     Program("cli05", "guide/tutorials/cli/05-move-and-light.md"),
-    Program("cli06", "guide/tutorials/cli/06-think-fast.md"),
+    Program("cli06", "guide/tutorials/cli/06-think.md"),
     Program("cli07", "guide/tutorials/cli/07-think-slow.md", timeout=120),
-    Program("cli08", "guide/tutorials/cli/08-mirror.md"),
+    Program("cli08", "guide/tutorials/cli/08-live-view.md"),
     # Part 4: the full programs.
     Program("p4-hello-nod", "examples/hello-nod/main.py", timeout=20, scenario="arrive"),
     Program("p4-new-gesture", "examples/new_gesture.py"),

@@ -12,7 +12,7 @@ omit `body/mood`. Calling an absent service raises `pai.UnknownService`. Check
 ## Before you start
 
 Finish [A reflex](05-reflex.md). A real robot: stand it fully (100% in the app), space clear.
-`pai env open dj-club --robot desk` shows a simulated one.
+`pai env open dj-club --robot my-lamp` shows a simulated one.
 
 ## Turn three degrees and back
 

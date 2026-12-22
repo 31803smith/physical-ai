@@ -58,7 +58,7 @@ DESCRIPTIONS = {
 # Longer guidance appears only on the relevant command’s help page.
 DETAILS = {
     "env open": "Run pai env open dj-club to create a working folder here. Reopening keeps your edits. "
-                "To view a real robot, run pai env open live --robot NAME.",
+                "Run pai env open live to view the selected real robot. Choose another with --robot NAME.",
     "env fork": "Run pai env fork dj-club my-club to copy FILAMENT into environments/my-club/. "
                 "Open the copy with pai env open my-club.",
     "env new": "Run pai env new my-place to create environments/my-place/. "

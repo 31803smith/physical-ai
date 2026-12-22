@@ -4,6 +4,7 @@
 // Node 22 or newer, or a browser: the platform's own WebSocket, no packages.
 
 import { topics as installedNames } from "./bridge_names.js";
+import * as ops from "./operations.js";
 import * as wire from "./wire.js";
 import { RobotError, NotConnected, ServiceError, Timeout, UnknownService, UnknownTopic } from "./errors.js";
 
@@ -76,27 +77,34 @@ const utf8 = new TextEncoder();
 const text = new TextDecoder();
 
 // Only Node can ask the CLI for the selected robot and its current address. Browser callers pass a host as before.
-async function localRobot() {
+async function localRobot(name) {
   const env = globalThis.process?.env;
   if (!env || !globalThis.process?.versions?.node) return;
   const { execFile } = await import("node:child_process");
   const { promisify } = await import("node:util");
-  const args = ["robot", "info", "--json"];
+  const args = ["robot", name ? "ls" : "info", "--json"];
   if (env.PAI_PYTHON) args.unshift("-m", "pai");
   try {
     const { stdout } = await promisify(execFile)(env.PAI_PYTHON || "pai", args, { timeout: 3000 });
-    const { address, virtual } = JSON.parse(stdout);
+    const result = JSON.parse(stdout);
+    const robot = name ? result.find((row) => row.name === name) : result;
+    if (!robot) return;
+    const { address, virtual } = robot;
+    if (name && virtual && !address) throw new NotConnected(`${name} is stopped. Run pai robot start ${name}.`);
     if (typeof address !== "string" || !address) return;
     if (virtual === false) return address;
     const match = /^127\.0\.0\.1:([0-9]{1,5})$/.exec(address);
     if (match && Number(match[1]) > 0 && Number(match[1]) <= 65535) return address;
-  } catch {
-    // Missing CLI or unavailable simulator status: keep the usual host prompt.
+  } catch (error) {
+    if (error instanceof NotConnected) throw error;
+    // A host still works on machines without the CLI.
+    if (name && error.code !== "ENOENT") throw new NotConnected("Cannot read robot names. Run pai robot ls.");
+
   }
 }
 
 /**
- * Connect to the bridge on the robot at `host` (ws://host:8765), or in Node use ROBOT or the robot selected with pai robot use.
+ * Connect by address or, in Node, by registered name. Without a host, Node tries ROBOT then the selected robot.
  * A program deployed to a lamp that has not migrated is given its address as LAMP (beside its app's name), read when ROBOT is unset.
  * `host` may carry its own port, as `pai robot info` prints it ("127.0.0.1:53817").
  * Resolves once the bridge has said what it serves.
@@ -107,6 +115,9 @@ export async function connect(host, { port = DEFAULT_PORT, timeout = 5, onStatus
   }
   checkSeconds(timeout, "timeout", false);
   const env = globalThis.process?.env;
+  if (typeof host === "string" && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(host)) {
+    host = await localRobot(host) ?? host;
+  }
   const where = host ?? (env?.ROBOT?.trim() || ((env?.PAI_APP || env?.LAMP_APP) && env.LAMP?.trim()) || await localRobot());
   if (!where) throw new RobotError("Pass a host to pai.connect(), set ROBOT or select a running robot with pai robot use NAME");
   const url = robotUrl(where, port);
@@ -371,6 +382,15 @@ export class Robot {
       this._ws.send(wire.serviceCallRequest(serviceId, callId, "json", payload));
     });
   }
+
+  get program() { return ops.programs(() => this); }
+  get skill() { return ops.skills(() => this); }
+  say(text, { timeout = 35 } = {}) {
+    if (typeof text !== "string" || !text.trim()) throw new TypeError("Provide text to say.");
+    return this.call("voice/say", { text }, { timeout });
+  }
+  gesture(name, options) { return ops.motion(this, { gesture: name }, options); }
+  move(frames, options) { return ops.move(this, frames, options); }
 
   /**
    * Light the robot's ring: `colour` (one of COLOURS) at `level` 1 (the dimmest) to 5, for `seconds`

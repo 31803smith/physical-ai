@@ -114,7 +114,7 @@ def _ls(args: argparse.Namespace) -> int:
     from . import cli
 
     with cli._connect(args) as lamp:
-        found = skills.list_skills(lamp=lamp)
+        found = skills.ls(lamp=lamp)
     if args.json:
         cli._print_json(found)
         return cli.OK

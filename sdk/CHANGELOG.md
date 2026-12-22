@@ -26,6 +26,22 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 | `say` for think fast and think slow | 0.1.48 |
 | `pai program deploy` takes the library along to an older lamp | 0.1.46 |
 
+## 0.1.113rc11.dev0 · not released
+
+- On CPython 3.11 to 3.13 the base install includes Reachy Mini kinematics on
+  [supported platforms](python/README.md). Elsewhere, request `physical-ai-sdk[reachy]`.
+  Use `pai robot new reachy-mini my-reachy` to start it.
+- `pai env open live` uses the selected real robot. Pass `--robot NAME` to view another.
+- **Known issue on Windows with Python 3.10.** The CLI can rarely exit with
+  `0xC0000005` after printing a successful result. In the observed
+  `pai robot use` cases, the selection was already saved. Check it with
+  `pai robot ls`. Use Python 3.11 or newer to avoid this issue.
+
+- Python and Node resolve `pai.connect("my-lamp")` from the same list as `pai robot ls`.
+  Both expose `pai.robot`, `pai.program` and `pai.skill`. Node adds speech,
+  gestures and movement. Python adds `pai.env.test` and `pai.env.submit`.
+  [Previous Python names](reference/commands.md#migration) continue to work without warnings.
+
 ## 0.1.113rc10 · release candidate 10
 
 - Select a named robot with `pai robot use NAME` or `--robot NAME`. A virtual lamp is ready by default.

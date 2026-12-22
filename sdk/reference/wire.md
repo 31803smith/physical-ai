@@ -5,7 +5,7 @@ handle the connection. To see the WebSocket messages directly, run the standalon
 [hello.mjs](../examples/hello.mjs) with Node 22 or newer. It needs no npm packages.
 
 From the repository’s `sdk/` directory, set `ROBOT` to your robot’s address
-or set `ROBOT` to the address from `pai robot info desk`. Here the simulator uses port 8765.
+or set `ROBOT` to the address from `pai robot info my-lamp`. Here the simulator uses port 8765.
 
 ```sh
 export ROBOT=127.0.0.1:8765

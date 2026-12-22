@@ -69,6 +69,15 @@ def _resolve(name, item, start=False):
     return Robot(name, model, address)
 
 
+def resolve_live(name=None):
+    """Use the selected device unless explicitly overridden. Never start a simulator."""
+    with robots.registry() as db:
+        name, item = _lookup(db, name)
+        if "host" not in item:
+            raise ValueError("Select a real robot with pai robot use NAME or run pai env open live --robot NAME.")
+        return _resolve(name, item)
+
+
 def resolve(name=None, *, models=None, virtual=False, create=False, start=False):
     """Prefer the selection, then a compatible robot. Never substitute an explicit name."""
     allowed = robots.MODELS if models is None else [m for m in models if m in robots.MODELS]
@@ -170,7 +179,9 @@ def _use(name, as_json):
             row = _row(db, robot)
         # The selection is saved and the registry unlocked before the nod.
         try:
-            connection.gesture("nod", timeout=5)
+            # A folded lamp stands for 6.6 s before its 3.1 s nod. Busy
+            # simulators can also advance slower than wall time after practice.
+            connection.gesture("nod", timeout=15)
         except LampError as error:
             warning = f"Selected {name}, but the nod did not finish: {error}"
             if as_json:

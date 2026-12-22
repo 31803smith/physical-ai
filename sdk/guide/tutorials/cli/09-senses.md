@@ -46,6 +46,6 @@ Stroke back and forth across the head pads.
 
 ## Check
 
-Watch for one nod in [Mirror](08-mirror.md). A touch alone won't trigger it.
+Watch for one nod in [Mirror](08-live-view.md). A touch alone won't trigger it.
 
 Next → [Part 2: Physical Skills](../skills/01-on-your-lamp.md)

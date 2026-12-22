@@ -1,13 +1,13 @@
 # Practice in a local environment
 
 From a fresh project directory, pick a name from `pai robot ls` or create a
-virtual lamp named `desk`. Run the first line only once. Opening an environment
+virtual lamp named `my-lamp`. Run the first line only once. Opening an environment
 without a suitable robot can create a compatible virtual one for you.
 
 ```sh
-pai robot new lamp desk
+pai robot new lamp my-lamp
 pai env ls
-pai env open dj-club --robot desk
+pai env open dj-club --robot my-lamp
 cd dj-club
 pai env test --speed 4
 pai env replay
@@ -27,7 +27,7 @@ play in real time. A room with local goals is practice only.
 `pai env open dj-club --robot pip` to test the same program on Pip.
 Reachy Mini needs Python 3.11 to 3.13. The lamp works on 3.10 to 3.13,
 or 3.14 without physics. FILAMENT uses physics. Stop your virtual robots
-with `pai robot stop pip` and `pai robot stop desk`.
+with `pai robot stop pip` and `pai robot stop my-lamp`.
 
 ## Environment files
 

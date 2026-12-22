@@ -108,7 +108,7 @@ provider did no work.
 
 ## Bounds and cancellation
 
-Think fast shares the forwarder's limit with the agent: 4 requests at once and
+Think shares the forwarder's limit with the agent: 4 requests at once and
 60 starts per minute. It can therefore return `backend_error` while think slow
 runs, even when its own client limit has room.
 

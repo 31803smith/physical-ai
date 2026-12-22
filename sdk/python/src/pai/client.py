@@ -271,6 +271,36 @@ def connect(host: str, port: int = DEFAULT_PORT, *, timeout: float = 5.0, trust:
     return Lamp(_url(host, port), timeout=timeout, trust=trust)
 
 
+class Program:
+    """Manage programs on one connection, or resolve the default at call time."""
+
+    def __init__(self, connection):
+        self._resolve = connection
+
+    def _connection(self):
+        link = self._resolve()
+        link._here()
+        return link
+
+    def deploy(self, path, name=None, entry=None, *, timeout=60.0, always=False):
+        return self._connection().deploy(path, name, entry, timeout=timeout, always=always)
+
+    def ls(self, *, timeout=30.0):
+        return self._connection().apps(timeout=timeout)
+
+    def logs(self, name, *, follow=False, timeout=None):
+        return self._connection().logs(name, follow=follow, timeout=timeout)
+
+    def start(self, name, *, timeout=30.0):
+        return self._connection().start_app(name, timeout=timeout)
+
+    def stop(self, name, *, timeout=30.0):
+        return self._connection().stop_app(name, timeout=timeout)
+
+    def rm(self, name, *, timeout=30.0):
+        return self._connection().remove_app(name, timeout=timeout)
+
+
 @_this_process_only
 class Lamp:
     """A connection to one robot's bridge. Use it in a ``with`` block, or close() it when done.
@@ -879,6 +909,10 @@ class Lamp:
             time.sleep(_SAY_AGAIN_AFTER)
             answer = self.call("voice/say", {"text": text, "exact": True}, timeout=timeout)
         return answer
+
+    @property
+    def program(self) -> Program:
+        return Program(lambda: self)
 
     def think_fast(
         self,
@@ -1615,8 +1649,13 @@ class Lamp:
         finally:
             self._outbox.close()
             self._close_socket()
-            if threading.current_thread() is not self._reader:
-                self._reader.join(_FLUSH + 3)
+            # A successful close handshake doesn't join the writer or the
+            # WebSocket keepalive worker. Drain our connection before CLI exit.
+            deadline = time.monotonic() + _FLUSH + 3
+            for worker in (self._reader, self._writer, getattr(self._ws, "recv_events_thread", None),
+                           getattr(self._ws, "keepalive_thread", None)):
+                if worker is not None and worker is not threading.current_thread():
+                    _join_worker(worker, deadline)
             self._finish(None)
             with self._cond:
                 self._closed_whole = True
@@ -1766,14 +1805,14 @@ class Lamp:
 
         closing = threading.Thread(target=handshake, name="lamp close", daemon=True)
         closing.start()
-        closing.join(_FLUSH + 1)
+        _join_worker(closing, time.monotonic() + _FLUSH + 1)
         if closing.is_alive():
             for end in (lambda raw: raw.shutdown(socket.SHUT_RDWR), lambda raw: raw.close()):
                 try:
                     end(self._ws.socket)
                 except OSError:
                     pass
-            closing.join(1)
+            _join_worker(closing, time.monotonic() + 1)
 
     def _write(self) -> None:
         while True:
@@ -3362,6 +3401,29 @@ def _check_timeout(timeout: float | None, what: str = "timeout") -> None:
 
 def _deadline(timeout: float | None) -> float | None:
     return None if timeout is None else time.monotonic() + timeout
+
+
+def _join_worker(worker: threading.Thread, deadline: float) -> None:
+    """Keep the shutdown deadline even if the peer never answers."""
+    worker.join(max(0.0, deadline - time.monotonic()))
+    if sys.platform != "win32" or sys.version_info[:2] != (3, 10) or worker.is_alive():
+        return
+    # CPython 3.10 can release join() before the worker finishes native thread
+    # state deletion. Wait for the Windows thread object too, before CLI exit.
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.OpenThread.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.OpenThread.restype = wintypes.HANDLE
+    kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = kernel.OpenThread(0x00100000, False, worker.native_id)  # SYNCHRONIZE
+    if handle:
+        try:
+            kernel.WaitForSingleObject(handle, max(0, int((deadline - time.monotonic()) * 1000)))
+        finally:
+            kernel.CloseHandle(handle)
 
 
 def _left(deadline: float | None, cap: float | None = None) -> float | None:

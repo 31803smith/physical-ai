@@ -116,7 +116,7 @@ finished: true
 ---
 ```
 
-Watch the picture and the sound live in [Mirror](08-mirror.md). To save a frame or record
+Watch the picture and the sound live in [Mirror](08-live-view.md). To save a frame or record
 sound, use a program: [Camera and microphone](../07-camera-and-mic.md).
 
 Next → [Call services](03-services.md)

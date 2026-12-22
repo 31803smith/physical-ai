@@ -1,8 +1,8 @@
 # Test the virtual lamp
 
-Use the same active environment in each terminal. Run `pai robot new lamp desk`
-and `pai robot use desk` to start and select a virtual lamp. Verify the target
-with `pai robot info desk`. Stop it with `pai robot stop desk` after testing.
+Use the same active environment in each terminal. Run `pai robot new lamp my-lamp`
+and `pai robot use my-lamp` to start and select a virtual lamp. Verify the target
+with `pai robot info my-lamp`. Stop it with `pai robot stop my-lamp` after testing.
 
 Run the [return example](patterns.md) in a second terminal. After
 `Listening` appears, send these samples from a third, **only on the sim**.

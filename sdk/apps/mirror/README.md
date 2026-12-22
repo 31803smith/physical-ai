@@ -1,7 +1,7 @@
 # Mirror
 
 `sdk/apps/mirror/` contains the browser interface served by the
-[developer bridge](../../bridge/). Follow the [Mirror tutorial](../../guide/tutorials/cli/08-mirror.md)
+[developer bridge](../../bridge/). Follow the [Live view tutorial](../../guide/tutorials/cli/08-live-view.md)
 to inspect a robot's pose, sensors and messages.
 
 Press **F** for full screen and Escape to leave. Drag to orbit the lamp in its morning office. Scroll or pinch to zoom. The

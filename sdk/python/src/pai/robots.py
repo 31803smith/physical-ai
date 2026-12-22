@@ -143,6 +143,22 @@ def simulator(ident=None):
     return sim_background.background_address(ident)
 
 
+def named_address(host):
+    """Resolve a registered name without changing selection or starting a robot."""
+    if not isinstance(host, str) or not _LABEL.fullmatch(host):
+        return host
+    db = read()
+    if not db or host not in db["robots"]:
+        return host
+    item = db["robots"][host]
+    if "host" in item:
+        return item["host"]
+    address = simulator(item["id"])
+    if not address:
+        raise NotConnected(f"{host} is stopped. Run pai robot start {host}.")
+    return address
+
+
 def selected():
     db = read()
     if not db:

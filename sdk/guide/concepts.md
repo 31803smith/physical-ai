@@ -120,7 +120,7 @@ Every helper is a topic or a service underneath: any language can do the same th
   pai.light("warm", 3)       ──▶  light/request, asked again while held
   pai.think_fast("…")        ──▶  think/fast
   pai.think_slow("…")        ──▶  subscribe to think/slow/events, then call think/slow
-  pai.deploy("heartbeat.py") ──▶  apps/deploy (apps/start only if deploy did not start it)
+  pai.program.deploy("heartbeat.py") ──▶  apps/deploy (apps/start only if deploy did not start it)
   pai.thumbnail(frame)            on your side: a camera/jpeg frame as 30 rows of 40 greys
 ```
 
@@ -140,9 +140,9 @@ instant: give feedback first (a nod, a glow), then think.
                                   think fast, a line · think slow, a task
 ```
 
-## Think fast and think slow
+## Think and think slow
 
-[Think fast](tutorials/08-think-fast.md) returns text. `say=True` also speaks it before returning.
+[Think](tutorials/08-think.md) returns text. `say=True` also speaks it before returning.
 It answers in the lamp's character unless you pass `persona=False`.
 [Think slow](tutorials/09-think-slow.md) goes to the lamp's own agent. It is silent by default;
 `say=True` opts into task news when the room is quiet and someone is there. Its answer is the
@@ -252,8 +252,8 @@ x86_64 Linux, no Docker). Neither your programs nor `pai` change: only `ROBOT` d
 It can't tell you about real sensing, motion or timing: try those on a lamp. More:
 [what is in it](../../os/crates/sim/README.md#without-a-build-or-docker).
 
-For a local test, use `pai robot new lamp desk` and select your virtual lamp
-with `pai robot use desk`. Check the target before publishing simulated inputs.
+For a local test, use `pai robot new lamp my-lamp` and select your virtual lamp
+with `pai robot use my-lamp`. Check the target before publishing simulated inputs.
 
 ```sh
 pai topic pub room/presence '{"someone": false, "nobody_s": 90}'
@@ -262,7 +262,7 @@ pai topic pub ears/sudden '{"short": true, "peak_db": -20, "floor_db": -60}'
 
 ### Play the room yourself
 
-Use only the virtual robot’s address from `pai robot info desk`. Start one program at a time. In another terminal with
+Use only the virtual robot’s address from `pai robot info my-lamp`. Start one program at a time. In another terminal with
 the same environment and `ROBOT`, run the matching block. Watch the simulator terminal for the result.
 Press Ctrl-C in the program terminal before trying the next one.
 

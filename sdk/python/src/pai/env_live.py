@@ -97,9 +97,7 @@ def _serve(name, address, kind):
 def open_live(args):
     from . import environments, robot_cli
 
-    if not args.target or robot_cli.is_virtual(args.target):
-        raise ValueError("Choose a real robot with pai env open live --robot NAME.")
-    robot = robot_cli.resolve(args.target)
+    robot = robot_cli.resolve_live(args.target)
     address = _address(robot.address)
     environments.preflight(robot.model)
     detached = (dict(creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)

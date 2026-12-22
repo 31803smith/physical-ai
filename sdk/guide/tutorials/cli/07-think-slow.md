@@ -49,4 +49,4 @@ pai: think/slow failed: tasks refused or did not answer: target
 `target`: the robot has no agent yet. `no_harness`: Harness isn't installed. `unavailable`:
 pai-tasks didn't answer. Nothing started. Check the robot's agents in the app, then try again.
 
-Next → [Explore in Mirror](08-mirror.md)
+Next → [Live view](08-live-view.md)

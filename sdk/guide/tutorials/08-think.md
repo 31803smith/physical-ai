@@ -1,4 +1,4 @@
-# Think fast
+# Think
 
 ## Background
 
@@ -11,7 +11,7 @@ Finish [Services](03-services.md). `pai robot doctor` says whether think fast is
 
 ## Ask for one word
 
-Save as `08-think-fast.py`; run `python 08-think-fast.py`.
+Save as `08-think.py`; run `python 08-think.py`.
 
 ```python
 import pai

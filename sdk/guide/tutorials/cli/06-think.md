@@ -1,8 +1,8 @@
-# Think fast
+# Think
 
 ## Background
 
-Think fast gets one quick line from the robot's chat model, in the robot's character.
+Think gets one quick line from the robot's chat model, in the robot's character.
 Nothing is spoken, and no tools run.
 
 ```sh

@@ -294,3 +294,35 @@ def test_post_practice_nod_finishes_without_advancing_the_record(club):
         player.advance(player.last + 10)
         assert player.physics.tick == idle
     assert [e["state"] for e in events] == ["began", "over"] * 2
+
+
+def test_robot_use_allows_a_slow_post_practice_nod(club, monkeypatch, tmp_path, capsys):
+    import json
+    from pai import cli, client
+    from pai.errors import Timeout
+
+    player, bridge, clock, scene, name = club
+    player.local_practice = True
+    player.play(dict(moment=name, speed=4))
+    player.duration = .5
+    finished = player.advance(.125)
+    assert not finished["playing"]
+
+    def slow(self, name, *, timeout):
+        # A busy host wakes every 200 ms. The solver admits 100 ms per wake.
+        bridge.body._begin(name, {"gesture": name})
+        for _ in range(int(timeout / .2)):
+            state = player.advance(player.last + .2)
+            assert state["elapsed_s"] == finished["elapsed_s"]
+            if not player.physics.pending:
+                return
+        raise Timeout("gesture still pending")
+
+    bridge.metadata["robot_kind"] = "lamp"
+    monkeypatch.setenv("PAI_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(client.Lamp, "gesture", slow)
+    assert cli.main(["robot", "add", "desk", f"127.0.0.1:{bridge.port}"]) == 0
+    capsys.readouterr()
+    assert cli.main(["robot", "use", "desk", "--json"]) == 0
+    row = json.loads(capsys.readouterr().out)
+    assert row["current"] and "warning" not in row

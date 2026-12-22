@@ -13,5 +13,5 @@ def response(headers, port, kind):
         from .reachy_viewer import payload
         body = payload()
     except (OSError, ImportError, ValueError):
-        return 404, reply, b"Reachy Mini needs Python 3.11 to 3.13. The lamp works on Python 3.10 to 3.13. Python 3.14 supports the lamp without physics. Install 'physical-ai-sdk[reachy]' and reopen the environment."
+        return 404, reply, b"Reachy Mini needs Python 3.11 to 3.13. The lamp works on Python 3.10 to 3.13. Python 3.14 supports the lamp without physics. Reinstall physical-ai-sdk and reopen the environment."
     return 200, {**reply, "Content-Type": "application/octet-stream"}, body

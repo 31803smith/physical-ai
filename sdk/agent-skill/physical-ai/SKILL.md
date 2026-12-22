@@ -22,7 +22,7 @@ run `python scripts/try_sim.py /absolute/path/to/program.py`.
 The runner starts the SDK simulator, sets `ROBOT` for the child and cleans up.
 Use `pai.connect()` without a fixed host so the runner can select the target.
 
-For an interactive session, run `pai robot new lamp desk` once and select it with `pai robot use desk`.
+For an interactive session, run `pai robot new lamp my-lamp` once and select it with `pai robot use my-lamp`.
 
 ```sh
 pai robot doctor
@@ -51,9 +51,13 @@ with pai.connect():
     print(sorted(pai.services()))
 ```
 
-Use `ROBOT=host:port` for one session. The CLI's `--robot` overrides it.
-`pai robot use` changes the CLI's saved choice. Python needs `ROBOT` or an explicit
-host. Use the robot's own trusted network after setup. Check
+Use `pai robot use my-lamp` to select the default for Python and Node.
+An explicit name such as `pai.connect("my-lamp")` or a host overrides `ROBOT`,
+which overrides the saved choice. Keep deployed code on `pai.connect()`.
+Use `pai.think_fast(text)` for a short reply or `pai.think_slow(text)` for a task.
+Use `pai.program.ls()` for programs and `pai.skill.ls()` for skills.
+Check [the operations table](../../reference/commands.md) before writing a command.
+ Use the robot's own trusted network after setup. Check
 `pai robot doctor` and `pai topic ls` before assuming a lamp feature exists on another robot.
 
 Stop on an operator override, privacy refusal or dropped move. Use a temporary

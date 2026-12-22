@@ -6,26 +6,26 @@ Use `pai COMMAND --help` for options. Start with `pai robot ls` to see your robo
 ## Choose a robot
 
 A model describes the body. A name selects a particular robot. For example,
-`lamp` is a model and `desk` is the name of the virtual lamp below.
-The default virtual lamp is ready to use. The walkthrough creates a separate lamp called `desk`.
+`lamp` is a model and `my-lamp` is the name of the virtual lamp below.
+The default virtual lamp is ready to use. The walkthrough creates a separate lamp called `my-lamp`.
 
 ```sh
-pai robot new lamp desk
-pai robot use desk
-pai robot info desk
+pai robot new lamp my-lamp
+pai robot use my-lamp
+pai robot info my-lamp
 pai robot doctor
-pai say "Hello" --robot desk
+pai say "Hello" --robot my-lamp
 ```
 
 Creating a virtual robot starts it immediately. Selecting a robot asks it to nod.
-Pass `--robot desk` to target one command. To create a robot with a different model,
+Pass `--robot my-lamp` to target one command. To create a robot with a different model,
 [install Reachy Mini support](../python/README.md#local-practice-with-reachy-mini)
 and run `pai robot new reachy-mini pip`.
 
 | Task | Command |
 | --- | --- |
 | List names | `pai robot ls` |
-| Restart a virtual robot | `pai robot stop desk` then `pai robot start desk` |
+| Restart a virtual robot | `pai robot stop my-lamp` then `pai robot start my-lamp` |
 | Change its name | `pai robot rename desk study` |
 | Remove a robot you no longer need | `pai robot rm study` |
 | Forward a connection | `pai robot forward kitchen-lamp` |
@@ -43,7 +43,7 @@ pai env open live --robot kitchen-lamp
 ```
 
 On macOS allow Local Network access for your terminal and browser.
-Switch back with `pai robot use desk` before trying simulated inputs.
+Switch back with `pai robot use my-lamp` before trying simulated inputs.
 
 <a id="sim--a-simulated-lamp-with-no-lamp"></a>
 
@@ -53,7 +53,7 @@ Switch back with `pai robot use desk` before trying simulated inputs.
 
 ```sh
 pai env ls
-pai env open dj-club --robot desk
+pai env open dj-club --robot my-lamp
 cd dj-club
 pai env test --speed 4
 pai env replay
@@ -69,9 +69,9 @@ To [build a room](create-environment.md), start fresh or fork one you like.
 
 ```sh
 pai env parts
-pai env new night-desk --robot desk
+pai env new night-desk --robot my-lamp
 pai env fork dj-club moon-radio
-pai env check environments/moon-radio --robot desk --speed 4
+pai env check environments/moon-radio --robot my-lamp --speed 4
 ```
 
 Inspect unfamiliar sources first. Room code can use the simulator connection
@@ -184,7 +184,7 @@ didn't say them (muted, dropped or refused), saying why.
 
 ## `think` · Ask the voice model
 
-Think fast: one line from the robot's chat model, as the lamp, in about a second. `--system` adds
+Think: one line from the robot's chat model, as the lamp, in about a second. `--system` adds
 your own instructions; `--no-persona` makes it a plain model call. It only prints the answer;
 `--say` has the lamp say it too, once it is printed.
 
@@ -228,8 +228,9 @@ task starts (with `--json`, a `{"note": ...}` line).
 
 ## `move` · Play your own poses
 
-Plays frames of degrees from standing: head pitch (up), head roll, base yaw (the robot's right),
-shoulder, elbow. A move starts and ends at zero and lasts 1.5 to 10 seconds; `--step-ms` is the
+Each frame starts with head pitch, head roll and yaw in degrees from standing.
+The final two angles are shoulder and elbow for the lamp, or right and left antenna
+for Reachy Mini. A move starts and ends at zero and lasts 1.5 to 10 seconds; `--step-ms` is the
 time between frames. It waits for the body, then prints `played` and the name, or fails with why
 the body dropped it. `--no-wait` only sends it.
 
@@ -306,7 +307,7 @@ lock: the robot's door asks no password, and a program you let the agent deploy 
 ## `program deploy` · Put a program on the lamp
 
 Deploy a single Python file or a folder with `main.py` (up to 5 MiB) to your robot or
-to a virtual lamp. Run `pai robot use desk` to select the virtual lamp created above.
+to a virtual lamp. Run `pai robot use my-lamp` to select the virtual lamp created above.
 The separate full virtual lamp bundle does not host programs.
 
 On the robot, your program can use Python’s standard library and `pai`.

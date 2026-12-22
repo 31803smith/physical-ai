@@ -273,6 +273,7 @@ jobs:
           "$PAI_PYTHON" -m pip install build
           "$PAI_PYTHON" -m build --wheel "$GITHUB_WORKSPACE/sdk/python" --outdir "$RUNNER_TEMP/kit-dist"  # from the git checkout, as the kit's
           "$PAI_PYTHON" -m pip install "$RUNNER_TEMP"/kit-dist/*.whl
+          "$PAI_PYTHON" "$GITHUB_WORKSPACE/sdk/check_names.py"
       - name: Every topic and service by name against the virtual lamp, and the two libraries together
         run: |
           cd "$KIT_ROOT/sdk/js"

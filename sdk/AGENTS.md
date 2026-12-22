@@ -2,8 +2,14 @@
 
 You write Python that drives a desk lamp with a body (five joints), a light ring, a voice,
 senses and two brains. Programs reach it through its bridge (WebSocket, port 8765), from a
-laptop or deployed on the lamp. The examples use `physical-ai-sdk` 0.1.113rc10 on
-the SDK simulator. The guide for people is [README.md](README.md).
+laptop or deployed on the lamp. The published examples use `physical-ai-sdk` 0.1.113rc10 on
+the simulator. For the new CLI and SDK calls, use matching builds from this checkout.
+The [operations table](reference/commands.md) lists each spelling.
+Use `pai.robot.ls()` to find names and `pai.connect("my-lamp")` for an interactive session.
+Use `pai.connect()` in deployed code so the runner can select the robot.
+`pai.skill.check(path)` validates a skill on the robot. Deploy it with `pai.skill.deploy(path)`.
+Run trusted working folders with `pai.env.test(folder)` and inspect the submission with
+`pai.env.submit(folder, dry_run=True)` before sending anything. The guide for people is [README.md](README.md).
 
 ## Choose an agent integration
 
@@ -28,15 +34,15 @@ You get `import pai` and the `pai` command. Activate this venv in each terminal 
 Use `pai robot ls` to see names. For local work, create a virtual lamp once.
 
 ```sh
-pai robot new lamp desk
-pai robot use desk
+pai robot new lamp my-lamp
+pai robot use my-lamp
 pai robot doctor
 pai topic ls
 pai service ls
 ```
 
-Check the target with `pai robot info desk` before sending commands. Stop only
-the robot you started with `pai robot stop desk`. For a physical device, use
+Check the target with `pai robot info my-lamp` before sending commands. Stop only
+the robot you started with `pai robot stop my-lamp`. For a physical device, use
 a trusted network. Get permission before connecting or moving it. Selection
 with `pai robot use NAME` asks it to nod.
 
@@ -79,7 +85,7 @@ except (pai.LampError, ValueError) as error:
 | `pai.think_fast(prompt, system=None, persona=True, say=False)` | Text from the chat model, in the lamp's character. `persona=False` for a plain model call. `say=True` also speaks the answer before returning. |
 | `pai.think_slow(task, on_step=None, timeout=600, on_state=None, wait=True, say=False)` | The agent's answer, a `str` (or `None`), in seconds to minutes. `wait=False` returns a task with `.status()` and `.answer()`. Silent by default; `say=True` opts into task news when the room is quiet and someone is there. |
 | `pai.run(main)` | Runs `main()` and exits with what it returns (`None`: 0). |
-| `pai.deploy(path, always=False)` | As `pai program deploy`. `pai.deployed()` is the app's name when running on the lamp, else `None`. |
+| `pai.program.deploy(path, always=False)` | As `pai program deploy`. `pai.deployed()` is the app's name when running on the lamp, else `None`. |
 
 Any call to the lamp can also raise `pai.Timeout` or `pai.NotConnected`; `think_fast` and
 `think_slow` raise `pai.ServiceError` when the model or the agent fails.
@@ -146,7 +152,7 @@ doesn't cancel accepted motion, speech or tasks. The slow helper has no cancel c
 
 The simulated lamp has the same names and answers in a lamp's time (a nod takes 3 s;
 `pai.say` takes about as long as saying the line, 4 s for a short sentence).
-Run `pai env open dj-club --robot desk` to see the simulated lamp in 3D. It also shows the words from `pai say`.
+Run `pai env open dj-club --robot my-lamp` to see the simulated lamp in 3D. It also shows the words from `pai say`.
 Where the browser supports it, **Read aloud** speaks them too. No hardware moves.
 
 - It has `room/presence`, `room/stood_up`, `ears/sudden`, `voice/heard`, `body/limits`,

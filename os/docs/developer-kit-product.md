@@ -1,6 +1,6 @@
 # Developer kit product lifecycle
 
-On macOS and Linux, `sdk/start.sh` installs the CLI and lists nearby robots by name. It leaves selection, gestures and simulator startup to you. Run `pai robot use lamp-1a2b` with the name on your label, or try `pai robot new lamp desk` and `pai env open dj-club --robot desk`. If the current terminal cannot find the installed CLI or finds another copy first, the installer prints a PATH command on its own line. When discovery finds no robots, the simulator commands follow the empty result directly.
+On macOS and Linux, `sdk/start.sh` installs the CLI and lists nearby robots by name. It leaves selection, gestures and simulator startup to you. Run `pai robot use lamp-1a2b` with the name on your label, or try `pai robot new lamp my-lamp` and `pai env open dj-club --robot my-lamp`. If the current terminal cannot find the installed CLI or finds another copy first, the installer prints a PATH command on its own line. When discovery finds no robots, the simulator commands follow the empty result directly.
 
 After setup the robot serves the public SDK on port 8765 on its own network.
 Any computer on that network can use the SDK and deploy programs without a

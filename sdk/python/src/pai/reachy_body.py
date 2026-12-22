@@ -5,7 +5,7 @@ import sys
 KIND = "reachy-mini"
 PYTHON_SUPPORT = ("Reachy Mini needs Python 3.11 to 3.13. The lamp works on Python 3.10 to 3.13. "
                   "Python 3.14 supports the lamp without physics.")
-INSTALL = PYTHON_SUPPORT + " Install Reachy support with python -m pip install 'physical-ai-sdk[reachy]'"
+INSTALL = PYTHON_SUPPORT + " Install kinematics with python -m pip install 'physical-ai-sdk[reachy]'."
 CAPABILITIES = dict(kind=KIND, robot_kind=KIND, say=True, listen=True, look=True, move_head=True,
                     camera=True, microphone=True, speaker=True, antennas=True, body_yaw=True,
                     light=False, ring_light=False)

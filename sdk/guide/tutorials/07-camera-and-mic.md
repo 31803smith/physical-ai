@@ -75,4 +75,4 @@ Channels: <device channels>
 PCM bytes: <positive count>
 ```
 
-Next → [Think fast](08-think-fast.md)
+Next → [Think](08-think.md)

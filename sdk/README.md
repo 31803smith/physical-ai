@@ -1,6 +1,6 @@
 # PhysicalAI developer kit
 
-[Set up your robot](../README.md#set-up-your-robot) with a simulator or a real robot.
+[Set up your robot](../README.md#get-started) with a simulator or a real robot.
 Then [write your first program](../README.md#write-your-first-program) in the terminal, Python or JavaScript.
 
 <a id="1-set-up"></a>

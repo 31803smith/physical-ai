@@ -6,11 +6,11 @@ Use Python 3.10 or later on the computer running OpenClaw. From the repository r
 python3 -m venv ~/lampos-venv
 . ~/lampos-venv/bin/activate
 python -m pip install ./sdk/python ./sdk/mcp
-pai robot new lamp desk
-pai robot info desk
+pai robot new lamp my-lamp
+pai robot info my-lamp
 ```
 
-Leave the simulator running. Replace `127.0.0.1:8765` below with the address from `pai robot info desk`. In OpenClaw’s configuration, replace the example executable path with the absolute path to your environment.
+Leave the simulator running. Replace `127.0.0.1:8765` below with the address from `pai robot info my-lamp`. In OpenClaw’s configuration, replace the example executable path with the absolute path to your environment.
 
 ```json
 {

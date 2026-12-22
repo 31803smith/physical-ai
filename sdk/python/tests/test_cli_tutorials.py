@@ -21,7 +21,7 @@ from conftest import STALL
 PAGES = Path(__file__).resolve().parents[2] / "guide" / "tutorials" / "cli"
 NAMES = (
     "01-at-a-glance.md", "02-topics.md", "03-services.md", "04-your-topic.md",
-    "05-move-and-light.md", "06-think-fast.md", "07-think-slow.md", "08-mirror.md",
+    "05-move-and-light.md", "06-think.md", "07-think-slow.md", "08-live-view.md",
 )
 ADDRESS = "192.168.1.42"
 

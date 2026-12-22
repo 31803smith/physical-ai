@@ -22,7 +22,7 @@ To prefer compatible binary wheels, use `python -m pip install --prefer-binary .
 
 ### Test without a configured MCP host
 
-Run `pai robot new lamp desk` in your active environment. Use `pai robot info desk`
+Run `pai robot new lamp my-lamp` in your active environment. Use `pai robot info my-lamp`
 to find its address and set `ROBOT` to that host and port for this Python client.
 The following client starts its own read-only server over stdio. It lists the tools,
 reads light and air from the simulator, then closes the server.

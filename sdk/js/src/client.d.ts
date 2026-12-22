@@ -24,14 +24,36 @@ export interface ListenOptions {
   queueSize?: number;
 }
 
-/** Connect to the bridge at `host` (ws://host:8765), or in Node use ROBOT or the running robot selected with pai robot use. */
+/** Connect by address or, in Node, by registered name. Node defaults to ROBOT then the selected robot. */
 export declare function connect(host?: string, options?: ConnectOptions): Promise<Robot>;
 /** The connection last made, still open; NotConnected otherwise. */
 export declare function theRobot(): Robot;
 /** Why `name` can't be a bus topic a program publishes, or null when it can. */
 export declare function topicProblem(name: unknown): string | null;
 
+export interface MotionOptions {
+  source?: string; priority?: string; wait?: boolean; timeout?: number;
+}
+export interface Programs {
+  deploy(path: string, options?: {name?: string; entry?: string; always?: boolean; timeout?: number}): Promise<Record<string, unknown>>;
+  ls(): Promise<Record<string, unknown>[]>;
+  logs(name: string, options?: {follow?: boolean; timeout?: number}): AsyncIterable<Record<string, unknown>>;
+  start(name: string): Promise<Record<string, unknown>>;
+  stop(name: string): Promise<Record<string, unknown>>;
+  rm(name: string): Promise<Record<string, unknown>>;
+}
+export interface Skills {
+  check(path: string): Promise<{ok: boolean; error?: string}>;
+  deploy(path: string): Promise<Record<string, unknown>>;
+  ls(): Promise<Record<string, unknown>[]>;
+  rm(name: string): Promise<string>;
+}
 export declare class Robot {
+  readonly program: Programs;
+  readonly skill: Skills;
+  say(text: string, options?: {timeout?: number}): Promise<{outcome: string}>;
+  gesture(name: string, options?: MotionOptions): Promise<Record<string, unknown>>;
+  move(frames: number[][], options?: MotionOptions & {name?: string; stepMs?: number}): Promise<Record<string, unknown>>;
   readonly url: string;
   readonly serverInfo: Record<string, unknown> | null;
   readonly closed: boolean;
