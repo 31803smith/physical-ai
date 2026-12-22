@@ -24,6 +24,11 @@ KEEP = 4
 KEPT = re.compile(r"lampos-rollout-([1-9][0-9]*)-r([1-9][0-9]*)\.json\Z")
 
 
+class Waiting(Exception):
+    """The head build's main ARM64 run is still going: nothing is granted yet, and that is no failure.
+    The run's own feed job grants the build when it ends; a run that ended badly is still refused."""
+
+
 def gh(*args):
     return G["gh"](*args)
 
@@ -58,6 +63,8 @@ def newest(public):
             if r["run_number"] == seq]
     require(len(runs) == 1, "no single main push for this build")
     run = runs[0]
+    if run["status"] != "completed" and not G["published"](run["id"], run):
+        raise Waiting(f"main's ARM64 run {run['id']} for build {seq} is still going ({run['status']})")
     require(run["path"] == ".github/workflows/lampos-arm64.yml" and run["event"] == "push"
             and run["head_branch"] == "main" and run["head_sha"] == commit
             and G["published"](run["id"], run), "not a successful main ARM64 push")
@@ -144,7 +151,11 @@ def main(mode):
         print("No development lamps named: nothing granted.")
         return
     public = S["TRUST_FILE"].read_bytes()
-    seq, fields = plan(lamps(env["LAMPOS_DEV_LAMPS"]), int(time.time()), public)
+    try:
+        seq, fields = plan(lamps(env["LAMPOS_DEV_LAMPS"]), int(time.time()), public)
+    except Waiting as waiting:
+        print(f"Nothing granted yet: {waiting}. Its own feed job grants the build when it ends.")
+        return
     if fields is None:
         print(f"lampos-lamp-voice-{seq}: the live feed grant covers these lamps for over {RENEW // 60} min.")
         return
