@@ -1100,9 +1100,19 @@ file waits for that start before its handoff. Other trains aren't slowed.
   train's pull request a comment whose first line is
   `BRIDGE PASS <train head sha> build <run id>`, or `BRIDGE FAIL <train head
   sha>` with the failing line. A recut with a new head needs a new start.
+  Bench starts once `python3 -I .github/scripts/bridge-handoff.py ready --pr
+  <train>` prints `bridge build: ready <run id> <artifact>`: the run's
+  release job has uploaded the head's binaries, and the test shards may still
+  be running. The verdict ends with Bench M2 (b)'s or Bench M2's harness
+  marker; an unmarked one doesn't count, and the newest marked verdict at the
+  head wins. A FAIL counts whatever reason follows its sha.
 - **The handoff line:** the merge handoff then carries one line, `Bridge
   gate: PASS <link to that comment>` or `Bridge gate: not needed`. A handoff
   for a train that needs it and has no PASS at its head is not posted.
+  `python3 -I .github/scripts/bridge-handoff.py line --pr <train>` prints
+  the line. It exits 1, with `Bridge gate: waiting: <why>`, when the
+  handoff must wait: no marked verdict at the head, a FAIL, or a PASS whose
+  build isn't an ARM64 run of that head with its binaries.
 
 **`NEXT TRAIN` is only an ask.** Say it on the Queue when a ready pull
 request is waiting. The bot trains by itself; the PM unsticks it when a
