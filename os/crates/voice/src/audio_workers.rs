@@ -499,6 +499,9 @@ pub fn capture_with_options(
     device: &str,
     options: &AudioWorkerOptions,
 ) -> Result<()> {
+    // HAT v2's ReSpeaker Lite: what the stream is sent (#12192), read by the
+    // loop once with the USB list.
+    crate::respeaker_stream::ask(options.respeaker_stream);
     // `--microphone-device silent` (only `directed-fixture` can ask for it): no sound at all.
     if crate::silent_capture::is_silent_device(device) {
         return capture_on::<crate::silent_capture::SilentCapture>(
@@ -710,10 +713,29 @@ fn capture_loop<D: CaptureDevice>(
     };
     let mut echo = EchoProcessor::with_reference(noise_suppression.enabled(), echo_reference);
     let words_linear = stop_words == Source::Linear;
-    if words_linear {
+    // HAT v2's ReSpeaker Lite only: what the stream is sent, and the level
+    // lines (#12192, the hearing fix (b)). Elsewhere the default, and no
+    // line.
+    let respeaker = crate::respeaker_stream::here();
+    let mut levels = crate::respeaker_stream::Levels::default();
+    if words_linear || respeaker.stream == crate::respeaker_stream::Stream::Linear {
         echo = echo.with_linear_output();
+    }
+    if words_linear {
         eprintln!(
             "pai-voice: capture: the stop words are sent the canceller's linear output (PAI_STOP_WORDS_SOURCE=linear)"
+        );
+    }
+    if respeaker.levels {
+        eprintln!(
+            "pai-voice: capture: the ReSpeaker Lite is present; the stream is sent {} ({} {}), with a level line for each burst of speech",
+            match respeaker.stream {
+                crate::respeaker_stream::Stream::Cancelled => "our canceller's output",
+                crate::respeaker_stream::Stream::Linear => "the canceller's linear stage",
+                crate::respeaker_stream::Stream::Chip => "the block as the chip gave it",
+            },
+            crate::respeaker_stream::FLAG,
+            respeaker.stream.as_str()
         );
     }
     // Blocks sent, and of those with the linear output for the stop words,
@@ -1305,12 +1327,28 @@ fn capture_loop<D: CaptureDevice>(
                 .map(|linear| linear.to_vec());
             words_said.1 += u64::from(words_linear);
             words_said.2 += u64::from(words_linear_block.is_some());
+            // What the stream is sent: our canceller's output, except on the
+            // ReSpeaker Lite with its flag, and the whole lamp hears it (the
+            // provider, the stop words, the end-of-turn classifier, the
+            // levels). Only the detector's score and the echo evidence read
+            // `clean`.
+            let sent = match respeaker.stream {
+                crate::respeaker_stream::Stream::Cancelled => clean,
+                crate::respeaker_stream::Stream::Linear => linear.copied().unwrap_or(clean),
+                crate::respeaker_stream::Stream::Chip => frame.samples,
+            };
             let from = cost.now();
             let probability = speech.analyze(&clean);
             cost.stage(Stage::Detector, from);
             reference.note_score(probability);
             if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
                 return Err(io::Error::other("invalid local speech probability").into());
+            }
+            if respeaker.levels
+                && let Some(line) =
+                    levels.block(probability, &frame.samples, &clean, &sent, respeaker.stream)
+            {
+                eprintln!("{line}");
             }
             // The last authority check of the frame: a stall landing after
             // the read (#784, the second stall on lamp-4ace) is a gap like
@@ -1382,7 +1420,7 @@ fn capture_loop<D: CaptureDevice>(
                     None
                 },
                 reference: reference.trust(),
-                samples: clean.to_vec(),
+                samples: sent.to_vec(),
                 raw,
                 linear: words_linear_block,
             })?;

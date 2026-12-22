@@ -437,6 +437,10 @@ pub struct DirectedOptions {
     pub endpoint: Endpoint,
     pub diagnostics: bool,
     pub noise_suppression: NoiseSuppression,
+    /// HAT v2's ReSpeaker Lite only: what the speech stream is sent
+    /// (`--respeaker-stream`, #12192). Elsewhere the capture worker ignores
+    /// it.
+    pub respeaker_stream: Option<crate::respeaker_stream::Stream>,
     /// Explicit qualification opt-in. None leaves the ring device unopened.
     pub ring_channel_ceiling: Option<u16>,
     /// Explicit end-of-speech wait in 10 ms blocks. None keeps each
@@ -500,6 +504,7 @@ impl DirectedOptions {
             reference_recovery: self.reference_recovery,
             echo_reference: self.echo_reference,
             stop_words,
+            respeaker_stream: self.respeaker_stream,
         }
         .child_arguments(self.capture_device(), true)
     }
@@ -564,6 +569,9 @@ impl DirectedOptions {
                 "--echo-reference" if !echo_seen => {
                     options.echo_reference = required_value(&mut arguments)?.parse()?;
                     echo_seen = true;
+                }
+                crate::respeaker_stream::FLAG if options.respeaker_stream.is_none() => {
+                    options.respeaker_stream = Some(required_value(&mut arguments)?.parse()?);
                 }
                 Continuation::FLAG if !continuation_seen => {
                     options.provider_continuation = required_value(&mut arguments)?
@@ -886,6 +894,9 @@ pub struct AudioWorkerOptions {
     /// linear output (`--linear-blocks`, #828). With the canceller's
     /// output, nothing more and no flag.
     pub stop_words: Source,
+    /// Capture only: HAT v2's ReSpeaker Lite's stream
+    /// (`--respeaker-stream`), as the voice was given it.
+    pub respeaker_stream: Option<crate::respeaker_stream::Stream>,
 }
 impl AudioWorkerOptions {
     /// The exact argv tail used by the supervisor. Values remain individual
@@ -924,10 +935,17 @@ impl AudioWorkerOptions {
                 Source::Raw => arguments.push("--raw-blocks".to_owned()),
                 Source::Linear => arguments.push("--linear-blocks".to_owned()),
             }
+            if let Some(stream) = self.respeaker_stream {
+                arguments.extend([
+                    crate::respeaker_stream::FLAG.to_owned(),
+                    stream.as_str().to_owned(),
+                ]);
+            }
         } else if self.reference_clock != ReferenceClock::Fixed
             || self.reference_recovery != ReferenceRecovery::Off
             || self.echo_reference != EchoReference::AsGiven
             || self.stop_words != Source::Processed
+            || self.respeaker_stream.is_some()
         {
             return Err(invalid_options());
         }
@@ -989,6 +1007,11 @@ impl AudioWorkerOptions {
                 }
                 "--linear-blocks" if is_capture && options.stop_words == Source::Processed => {
                     options.stop_words = Source::Linear;
+                }
+                crate::respeaker_stream::FLAG
+                    if is_capture && options.respeaker_stream.is_none() =>
+                {
+                    options.respeaker_stream = Some(required_value(&mut arguments)?.parse()?);
                 }
                 _ => return Err(invalid_options()),
             }
@@ -2041,6 +2064,7 @@ mod tests {
                         endpoint: Endpoint::Silence,
                         diagnostics: true,
                         noise_suppression: mode,
+                        respeaker_stream: None,
                         ring_channel_ceiling: None,
                     }
                 );
@@ -2113,6 +2137,56 @@ mod tests {
         }
     }
 
+    /// #12192, the hearing fix (b): the flag reaches the capture worker
+    /// only, as given, and only once.
+    #[test]
+    fn the_respeaker_stream_reaches_only_the_capture_worker() {
+        use crate::respeaker_stream::Stream;
+        let plain = DirectedOptions::parse(&args(&[])).unwrap();
+        assert_eq!(plain.respeaker_stream, None);
+        assert!(
+            !plain
+                .capture_arguments(None, Source::Processed)
+                .unwrap()
+                .iter()
+                .any(|argument| argument == "--respeaker-stream")
+        );
+        for (value, stream) in [
+            ("cancelled", Stream::Cancelled),
+            ("linear", Stream::Linear),
+            ("chip", Stream::Chip),
+        ] {
+            let chosen = DirectedOptions::parse(&args(&["--respeaker-stream", value])).unwrap();
+            assert_eq!(chosen.respeaker_stream, Some(stream));
+            let capture = chosen.capture_arguments(None, Source::Processed).unwrap();
+            assert!(
+                capture
+                    .windows(2)
+                    .any(|pair| pair == ["--respeaker-stream", value])
+            );
+            let worker = AudioWorkerOptions::parse(&capture[1..], true).unwrap();
+            assert_eq!(worker.respeaker_stream, Some(stream));
+            assert!(AudioWorkerOptions::parse(&capture[1..], false).is_err());
+            let speaker = AudioWorkerOptions {
+                respeaker_stream: Some(stream),
+                ..AudioWorkerOptions::default()
+            };
+            assert!(
+                speaker
+                    .child_arguments("plug:device_speaker", false)
+                    .is_err()
+            );
+        }
+        for bad in [
+            vec!["--respeaker-stream"],
+            vec!["--respeaker-stream", "raw"],
+            vec!["--respeaker-stream", "Chip"],
+            vec!["--respeaker-stream", "chip", "--respeaker-stream", "chip"],
+        ] {
+            assert!(DirectedOptions::parse(&args(&bad)).is_err(), "{bad:?}");
+        }
+    }
+
     #[test]
     fn supervisor_argv_preserves_requested_capture_mode_and_separate_render_path() {
         for mode in [NoiseSuppression::On, NoiseSuppression::Off] {
@@ -2124,6 +2198,7 @@ mod tests {
                     reference_recovery: ReferenceRecovery::Off,
                     echo_reference: EchoReference::AsGiven,
                     stop_words: Source::Processed,
+                    respeaker_stream: None,
                 };
                 let arguments = requested
                     .child_arguments("plug:device_micro2", true)

@@ -3122,6 +3122,9 @@ fn run_start_record(
         "provider_kind":if fixture.is_some(){"one_cached_reply"}else{"gemini"},
         "fixture":fixture,"cue_requested":cue_requested});
     // Without the option the record keeps exactly its existing fields.
+    if let Some(stream) = options.respeaker_stream {
+        run_start["respeaker_stream"] = json!(stream.as_str());
+    }
     if let Some(blocks) = options.early_end_blocks {
         run_start["early_end_ms"] = json!(u64::from(blocks) * 10);
     }

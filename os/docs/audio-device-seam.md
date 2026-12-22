@@ -437,3 +437,24 @@ microphone on a Mac waits for the Mac privacy rule (#6811).
   device says so, not when or how a real codec says it.
 - Restart remains a new worker incarnation, which is the integrator's. The
   boundary's own `reset` then `start` is tested above and gives a new epoch.
+
+**The ReSpeaker Lite's stream, on the bench** (#12192, the hearing fix
+(b)). On lamp-9e5f the owner's asks at 1 m reached the microphone at -18 to
+-27 dBFS and the speech stream at -35 to -46, and none were written. The
+Lite's own chip already cancels the lamp's voice, so ours may take the
+person out a second time. `pai-voice serve` or `directed` with
+`--respeaker-stream linear` sends the stream the canceller's linear stage;
+`chip` sends the block as the chip gave it; `cancelled` keeps our
+canceller's output. Any value writes a journal line for each burst of
+speech: "the ReSpeaker Lite heard speech for N ms: microphone rms … dBFS,
+our canceller …, sent …". The flag counts only where the Lite (USB
+`2886:0019`) is on the lamp; every other lamp keeps its stream, with no
+line. What is sent is what the whole lamp hears: the provider, the stop
+words, the end-of-turn classifier, the face's level and `micN/audio`, as a
+default in code would be. Only the local detector's score and the echo
+evidence read our canceller's output either way (`respeaker_stream.rs`).
+The stop words leave out the lamp's own words, so a residual echo in
+`linear` doesn't stop the lamp by its own story. A `directed`
+session with `--diagnostics` records the microphone, the reference and our
+canceller's output beside it, and `pai-audio replay-aec` gives the linear
+stage from those.

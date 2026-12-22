@@ -194,6 +194,7 @@ pub mod policy_holds;
 pub mod privacy;
 pub mod privacy_bus;
 pub mod privacy_gap;
+pub mod respeaker_stream;
 pub mod slide_wiring;
 // Built everywhere for its worker flags (#8696, `ring_arguments`), which the
 // muted wait names on every target; the writer itself runs on Linux.
