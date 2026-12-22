@@ -1,4 +1,6 @@
 """lampos-wave-watch.py: who the grant admits, each lamp's state, and the stop line."""
+import base64
+import json
 from pathlib import Path
 import runpy
 import unittest
@@ -131,6 +133,42 @@ class Watch(unittest.TestCase):
             finally:
                 glob["time"] = saved
         self.assertEqual(out.getvalue().count("NO LISTING this turn (JSONDecodeError"), 2)
+
+    def test_a_guest_is_read_from_its_own_update_status(self):
+        def status(now, running=21233, outcome=None, at_ms=None, round_ms=None):
+            message = {"running": {"sequence": running, "commit": "0fc31b4f2a9e"}, "now": now}
+            if outcome:
+                message["last"] = {"outcome": outcome, "sequence": 23970, "at_unix_ms": at_ms}
+            if round_ms:
+                message["round"] = {"started_at_unix_ms": round_ms, "step_started_at_unix_ms": round_ms,
+                                    "target": {"sequence": 23970, "commit": "d24d983"}}
+            return json.dumps(message)
+        read = W["from_status"]
+        self.assertEqual(read("lamp-0007", status("idle")),
+                         {"host": "lamp-0007", "build": "21233+0fc31b4", "stage": None, "at": None, "online": True})
+        # A round past checking is a move begun; switched is told as done; an unchanged round as not-switched.
+        self.assertEqual(read("lamp-0007", status("fetching", round_ms=(SINCE + 60) * 1000))["stage"], "started")
+        row = read("lamp-0007", status("idle", 23970, "switched", (SINCE + 900) * 1000))
+        self.assertEqual((row["build"], row["stage"], row["at"]), ("23970+0fc31b4", "done", SINCE + 900))
+        self.assertEqual(read("lamp-0007", status("idle", outcome="up-to-date", at_ms=1000))["stage"], "not-switched")
+        self.assertEqual(read("lamp-0007", status("idle", outcome="self-put-back", at_ms=1000))["stage"], "self-put-back")
+        # A tap's output: lines before the newest message are passed over.
+        tap = "listening on update/status\n" + status("idle") + "\n" + status("idle", 23970, "held", 5000)
+        self.assertEqual(read("lamp-0007", tap)["stage"], "done")
+        with self.assertRaises(ValueError):
+            read("lamp-0007", "no message here")
+        # Through main: the gated guest under its gate grant, on N, says GO.
+        import contextlib, io, tempfile
+        gate = dict(WAVE, audience="gate", share_bps=10000, gate_ids=[W["ROLLOUT"]["gate_id"]("lamp-0007")])
+        with tempfile.TemporaryDirectory() as tmp:
+            grant, guest = Path(tmp, "grant.json"), Path(tmp, "guest.txt")
+            grant.write_text(json.dumps({"authorization": base64.b64encode(json.dumps(gate).encode()).decode()}))
+            guest.write_text(status("idle", 23970, "switched", (SINCE + 900) * 1000))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                W["main"](["--to", "23970", "--from", "21233", "--grant", str(grant), "--status", f"lamp-0007={guest}"])
+        self.assertIn("lamp-0007  on 23970  done at", out.getvalue())
+        self.assertIn("GO:", out.getvalue().splitlines()[-1])
 
     def test_a_lamp_reported_twice_is_refused(self):
         with self.assertRaises(ValueError):

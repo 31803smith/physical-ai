@@ -17,6 +17,13 @@ Read-only. It joins two things that already exist:
   `build` is the running build as reported (sequence, then `+commit` or not);
   `stage` and `at` (Unix seconds) the newest stage, or null; `online` optional.
 
+  A lamp that reports to no backend (a bench guest) is read from its own `update/status`
+  instead: `--status lamp-0007=FILE`, FILE holding that topic's newest message (`lamp-bus tap
+  update/status` output; its last JSON line is taken). Its running build, its round in progress
+  (`started`) and its last outcome are read as the lamp's alerts tell them (`told_as` in
+  `update_alerts.rs`: switched and held are `done`; the outcomes that change nothing are
+  `not-switched`).
+
 Each admitted lamp is listed as on N, moving, held, failed, still on the old build,
 on another build, or not reported. The last line is the stop line: the wave stops
 (share 0, fix forward: the Lead's ruling #12192 c7907123627 under the bar #9961
@@ -25,7 +32,7 @@ does not admit moved; NO DATA when no admitted lamp has reported. Nothing is sen
 machine that runs it.
 
     python3 -IB .github/scripts/lampos-wave-watch.py --to 23970 --from 21233 \
-        --reports fleet.jsonl [--grant stable | --grant FILE | --all --since UNIX] \
+        --reports fleet.jsonl [--status lamp-0007=FILE] [--grant stable | --grant FILE | --all --since UNIX] \
         [--except lamp-0c4e,...] [--every 900]
 """
 import argparse
@@ -52,6 +59,41 @@ def sequence(build):
     """The build's sequence number, or None: "23970+d24d983" and "23970" are 23970."""
     head = str(build or "").split("+", 1)[0].strip()
     return int(head) if head.isdigit() else None
+
+
+# `update_alerts.rs`: the outcomes told as a stage by their own names, and those that change nothing.
+STAGED = {"switched": "done", "held": "done", "self-switched": "self-switched", "self-confirmed": "self-confirmed",
+          "self-put-back": "self-put-back", "refused": "refused", "rolled-back": "rolled-back", "failed": "failed"}
+NOT_SWITCHED = {"not-quiet", "unreachable", "would", "up-to-date", "nothing-published"}
+
+
+def from_status(host, text):
+    """A report row from a lamp's own `update/status` (the newest JSON object in `text` with `now`)."""
+    message = None
+    for line in reversed([line.strip() for line in text.strip().splitlines() if line.strip()] or [text]):
+        try:
+            value = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(value, dict) and "now" in value:
+            message = value
+            break
+    if message is None:
+        try:
+            message = json.loads(text)
+        except ValueError:
+            raise ValueError(f"{host}: no update/status message") from None
+    running, last, round_ = message.get("running"), message.get("last"), message.get("round")
+    build = (f"{running['sequence']}+{str(running.get('commit', ''))[:7]}".rstrip("+")
+             if isinstance(running, dict) and "sequence" in running else None)
+    stage, at = None, None
+    if isinstance(last, dict) and last.get("outcome"):
+        outcome = last["outcome"]
+        stage = STAGED.get(outcome, "not-switched" if outcome in NOT_SWITCHED else None)
+        at = int(last.get("at_unix_ms", 0)) // 1000 or None
+    if isinstance(round_, dict) and message.get("now") not in (None, "idle", "checking"):
+        stage, at = "started", int(round_.get("started_at_unix_ms", 0)) // 1000 or at
+    return {"host": host, "build": build, "stage": stage, "at": at, "online": True}
 
 
 def read_grant(where):
@@ -152,7 +194,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--to", type=int, required=True, help="the wave's build, N")
     parser.add_argument("--from", dest="old", type=int, required=True, help="the build the lamps leave, as 21233")
-    parser.add_argument("--reports", required=True, help="the fleet's reports, JSON Lines; re-read each time")
+    parser.add_argument("--reports", help="the fleet's reports, JSON Lines; re-read each time")
+    parser.add_argument("--status", action="append", default=[], metavar="HOST=FILE",
+                        help="a lamp's own update/status (a bench guest that reports to no backend); re-read each time")
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--grant", help="'stable' (the published grant) or a lampos-rollout.json file")
     which.add_argument("--all", action="store_true", help="no grant: every listed lamp is admitted (the dev feed)")
@@ -165,13 +209,24 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.all and args.since is None:
         parser.error("--all has no grant to date the wave: give --since")
+    if not args.reports and not args.status:
+        parser.error("give --reports, --status HOST=FILE, or both")
+    statuses = []
+    for item in args.status:
+        host, _, path = item.partition("=")
+        if not path:
+            parser.error(f"--status {item!r}: give HOST=FILE")
+        statuses.append((host, path))
     hosts = [h for h in args.hosts.split(",") if h]
     excepted = {h for h in args.excepted.split(",") if h}
     while True:
         head = time.strftime("%Y-%m-%d %H:%M:%S %z")
         try:
             grant = None if args.all else read_grant(args.grant)
-            rows = [json.loads(line) for line in Path(args.reports).read_text().splitlines() if line.strip()]
+            rows = ([json.loads(line) for line in Path(args.reports).read_text().splitlines() if line.strip()]
+                    if args.reports else [])
+            seen = {row.get("host") for row in rows}
+            rows += [from_status(host, Path(path).read_text()) for host, path in statuses if host not in seen]
             since = args.since if args.since is not None else int(grant["not_before"])
             if grant:
                 head += (f" · grant {grant['audience']} {grant['sequence']} rev {grant['revision']},"
