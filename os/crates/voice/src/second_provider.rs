@@ -4117,9 +4117,18 @@ struct FixedClips {
     rendering: AtomicBool,
 }
 
+/// Fixed lines in a row that fail before a pass of [`FixedClips::render`]
+/// stops: the voice is not reachable, and the rest wait for the next
+/// line's pass. On lamp-52e6 after a reboot (#11098) the pass asked for
+/// every line before the network was up, each failing at once and asked
+/// once more: 134 pairs of failures in one second. Two, not one, so a line
+/// that fails alone never keeps the lines after it from being said.
+const FIXED_FAILS_IN_A_ROW: usize = 2;
+
 impl FixedClips {
     /// Each of `lines` (English) not kept yet, rendered in `language`; one
-    /// that fails is tried again at the next line's start.
+    /// that fails is tried again at the next line's start. The pass stops
+    /// after [`FIXED_FAILS_IN_A_ROW`] fail in a row.
     fn render(
         self: &Arc<Self>,
         services: &Arc<dyn Services>,
@@ -4134,18 +4143,33 @@ impl FixedClips {
         let kept = self.clone();
         let services = services.clone();
         tokio::spawn(async move {
-            for english in lines {
+            let mut failed = 0;
+            for (at, english) in lines.iter().copied().enumerate() {
                 if kept.kept(english).is_some() {
                     continue;
                 }
                 let clip =
                     render_line(&services, crate::language::fixed_in(language, english)).await;
-                if clip.is_empty() {
-                    eprintln!(
-                        "pai-voice second: the fixed line \"{english}\" could not be said ahead; trying again at the next line"
-                    );
-                } else {
+                if !clip.is_empty() {
+                    failed = 0;
                     kept.keep(english, clip);
+                    continue;
+                }
+                eprintln!(
+                    "pai-voice second: the fixed line \"{english}\" could not be said ahead; trying again at the next line"
+                );
+                failed += 1;
+                if failed == FIXED_FAILS_IN_A_ROW {
+                    let left = lines[at + 1..]
+                        .iter()
+                        .filter(|line| kept.kept(line).is_none())
+                        .count();
+                    if left > 0 {
+                        eprintln!(
+                            "pai-voice second: {failed} fixed lines in a row could not be said ahead, so the voice is not reachable: the other {left} wait for the next line"
+                        );
+                    }
+                    break;
                 }
             }
             kept.rendering.store(false, Ordering::Release);

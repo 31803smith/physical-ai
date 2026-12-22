@@ -271,6 +271,17 @@ each line plays exactly as before.
 | The first stand's touch-only ask and its beat before moving | `first_stand::ASK_TOUCH_ONLY` ("I'd like to stretch for the first time. Rest your hand on my head when you're ready."), `GOING` ("Okay, here I go.") | asked of the say service as `text`, the model told to say the words | the model told the owner's words (the say service swaps a `text` that is a fixed line, `language::at_start`); in another language the first stand asks only this one, never the spoken yes (body.md, Fourth's finding on #4710) |
 | The prepare-unplug skill's lines | `language::UNPLUG_READY`, `UNPLUG_FAILED`, `UNPLUG_STAY`, `UNPLUG_TIMEOUT`, `UNPLUG_CHECK`, `UNPLUG_NOT_OFF`, `UNPLUG_ASK_OFF`, `UNPLUG_UPDATING` (the skill's `[unplug]`, pai-skills' `UnplugLines::built_in`) | `ready` as guarded `text`, the rest as exact words rendered as written (unplug.md, #5777) | an exact line that is one of them is said in the owner's words, kept or rendered now (`Recordings::rendered`, #5777's P3); `ready` is told to the model in the owner's words, as the first stand's |
 
+The second route's fixed answers (`FixedClips`: the lines above rendered
+"as its worker starts", the limit's lines and the time's pieces) are
+rendered ahead by its voice, and each one not kept is asked for again at
+the next line's start. A pass stops once two lines in a row fail
+(`FIXED_FAILS_IN_A_ROW`, #11098). On lamp-52e6 after a reboot, before the
+network was up, every line was asked for, each failed at once and was
+asked once more: 134 pairs of failures in one second. Now the voice is
+asked for two and the rest wait for the next line's pass. A line that
+fails alone keeps none after it from being said. Test:
+`second_provider::tests::an_unreachable_voice_is_asked_for_two_fixed_lines_not_every_one`.
+
 The words are `language::FIXED_LINES`, one row per English line with its
 Vietnamese, Japanese, Chinese, Korean, French (#8381, the lamp's words
 feminine, as its voice, and the person "vous"), Danish (#9703, the person

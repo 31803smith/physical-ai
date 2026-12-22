@@ -27885,3 +27885,79 @@ async fn agent_quoted_audio_at_the_limit_needs_clean_eof() {
         assert!(calls.lock().unwrap().is_empty());
     }
 }
+
+/// A voice that says only `says` and fails every other sentence at once,
+/// as an unreachable host does, keeping the sentences it was asked for.
+struct UnreachableVoice {
+    says: &'static [&'static str],
+    asked: Arc<Mutex<Vec<String>>>,
+}
+
+impl Services for UnreachableVoice {
+    fn listen(&self) -> BoxFuture<'static, net::Result<Box<dyn Listener>>> {
+        Box::pin(async { Err(net::Error::Protocol("no listening here")) })
+    }
+
+    fn chat(&self, _: Vec<Message>) -> BoxStream<'static, net::Result<ChatEvent>> {
+        stream::empty().boxed()
+    }
+
+    fn speak(&self, text: String) -> BoxStream<'static, net::Result<Vec<i16>>> {
+        let says = self.says.contains(&text.as_str());
+        self.asked.lock().unwrap().push(text);
+        stream::once(async move {
+            if says {
+                Ok(vec![1; 960])
+            } else {
+                Err(net::Error::Protocol("the host could not be reached"))
+            }
+        })
+        .boxed()
+    }
+}
+
+/// `lines` rendered ahead by `clips` in a voice that says only `says`:
+/// the sentences it was asked for, in order.
+async fn fixed_lines_asked(
+    clips: &Arc<FixedClips>,
+    says: &'static [&'static str],
+    lines: &[&'static str],
+) -> Vec<String> {
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let services: Arc<dyn Services> = Arc::new(UnreachableVoice {
+        says,
+        asked: asked.clone(),
+    });
+    clips.render(&services, None, lines.to_vec());
+    while clips.rendering.load(Ordering::Acquire) {
+        tokio::task::yield_now().await;
+    }
+    asked.lock().unwrap().clone()
+}
+
+/// #11098: on lamp-52e6 after a reboot, before the network was up, the
+/// fixed lines rendered ahead were asked for one after another, each
+/// failing at once: 134 pairs of failures in one second. A pass now stops
+/// after two in a row, and the rest wait for the next line's pass; a line
+/// that fails alone keeps none after it from being said.
+#[tokio::test]
+async fn an_unreachable_voice_is_asked_for_two_fixed_lines_not_every_one() {
+    let lines = ["One.", "Two.", "Three.", "Four.", "Five."];
+    let clips = Arc::new(FixedClips::default());
+    assert_eq!(
+        fixed_lines_asked(&clips, &[], &lines).await,
+        ["One.", "Two."]
+    );
+    assert!(lines.iter().all(|line| clips.kept(line).is_none()));
+    // The voice is back, failing one line alone: every other line is kept.
+    assert_eq!(
+        fixed_lines_asked(&clips, &["One.", "Three.", "Four.", "Five."], &lines).await,
+        lines
+    );
+    assert!(clips.kept("Two.").is_none());
+    for line in ["One.", "Three.", "Four.", "Five."] {
+        assert!(clips.kept(line).is_some(), "{line} is kept");
+    }
+    // The next pass asks only for the line not kept yet.
+    assert_eq!(fixed_lines_asked(&clips, &[], &lines).await, ["Two."]);
+}
