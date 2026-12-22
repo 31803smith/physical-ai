@@ -28,7 +28,7 @@ main() {
     for arg; do
         if [ "$arg" = --js ]; then js=1; fi
     done
-    version=0.1.113rc11
+    version=0.1.113rc12
     kit=${PAI_SDK:-${LAMPOS_KIT:-physical-ai-sdk==$version}}  # a wheel or requirement; the older name still works
     given_path=$PATH
     PATH="$HOME/.local/bin:$PATH"
