@@ -973,6 +973,9 @@ fn withdraw_from(root: &Path, name: &str, data: &[u8], live: bool) -> Result<(),
 }
 
 #[cfg(test)]
+mod carry_21233;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
