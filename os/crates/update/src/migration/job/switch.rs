@@ -382,6 +382,11 @@ impl Job {
         if self.baseline.stand_in_aside() {
             manager.stop(crate::hatv2_buttons::STAND_IN)?;
         }
+        // The kit's privacy reader holds the slide for the old Controls on
+        // an early lamp. The renamed Controls reads it from the pins.
+        if self.baseline.dev_privacy_aside() {
+            manager.stop(crate::hatv2_buttons::DEV_PRIVACY)?;
+        }
         self.baseline.install(root, build, &mut next)?;
         // These are ordinary installed files, not model-store links.
         for model in &build.models {
@@ -626,6 +631,14 @@ impl Job {
             manager.reload()?;
             manager.start_added(crate::hatv2_buttons::STAND_IN)?;
         }
+        // The kit's privacy reader, put back with the settings, reads the
+        // slide for the legacy Controls again. Its dev drop-in, back too,
+        // already orders it first (`Wants=`, `After=`); started here as well
+        // in case the old Controls was not among the starts.
+        if self.baseline.dev_privacy_aside() {
+            manager.reload()?;
+            manager.start_added(crate::hatv2_buttons::DEV_PRIVACY)?;
+        }
         essentials::verify(root, manager, require_body)?;
         starts::legacy_only(manager)
     }
@@ -715,6 +728,14 @@ impl Job {
             // systemd marked it not-found while it was aside.
             manager.reload()?;
             manager.start_added(crate::hatv2_buttons::STAND_IN)?;
+        }
+        // The kit's privacy reader, put back with the settings, reads the
+        // slide for the legacy Controls again. Its dev drop-in, back too,
+        // already orders it first (`Wants=`, `After=`); started here as well
+        // in case the old Controls was not among the starts.
+        if self.baseline.dev_privacy_aside() {
+            manager.reload()?;
+            manager.start_added(crate::hatv2_buttons::DEV_PRIVACY)?;
         }
         Ok(())
     }

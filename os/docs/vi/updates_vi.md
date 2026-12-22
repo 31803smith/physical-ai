@@ -903,8 +903,41 @@ present; rename held for its handoff", khi:
 - có một unit khác ở đường dẫn đó;
 - pin không đọc BT_3, chẳng hạn pin không có phần công tắc trượt của v2;
 - hoặc có drop-in dev cũ `zz-hatv2-dev.conf` của bộ công cụ trong
-  `lamp-controls.service.d` hay `pai-controls.service.d`. Drop-in đó chép
-  pin của bộ công cụ đè lên pin của Controls mỗi lần khởi động.
+  `pai-controls.service.d`, hoặc trong `lamp-controls.service.d` nhưng không
+  đúng như bộ công cụ đã ghi.
+
+Drop-in dev đó nằm trên các máy HAT v2 mà bộ công cụ nhà máy thiết lập theo
+cách đầu tiên (9–11/12), dù máy tên gì. Mỗi lần khởi động, nó chép
+pin của bộ công cụ đè lên pin của Controls và bắt Controls cũ đọc công tắc
+trượt qua trình đọc của bộ công cụ, `lamp-dev-privacy.service`. Máy như vậy
+được qua khi drop-in trong `lamp-controls.service.d` đúng từng byte của bộ
+công cụ (SHA-256 `314ae6d5…`), trình đọc là của bộ công cụ hoặc không có, và
+unit ở đường dẫn của dịch vụ thay thế là của bộ công cụ hoặc không có (máy có
+cả hai bộ thì chuyển cùng lúc). Khi đó lần chuyển cất drop-in cùng các
+drop-in khác của unit cũ, dừng trình đọc và đặt unit của nó sang bên theo
+digest, như với dịch vụ thay thế,
+rồi mang pin của máy theo, có thêm phần công tắc trượt của v2 và
+`button_chip` (BT_2 là nút chính, BT_3 là nút reset), để Controls mới tự đọc
+cả hai. Pin của bộ công cụ mang phần công tắc trượt của v1, nên không bao giờ
+được mang theo nguyên trạng. Bo mạch âm thanh được đọc như bộ công cụ đọc,
+từ các card trong `/proc/asound` (`hatv2_buttons::sound`):
+- **ReSpeaker Lite** (card `Lite`): máy chưa có
+  `/etc/autonomous/hardware-profile` được ghi `pro-respeaker-lite`, như bộ
+  công cụ ghi, để OS mới ghi các tệp image của ReSpeaker.
+- **Bản Basic** (DAC của bộ công cụ, card `lamp_dac`): không ghi profile, vì
+  bộ công cụ không ghi. Bản này chưa có biến thể image riêng, nên máy vẫn là
+  `standard` và `asound.conf` do bộ công cụ ghi vẫn là của máy.
+- **Không có cả hai:** máy giữ sản phẩm của mình, "early HAT v2 lamp with
+  neither the ReSpeaker Lite nor the Basic DAC; rename held".
+
+Profile máy đã có là của máy. Khi quay lại, drop-in và trình đọc được trả về đúng từng byte và
+trình đọc được khởi động lại, profile do lần chuyển ghi được gỡ đi nếu chưa
+bị đổi; pin cũ của máy không hề bị đổi. Trình đọc chỉ được coi là của bộ
+công cụ khi unit của nó đúng từng byte của bộ công cụ
+(`hatv2_buttons::DEV_PRIVACY_SHA256`, `e27f8290…`: phiên bản duy nhất của
+`robots/lamp/hardware/test/tools/hatv2/lamp-dev-privacy.service`, mà
+`hatv2-setup.sh` cài nguyên trạng). Máy có bất kỳ unit nào khác ở đường dẫn
+đó bị từ chối.
 
 Công tắc trượt của HAT v2 nằm trên cùng đường của v1 nhưng theo chiều ngược
 lại, và lần chuyển mang theo pin riêng của máy đúng như đang có. Vì vậy máy
@@ -917,9 +950,12 @@ sẽ đọc chế độ riêng tư BẬT thành mở và cho phép micro. Máy n
 chối, "HAT v2 board whose pins read v1's slide; rename held", và máy không có
 pin riêng cũng vậy, vì pin của bản dựng là của v1 (#12192). Trình đọc riêng
 tư của bộ công cụ, nếu vẫn bật sau khi drop-in dev đã được gỡ, giữ đường của
-công tắc trượt và lần chuyển không có gì để cất nó đi, nên máy cũng được giữ
-lại ("HAT v2 reset kit present"). Máy v1 không có những thứ này và được
-chuyển như trước.
+công tắc trượt, và lần chuyển chỉ cất nó đi trên máy đời đầu mà nó chuyển,
+nên mọi máy khác có nó cũng được giữ lại ("HAT v2 reset kit present"). Máy
+đời đầu mà lần chuyển chuyển đi (ở trên) qua được cả hai kiểm tra này: pin
+trên đĩa là của bộ công cụ, theo kiểu v1, nhưng lần chuyển mang chúng theo
+kiểu v2 và cất trình đọc đi. Máy v1 không có những thứ này và được chuyển
+như trước.
 
 Giấy phép phát hành ổn định không thay thế được. Lệnh không chuyển sản phẩm hay lưu phê duyệt.
 

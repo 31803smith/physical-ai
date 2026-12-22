@@ -10,7 +10,7 @@ mod parents;
 mod precheck;
 pub(super) use parents::Parents;
 pub(super) use precheck::check_files;
-pub(super) use settings::hands_bt3_over;
+pub(super) use settings::{early_lamp_of_unknown_sound, hands_bt3_over, moves_early_lamp};
 pub mod programs;
 pub(super) mod sdk;
 mod settings;
@@ -350,6 +350,13 @@ impl Baseline {
     /// job stops it before [`Self::install`] and starts it again on return.
     pub fn stand_in_aside(&self) -> bool {
         self.settings.stand_in_aside()
+    }
+
+    /// Whether the switch sets the kit's privacy reader aside on an early
+    /// HAT v2 lamp, so the job stops it with the stand-in and starts it
+    /// again on return.
+    pub fn dev_privacy_aside(&self) -> bool {
+        self.settings.dev_privacy_aside()
     }
 
     /// After graph.prepare, while both generations are stopped.

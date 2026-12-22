@@ -5456,8 +5456,41 @@ its handoff", when:
 - any other unit is at that path;
 - the pins would not read BT_3, such as pins without v2's slide section;
 - or the kit's older dev drop-in `zz-hatv2-dev.conf` is in
-  `lamp-controls.service.d` or `pai-controls.service.d`. That drop-in copies
-  the kit's pins over Controls' at each start.
+  `pai-controls.service.d`, or in `lamp-controls.service.d` but not as the
+  kit wrote it.
+
+That dev drop-in is on the HAT v2 lamps the factory kit set up its first
+way (9–11 Dec), whatever their names. It copies the kit's
+pins over Controls' at each start and has the old Controls read the slide
+from the kit's reader, `lamp-dev-privacy.service`. Such a lamp passes when
+the drop-in in `lamp-controls.service.d` is the kit's bytes (SHA-256
+`314ae6d5…`), the reader is the kit's own or absent, and the unit at the
+stand-in's path is the kit's own or absent (both kits on one lamp move
+together). The switch then parks the drop-in with the old units' other
+drop-ins, stops the reader and sets its unit aside by digest, as it does the
+stand-in, and carries the lamp's
+pins with v2's slide section and `button_chip` (BT_2 the primary, BT_3 the
+reset), so the renamed Controls reads both itself. The kit's pins hold v1's
+slide section, so they are never carried as they are. The sound board is
+read as the kit reads it, from `/proc/asound`'s cards
+(`hatv2_buttons::sound`):
+- **The ReSpeaker Lite** (card `Lite`): a lamp with no
+  `/etc/autonomous/hardware-profile` is given `pro-respeaker-lite`, as the
+  kit gives it, so the new OS writes ReSpeaker's image files.
+- **The Basic variant** (the kit's DAC, card `lamp_dac`): no profile, as the
+  kit writes none. It has no image variant yet, so the lamp stays `standard`
+  and its kit-written `asound.conf` stays its own.
+- **Neither:** the lamp keeps its product, "early HAT v2 lamp with neither
+  the ReSpeaker Lite nor the Basic DAC; rename held".
+
+A profile the lamp has is its own. A return puts the drop-in
+and the reader back byte for byte and starts the reader, and takes away a
+profile the switch gave, unchanged; the lamp's old pins were never changed.
+The reader counts as the kit's only when its unit is the kit's bytes
+exactly (`hatv2_buttons::DEV_PRIVACY_SHA256`, `e27f8290…`: the one version
+of `robots/lamp/hardware/test/tools/hatv2/lamp-dev-privacy.service`, which
+`hatv2-setup.sh` installs as it is). A lamp with any other unit at its
+path is refused.
 
 HAT v2's slide is on v1's line, the other way round, and the switch carries
 the lamp's own pins as they are. So a lamp the kit marked as HAT v2 (its
@@ -5469,9 +5502,11 @@ would read privacy ON as open and allow the microphones. Such a lamp is
 refused, "HAT v2 board whose pins read v1's slide; rename held", as is one
 with no pins of its own, since the build's are v1's (#12192). The kit's
 privacy reader, left on after its dev drop-in is taken off, holds the
-slide's line, and nothing in the switch sets it aside, so it keeps the
-lamp too ("HAT v2 reset kit present"). A v1 lamp has none of these and
-moves as before.
+slide's line, and the switch sets it aside only on an early lamp it moves,
+so it keeps any other lamp too ("HAT v2 reset kit present"). An early lamp
+the switch moves (above) is past both checks: its pins on disk are the
+kit's, with v1's slide, but the switch carries them with v2's and sets the
+reader aside. A v1 lamp has none of these and moves as before.
 
 A stable grant cannot substitute. The command neither switches the product nor saves approval.
 

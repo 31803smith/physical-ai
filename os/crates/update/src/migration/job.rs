@@ -49,6 +49,10 @@ const HATV2_HELD: &str = "HAT v2 reset kit present; rename held for its handoff"
 /// Why a HAT v2 lamp whose pins would read its slide backwards keeps its
 /// product.
 const HATV2_SLIDE_HELD: &str = "HAT v2 board whose pins read v1's slide; rename held";
+/// Why an early HAT v2 lamp whose sound board is neither variant keeps its
+/// product: the new OS's sound files follow the board.
+const HATV2_SOUND_HELD: &str =
+    "early HAT v2 lamp with neither the ReSpeaker Lite nor the Basic DAC; rename held";
 
 /// What the factory kit leaves only on a HAT v2 board (#9865, #11461): its
 /// reset stand-in, its privacy reader, and the lamp's own pins kept aside
@@ -97,16 +101,21 @@ fn ready(root: &Path, records: &Records) -> Result<State, String> {
     {
         return Err("need a settled old product with completed setup".into());
     }
-    // HAT v2 (#9865, #11461): the kit's older dev way copies its own pins
-    // over Controls' at each start through a drop-in, under either unit
-    // name. That handoff is not this switch's, so such a lamp keeps its
-    // working product.
-    if [
-        "lamp-controls.service.d/zz-hatv2-dev.conf",
-        "pai-controls.service.d/zz-hatv2-dev.conf",
-    ]
-    .iter()
-    .any(|unit| !absent(&dir.join(unit)))
+    // HAT v2 (#9865, #11461): the kit's older dev way, on the early lamps
+    // (the factory kit's first way, 9-11 Dec), copies its own pins over Controls' at each start through a
+    // drop-in and has it read the slide from the kit's privacy reader. The
+    // switch parks the old unit's drop-in and sets the reader aside, and
+    // the carried pins read v2's slide and BT_3 themselves, only when the
+    // drop-in and the reader are the kit's exactly. Under the renamed unit
+    // nothing would park it, and it would copy the kit's pins over the
+    // carried ones at each start. Anything else keeps the lamp's product.
+    let kit_drop_in = !absent(&dir.join("lamp-controls.service.d/zz-hatv2-dev.conf"));
+    let early = kit_drop_in && super::host::moves_early_lamp(root)?;
+    if kit_drop_in && !early && super::host::early_lamp_of_unknown_sound(root)? {
+        return Err(HATV2_SOUND_HELD.into());
+    }
+    if !absent(&dir.join("pai-controls.service.d/zz-hatv2-dev.conf"))
+        || (!absent(&dir.join("lamp-controls.service.d/zz-hatv2-dev.conf")) && !early)
     {
         return Err(HATV2_HELD.into());
     }
@@ -126,15 +135,19 @@ fn ready(root: &Path, records: &Records) -> Result<State, String> {
     // whose pins read v1's slide, or that has none (the build's are v1's),
     // would have the renamed Controls read privacy ON as open and allow the
     // microphones. A lamp the kit marked as HAT v2 moves only when its own
-    // pins read v2's slide (the PM on #12192, c7941594993).
-    if v2_board(root) && !own_pins_read_v2_slide(root) {
+    // pins read v2's slide (the PM on #12192, c7941594993). An early lamp
+    // the switch moves is past this: its pins on disk are the kit's, with
+    // v1's slide, but the switch carries them with v2's
+    // (`hatv2_buttons::early_pins`), and its preflight above read them so.
+    if !early && v2_board(root) && !own_pins_read_v2_slide(root) {
         return Err(HATV2_SLIDE_HELD.into());
     }
     // The kit's privacy reader holds the slide's line for the old Controls
-    // and stays live after the dev drop-in is taken off by hand. Nothing
-    // here sets it aside, and the renamed Controls could not take the line
-    // beside it, so such a lamp keeps its product.
-    if !absent(&root.join(&v2::DEV_PRIVACY_PATH[1..])) {
+    // and stays live after the dev drop-in is taken off by hand. The switch
+    // sets it aside only on an early lamp it moves, and the renamed
+    // Controls could not take the line beside it, so any other lamp with it
+    // keeps its product.
+    if !early && !absent(&root.join(&v2::DEV_PRIVACY_PATH[1..])) {
         return Err(HATV2_HELD.into());
     }
     let state = records.legacy_state()?;
@@ -543,6 +556,152 @@ mod tests {
             for (name, text) in files {
                 assert_eq!(fs::read_to_string(root.join(name)).unwrap(), text, "{case}");
             }
+        }
+    }
+
+    /// An early HAT v2 lamp moves only with the kit's dev drop-in exactly,
+    /// at the old unit's folder, and the kit's privacy reader or none, with
+    /// the kit's own stand-in beside them or none (#11461). The drop-in under the renamed unit, a changed one or
+    /// another reader keep it on its product, and the preflight changes
+    /// nothing.
+    #[test]
+    fn an_early_hat_v2_lamp_qualifies_only_with_the_kits_exact_drop_in() {
+        use crate::hatv2_buttons as v2;
+        use std::os::unix::fs::PermissionsExt;
+        let kit = include_str!("../../tests/fixtures/zz-hatv2-dev.conf");
+        let kit_reader = include_str!("../../tests/fixtures/lamp-dev-privacy.service");
+        let pins = r#"{
+  "chip": "/dev/gpiochip0",
+  "buttons": [],
+  "head_pads": [{"name": "head-4", "line": 98, "active_low": true, "pull": "up"}],
+  "every_ms": 5,
+  "privacy": {"chip": "/dev/gpiochip1", "line": 9, "active_low": true, "pull": "up"}
+}
+"#;
+        let renamed = "/etc/systemd/system/pai-controls.service.d/zz-hatv2-dev.conf";
+        let mine = format!("{kit}# mine\n");
+        let stand_in = fs::read_to_string("tests/fixtures/lamp-hatv2-reset.service").unwrap();
+        let person = stand_in.replace("lamp-hatv2-reset.py", "my-reset.py");
+        // The sound board: the ReSpeaker Lite's card, the Basic variant's DAC,
+        // or neither.
+        const LITE: Option<&str> = Some("Lite");
+        const HELD: Option<&str> = Some(HATV2_HELD);
+        // (case, files beside the lamp's pins, the sound card, why it's held)
+        for (case, files, card, held) in [
+            (
+                "the kit's drop-in, the Basic variant's DAC",
+                vec![(v2::KIT_DROP_IN, kit), (v2::DEV_PRIVACY_PATH, kit_reader)],
+                Some("lamp_dac"),
+                None,
+            ),
+            (
+                "the kit's drop-in, neither variant's card",
+                vec![(v2::KIT_DROP_IN, kit), (v2::DEV_PRIVACY_PATH, kit_reader)],
+                None,
+                Some(HATV2_SOUND_HELD),
+            ),
+            (
+                "a changed drop-in, neither variant's card",
+                vec![(v2::KIT_DROP_IN, mine.as_str())],
+                None,
+                HELD,
+            ),
+            (
+                "the kit's drop-in",
+                vec![(v2::KIT_DROP_IN, kit)],
+                LITE,
+                None,
+            ),
+            (
+                "and the kit's reader",
+                vec![(v2::KIT_DROP_IN, kit), (v2::DEV_PRIVACY_PATH, kit_reader)],
+                LITE,
+                None,
+            ),
+            (
+                "and another reader",
+                vec![
+                    (v2::KIT_DROP_IN, kit),
+                    (v2::DEV_PRIVACY_PATH, "[Service]\n"),
+                ],
+                LITE,
+                HELD,
+            ),
+            (
+                "both kits: the drop-in, the reader and the stand-in",
+                vec![
+                    (v2::KIT_DROP_IN, kit),
+                    (v2::DEV_PRIVACY_PATH, kit_reader),
+                    (v2::STAND_IN_PATH, stand_in.as_str()),
+                ],
+                LITE,
+                None,
+            ),
+            (
+                "the drop-in and a person's unit at the stand-in's path",
+                vec![(v2::KIT_DROP_IN, kit), (v2::STAND_IN_PATH, person.as_str())],
+                LITE,
+                HELD,
+            ),
+            (
+                "a changed drop-in",
+                vec![(v2::KIT_DROP_IN, mine.as_str())],
+                LITE,
+                HELD,
+            ),
+            ("under the renamed unit", vec![(renamed, kit)], LITE, HELD),
+            (
+                "under both units",
+                vec![(v2::KIT_DROP_IN, kit), (renamed, kit)],
+                LITE,
+                HELD,
+            ),
+        ] {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().canonicalize().unwrap();
+            let put = |name: &str, text: &[u8]| {
+                let file = root.join(name.trim_start_matches('/'));
+                fs::create_dir_all(file.parent().unwrap()).unwrap();
+                fs::set_permissions(file.parent().unwrap(), fs::Permissions::from_mode(0o755))
+                    .unwrap();
+                crate::records::write_whole(&file, text, 0o644).unwrap();
+            };
+            let records = Records::new(root.join("var/lib/lampos-update"));
+            fs::create_dir_all(records.folder()).unwrap();
+            put("etc/systemd/system/lampos.target", b"old");
+            put("var/lib/lampos-setup/done", b"");
+            records
+                .save_state(&State {
+                    installed: Some(Build {
+                        sequence: 21233,
+                        commit: "a".repeat(40),
+                    }),
+                    ..State::default()
+                })
+                .unwrap();
+            put("etc/lampOS/controls/controls-pins.json", pins.as_bytes());
+            if let Some(card) = card {
+                fs::create_dir_all(root.join("proc/asound").join(card)).unwrap();
+            }
+            for (name, text) in &files {
+                put(name, text.as_bytes());
+            }
+            match (ready(&root, &records), held) {
+                (Ok(_), None) => {}
+                (Err(why), Some(held)) => assert_eq!(why, held, "{case}"),
+                (got, _) => panic!("{case}: {got:?}"),
+            }
+            for (name, text) in files {
+                assert_eq!(
+                    fs::read_to_string(root.join(name.trim_start_matches('/'))).unwrap(),
+                    text,
+                    "{case}: left as it was"
+                );
+            }
+            assert_eq!(
+                fs::read_to_string(root.join("etc/lampOS/controls/controls-pins.json")).unwrap(),
+                pins
+            );
         }
     }
 }

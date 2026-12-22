@@ -45,6 +45,16 @@ pub(super) struct Settings {
     // switch because the carried pins have Controls read BT_3 itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     stand_in: Option<String>,
+    // The digest of the kit's privacy reader on an early HAT v2 lamp, set
+    // aside at the switch because the carried pins have Controls read v2's
+    // slide itself (#11461). Its dev drop-in is parked with the others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dev_privacy: Option<String>,
+    // An early HAT v2 lamp with no hardware profile is given HAT v2's at
+    // the switch, as its own-way lamps have it, and a return takes it
+    // away again unchanged.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    kit_profile: bool,
     // Lamp body v2 exactly as the hardware kit put it on (body_v2.rs): its
     // drop-in is set aside with the others on lamp-body (`retired`), and the
     // lamp's own lamp.env is given the kit's stand and `--body v2` once the
@@ -78,16 +88,57 @@ const OWN_CONTROLS: [(&str, &str); 3] = [
 /// [`own_controls`] records for the switch, read the same way by the
 /// preflight before anything is staged or stopped (#11461).
 pub(in crate::migration) fn hands_bt3_over(root: &Path) -> Result<bool, String> {
-    own_controls(root).map(|(_, stand_in)| stand_in.is_some())
+    own_controls(root).map(|own| own.stand_in.is_some())
+}
+
+/// Whether the switch moves an early HAT v2 lamp, one with the kit's dev
+/// drop-in, on the lamp under `root`: the drop-in is the kit's bytes, the
+/// kit's privacy reader is absent or the kit's own, and the carried pins
+/// read v2's slide and BT_3 (#11461). The preflight reads it before
+/// anything is staged or stopped, as the capture does.
+pub(in crate::migration) fn moves_early_lamp(root: &Path) -> Result<bool, String> {
+    own_controls(root).map(|own| own.early)
+}
+
+/// Whether the lamp would move as an early one but for its sound board,
+/// which is neither HAT v2 variant ([`crate::hatv2_buttons::Sound::Unknown`]).
+pub(in crate::migration) fn early_lamp_of_unknown_sound(root: &Path) -> Result<bool, String> {
+    own_controls(root).map(|own| own.unknown_sound)
+}
+
+/// What [`own_controls`] found: the lamp's own Controls settings, as the
+/// renamed Controls reads them, and the kit's units the switch sets aside.
+struct OwnControls {
+    own: BTreeMap<String, String>,
+    /// The kit's reset stand-in's digest, when the carried pins take BT_3
+    /// from it.
+    stand_in: Option<String>,
+    /// An early lamp the switch moves ([`moves_early_lamp`]).
+    early: bool,
+    /// One that would be, but its sound board is neither variant.
+    unknown_sound: bool,
+    /// Its sound board, read once.
+    sound: crate::hatv2_buttons::Sound,
+    /// The kit's privacy reader's digest, on an early lamp that has it.
+    dev_privacy: Option<String>,
 }
 
 // The lamp's own Controls settings as the renamed Controls will read them.
 // The pins gain HAT v2's buttons by the round's own rule (#11361) unless a
-// unit that is not the kit's stand-in holds BT_3. Returns the digest of the
-// kit's stand-in when the carried pins take BT_3 from it.
-fn own_controls(root: &Path) -> Result<(BTreeMap<String, String>, Option<String>), String> {
+// unit that is not the kit's stand-in holds BT_3. On an early lamp, the
+// kit's dev drop-in exactly, they gain v2's slide too: the drop-in, parked
+// with the others, no longer has the old Controls read the slide from the
+// kit's privacy reader, which is set aside (#11461).
+fn own_controls(root: &Path) -> Result<OwnControls, String> {
     use crate::hatv2_buttons as v2;
     let mut own = BTreeMap::new();
+    // A link, a mask or anything unreadable there is not the kit's: such
+    // a lamp stays held (`ready()`), and no other lamp's capture fails.
+    let kit = |name| found_digest(root, name).unwrap_or_else(|_| Some(String::new()));
+    let kit_drop_in = kit(v2::KIT_DROP_IN);
+    let dev_privacy = kit(v2::DEV_PRIVACY_PATH);
+    let early_kit = kit_drop_in.as_deref() == Some(v2::KIT_DROP_IN_SHA256)
+        && dev_privacy.as_deref().is_none_or(v2::is_dev_privacy);
     // An old unit the updater cannot read is not the kit's stand-in: it
     // stays in place and keeps BT_3, as an unknown unit does.
     let unit = bytes(root, v2::STAND_IN_PATH).unwrap_or_else(|why| {
@@ -103,15 +154,27 @@ fn own_controls(root: &Path) -> Result<(BTreeMap<String, String>, Option<String>
             continue;
         };
         let text = String::from_utf8(found).map_err(|_| format!("{BAD} {old}"))?;
-        let text = match (new == OWN_CONTROLS[1].1 && free)
-            .then(|| v2::given_text(&text, false))
-            .flatten()
-        {
-            Some(given) => given,
-            None => text,
+        let given = if new != OWN_CONTROLS[1].1 || !free {
+            None
+        } else if early_kit {
+            v2::early_pins(&text)
+        } else {
+            v2::given_text(&text, false)
         };
-        own.insert(new.to_owned(), text);
+        own.insert(new.to_owned(), given.unwrap_or(text));
     }
+    // With the kit's stand-in too (both kits on one lamp), it is set aside
+    // below as on any HAT v2 lamp; a person's unit there keeps the lamp's
+    // pins as they are, so it does not move.
+    let kit_lamp = early_kit
+        && free
+        && own
+            .get(OWN_CONTROLS[1].1)
+            .is_some_and(|pins| v2::reads_bt3(pins) && v2::reads_v2_slide(pins));
+    // The new OS's sound files follow the board: an early lamp moves only
+    // when it is one of HAT v2's two variants (#12192 c7944284036).
+    let sound = v2::sound(root);
+    let early = kit_lamp && sound != v2::Sound::Unknown;
     let stand_in = match unit {
         Some(unit)
             if free
@@ -123,7 +186,14 @@ fn own_controls(root: &Path) -> Result<(BTreeMap<String, String>, Option<String>
         }
         _ => None,
     };
-    Ok((own, stand_in))
+    Ok(OwnControls {
+        own,
+        stand_in,
+        early,
+        unknown_sound: kit_lamp && !early,
+        sound,
+        dev_privacy: dev_privacy.filter(|_| early),
+    })
 }
 
 fn bytes(root: &Path, name: &str) -> Result<Option<Vec<u8>>, String> {
@@ -392,6 +462,10 @@ impl Settings {
         self.stand_in.is_some()
     }
 
+    pub(super) fn dev_privacy_aside(&self) -> bool {
+        self.dev_privacy.is_some()
+    }
+
     pub(super) fn parks(&self, path: &str) -> bool {
         self.retired
             .contains_key(&format!("/etc/systemd/system/{path}"))
@@ -452,7 +526,35 @@ impl Settings {
         {
             return Err(format!("{BAD} {kept}"));
         }
-        let (own_controls, stand_in) = own_controls(root)?;
+        let kept = backup(crate::hatv2_buttons::DEV_PRIVACY_PATH);
+        if bytes(root, &kept)
+            .map_err(|why| format!("{why} {kept}"))?
+            .is_some()
+        {
+            return Err(format!("{BAD} {kept}"));
+        }
+        let OwnControls {
+            own: own_controls,
+            stand_in,
+            early,
+            sound,
+            dev_privacy,
+            ..
+        } = own_controls(root)?;
+        // An early lamp's dev drop-in is parked above as found. Only the
+        // kit's exactly moves (the preflight's `moves_early_lamp`).
+        if retired.contains_key(crate::hatv2_buttons::KIT_DROP_IN) && !early {
+            return Err(format!("{BAD} {}", crate::hatv2_buttons::KIT_DROP_IN));
+        }
+        // A profile the lamp has, whatever it says, is the lamp's own. Only
+        // the ReSpeaker variant is given one, as the kit gives it: the Basic
+        // variant has no image variant yet, so it stays `standard` and its
+        // kit-written `asound.conf` stays its own.
+        let kit_profile = early
+            && sound == crate::hatv2_buttons::Sound::ReSpeaker
+            && bytes(root, crate::image::PROFILE)
+                .map_err(|why| format!("{why} {}", crate::image::PROFILE))?
+                .is_none();
         for kept in [backup(body_v2::DROP_IN), backup(body_v2::NEW_ENV)] {
             if bytes(root, &kept)
                 .map_err(|why| format!("{why} {kept}"))?
@@ -478,6 +580,8 @@ impl Settings {
             build_profile,
             own_controls,
             stand_in,
+            dev_privacy,
+            kit_profile,
             kit_body,
         };
         for dir in parents(this.files()?) {
@@ -501,6 +605,12 @@ impl Settings {
         }
         if self.kit_off {
             files.insert(pai_msgs::kit::FLAG.into(), pai_msgs::kit::OFF.into());
+        }
+        if self.kit_profile {
+            files.insert(
+                crate::image::PROFILE.into(),
+                crate::hatv2_buttons::PROFILE_TEXT.into(),
+            );
         }
         Ok(files)
     }
@@ -767,6 +877,11 @@ impl Settings {
         if let Some(sha) = &self.stand_in {
             flip(root, crate::hatv2_buttons::STAND_IN_PATH, sha, true)?;
         }
+        // The caller stopped the kit's privacy reader too, kept beside the
+        // same way: the renamed Controls reads the slide from the pins.
+        if let Some(sha) = &self.dev_privacy {
+            flip(root, crate::hatv2_buttons::DEV_PRIVACY_PATH, sha, true)?;
+        }
         for (name, text) in self.files()? {
             // Until Committed, a reboot must not populate a planned
             // absence or change permissions in the sealed inventory.
@@ -869,6 +984,9 @@ impl Settings {
         }
         if let Some(sha) = &self.stand_in {
             flip(root, crate::hatv2_buttons::STAND_IN_PATH, sha, false)?;
+        }
+        if let Some(sha) = &self.dev_privacy {
+            flip(root, crate::hatv2_buttons::DEV_PRIVACY_PATH, sha, false)?;
         }
         // rmdir only. A private copy, the SDK or another owner can still
         // need the parent. Never descend into a directory to make it empty.
@@ -1120,6 +1238,218 @@ mod tests {
                     .join(format!("{}.before-pai", &v2::STAND_IN_PATH[1..]))
                     .exists()
             );
+        }
+    }
+
+    /// An early HAT v2 lamp (#11461): the kit's dev drop-in exactly, and
+    /// its privacy reader the kit's or none, with the kit's reset stand-in
+    /// beside them or none (both kits on one lamp). The drop-in is parked, the
+    /// reader set aside, and the carried pins read v2's slide and both
+    /// buttons; a return gives every file back byte for byte, the lamp's
+    /// old pins untouched. A reader that isn't the kit's, or a changed
+    /// drop-in, is not moved.
+    #[test]
+    fn an_early_hat_v2_lamp_moves_with_v2_pins_and_gets_the_kits_files_back() {
+        use crate::hatv2_buttons as v2;
+        use crate::migration::{fence::tests::Manager, host};
+        use std::os::unix::fs::PermissionsExt;
+        let drop_in = include_str!("../../../tests/fixtures/zz-hatv2-dev.conf");
+        let kit_reader = include_str!("../../../tests/fixtures/lamp-dev-privacy.service");
+        // The kit's pins as its drop-in copies them over Controls' at each
+        // start: the head pad on Touch 2, no buttons, no reset, and a slide
+        // section the old Controls never reads (it reads the kit's reader).
+        let kit_pins = serde_json::json!({
+            "chip": "/dev/gpiochip0",
+            "buttons": [],
+            "head_pads": [{"name": "head-4", "line": 98, "active_low": true, "pull": "up"}],
+            "every_ms": 5,
+            "privacy": {"chip": "/dev/gpiochip1", "line": 9, "active_low": true, "pull": "up"}
+        });
+        let pins_text = serde_json::to_string_pretty(&kit_pins).unwrap() + "\n";
+        let unknown = "[Service]\nExecStart=/usr/local/bin/my-privacy\n";
+        // Both kits on one lamp: the reset stand-in beside the early kit.
+        let kit_stand_in = fs::read_to_string("tests/fixtures/lamp-hatv2-reset.service").unwrap();
+        // A profile the lamp already has is its own.
+        let own_profile = "pro\n";
+        // The sound board's card: the ReSpeaker Lite's, the Basic variant's
+        // DAC, or neither.
+        const LITE: Option<&str> = Some("Lite");
+        // (drop-in, unit at the reader's path, the stand-in, the lamp's
+        // profile, its sound card, whether it moves)
+        for (case, dropped, reader, stand_in, profile, card, moves) in [
+            (
+                "kit, no reader",
+                drop_in.to_owned(),
+                None,
+                None,
+                None,
+                LITE,
+                true,
+            ),
+            (
+                "kit, the Basic variant: no profile given",
+                drop_in.to_owned(),
+                Some(kit_reader),
+                None,
+                None,
+                Some("lamp_dac"),
+                true,
+            ),
+            (
+                "kit, neither variant's card",
+                drop_in.to_owned(),
+                Some(kit_reader),
+                None,
+                None,
+                None,
+                false,
+            ),
+            (
+                "kit and its reader",
+                drop_in.to_owned(),
+                Some(kit_reader),
+                None,
+                None,
+                LITE,
+                true,
+            ),
+            (
+                "both kits",
+                drop_in.to_owned(),
+                Some(kit_reader),
+                Some(kit_stand_in.as_str()),
+                None,
+                LITE,
+                true,
+            ),
+            (
+                "kit, a profile of the lamp's own",
+                drop_in.to_owned(),
+                None,
+                None,
+                Some(own_profile),
+                LITE,
+                true,
+            ),
+            (
+                "kit, another reader",
+                drop_in.to_owned(),
+                Some(unknown),
+                None,
+                None,
+                LITE,
+                false,
+            ),
+            (
+                "a changed drop-in",
+                format!("{drop_in}# mine\n"),
+                None,
+                None,
+                None,
+                LITE,
+                false,
+            ),
+        ] {
+            let (tmp, mut state, build) = host::tests::stock();
+            let root = tmp.path().canonicalize().unwrap();
+            let put = |name: &str, text: &[u8]| {
+                let file = root.join(name.trim_start_matches('/'));
+                fs::create_dir_all(file.parent().unwrap()).unwrap();
+                fs::set_permissions(file.parent().unwrap(), fs::Permissions::from_mode(0o755))
+                    .unwrap();
+                records::write_whole(&file, text, 0o644).unwrap();
+            };
+            put(
+                "etc/lampOS/controls/controls-pins.json",
+                pins_text.as_bytes(),
+            );
+            put(v2::KIT_DROP_IN, dropped.as_bytes());
+            if let Some(reader) = reader {
+                put(v2::DEV_PRIVACY_PATH, reader.as_bytes());
+            }
+            if let Some(unit) = stand_in {
+                put(v2::STAND_IN_PATH, unit.as_bytes());
+            }
+            if let Some(text) = profile {
+                put(crate::image::PROFILE, text.as_bytes());
+            }
+            if let Some(card) = card {
+                fs::create_dir_all(root.join("proc/asound").join(card)).unwrap();
+            }
+            assert_eq!(host::moves_early_lamp(&root).unwrap(), moves, "{case}");
+            if !moves {
+                // The preflight holds it, so the switch never captures it;
+                // a capture that is asked anyway refuses.
+                assert!(host::capture(&root, &state).is_err(), "{case}");
+                continue;
+            }
+            let baseline = host::capture(&root, &state).unwrap();
+            // The receipt carries the decision through a restart.
+            let baseline: host::Baseline =
+                serde_json::from_slice(&serde_json::to_vec(&baseline).unwrap()).unwrap();
+            assert_eq!(baseline.dev_privacy_aside(), reader.is_some(), "{case}");
+            assert_eq!(baseline.stand_in_aside(), stand_in.is_some(), "{case}");
+            let mut parents = host::Parents::capture(&root).unwrap();
+            let mut manager = Manager::default();
+            let graph = baseline.graph(&root, build.sequence).unwrap();
+            parents.record_units(&root, &graph).unwrap();
+            parents.create(&root).unwrap();
+            graph
+                .prepare(&baseline.originals(&root).unwrap(), 0, &mut manager)
+                .unwrap();
+            baseline.install(&root, &build, &mut state).unwrap();
+            let carried: serde_json::Value = serde_json::from_str(
+                &fs::read_to_string(root.join("etc/pai/controls/controls-pins.json")).unwrap(),
+            )
+            .unwrap();
+            let mut expected = kit_pins.clone();
+            expected["privacy"] = v2::v2_privacy();
+            expected["button_chip"] = v2::button_chip();
+            assert_eq!(carried, expected, "{case}");
+            let at = |name: &str| root.join(name.trim_start_matches('/'));
+            // Neither kit file is live beside the renamed Controls.
+            assert!(!at(v2::KIT_DROP_IN).exists(), "{case}");
+            assert!(!at(v2::DEV_PRIVACY_PATH).exists(), "{case}");
+            assert!(!at(v2::STAND_IN_PATH).exists(), "{case}");
+            // ReSpeaker's profile where a ReSpeaker lamp had none; its own
+            // kept; none given to the Basic variant, as the kit gives none.
+            let given = (card == LITE).then_some(v2::PROFILE_TEXT);
+            assert_eq!(
+                fs::read_to_string(at(crate::image::PROFILE))
+                    .ok()
+                    .as_deref(),
+                profile.or(given),
+                "{case}"
+            );
+            // A return gives both back byte for byte, and the lamp's old
+            // pins were never touched.
+            baseline.restore(&root, &build).unwrap();
+            assert_eq!(fs::read_to_string(at(v2::KIT_DROP_IN)).unwrap(), drop_in);
+            assert_eq!(
+                fs::read_to_string(at(v2::DEV_PRIVACY_PATH)).ok().as_deref(),
+                reader,
+                "{case}"
+            );
+            assert_eq!(
+                fs::read_to_string(root.join("etc/lampOS/controls/controls-pins.json")).unwrap(),
+                pins_text
+            );
+            assert_eq!(
+                fs::read_to_string(at(v2::STAND_IN_PATH)).ok().as_deref(),
+                stand_in,
+                "{case}"
+            );
+            // A profile the switch gave is taken away; the lamp's own stays.
+            assert_eq!(
+                fs::read_to_string(at(crate::image::PROFILE))
+                    .ok()
+                    .as_deref(),
+                profile,
+                "{case}"
+            );
+            for name in [v2::KIT_DROP_IN, v2::DEV_PRIVACY_PATH, v2::STAND_IN_PATH] {
+                assert!(!at(&format!("{name}.before-pai")).exists(), "{case}");
+            }
         }
     }
 

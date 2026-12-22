@@ -35,9 +35,84 @@ const KIT_DROP_INS: [&str; 2] = [
 /// The stand-in's command, as the kit's unit runs it.
 const STAND_IN_COMMAND: &str = "ExecStart=/usr/bin/python3 /usr/local/libexec/lamp-hatv2-reset.py";
 
+/// The kit's older dev drop-in on the early HAT v2 lamps, at the old
+/// unit's folder, where `hatv2-setup.sh` wrote it (#11461).
+pub const KIT_DROP_IN: &str = "/etc/systemd/system/lamp-controls.service.d/zz-hatv2-dev.conf";
+/// That drop-in's bytes as the kit wrote them on every early lamp
+/// (`head_touch`'s `KIT_DROP_IN`, comments included).
+pub const KIT_DROP_IN_SHA256: &str =
+    "314ae6d58e2c0e919d54d30a46e245a07ecaf4adfd334a8c780a829046629cec";
+/// The kit's privacy reader beside that drop-in: it reads the slide for
+/// the old Controls (`--privacy-from /run/lamp-dev/privacy`).
+pub const DEV_PRIVACY: &str = "lamp-dev-privacy.service";
+/// Its unit's SHA-256 as the kit wrote it: `hatv2-setup.sh` installs
+/// `robots/lamp/hardware/test/tools/hatv2/lamp-dev-privacy.service` byte for
+/// byte, and that file had one version only (`fd156920dc`, 9 Dec, removed
+/// since). hw-first read `e27f8290…` on the lamps (#12192). Any other unit
+/// at [`DEV_PRIVACY_PATH`] keeps the lamp's product.
+const DEV_PRIVACY_SHA256: &str = "e27f829094f4474d9dc0dc99d59ed461701ac4a2c93bf5123df95ed2571893a9";
+
+/// The hardware profile every HAT v2 lamp set up lampOS's own way carries
+/// (`crate::image::PROFILE`), so its image files are ReSpeaker's. The kit's
+/// dev setup never wrote one; an early lamp the switch moves is given it
+/// where it has none (#11461).
+pub const PROFILE_TEXT: &str = "pro-respeaker-lite\n";
+
+/// HAT v2's sound board, by the lamp's ALSA cards, as the kit's
+/// `hatv2-setup.sh` tells its two variants apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sound {
+    /// The ReSpeaker Lite: its card `Lite`. Lamps set up lampOS's own way
+    /// carry [`PROFILE_TEXT`].
+    ReSpeaker,
+    /// The Basic variant: a USB DAC the kit named `lamp_dac`, with a
+    /// separate microphone. It has no image variant of its own yet, so the
+    /// kit writes no profile and its `asound.conf` stays the lamp's own.
+    Basic,
+    /// Neither card: the switch cannot tell which sound files the lamp
+    /// needs, so an early lamp keeps its product.
+    Unknown,
+}
+
+/// The sound board of the lamp under `root`, read from `/proc/asound`'s
+/// card folders: `Lite` first, as the kit does, then `lamp_dac`.
+pub fn sound(root: &Path) -> Sound {
+    let card = |name: &str| root.join("proc/asound").join(name).is_dir();
+    if card("Lite") {
+        Sound::ReSpeaker
+    } else if card("lamp_dac") {
+        Sound::Basic
+    } else {
+        Sound::Unknown
+    }
+}
+
+/// Whether `sha256` is the kit's privacy reader's unit.
+pub fn is_dev_privacy(sha256: &str) -> bool {
+    sha256 == DEV_PRIVACY_SHA256
+}
+
+/// An early lamp's pins as the renamed Controls reads them, with no kit
+/// drop-in before it: v2's slide section in place of the kit's, and
+/// [`button_chip`] given. `None` when `text` is no JSON object or would not
+/// take the buttons (a button or a reset already, or its hand inputs on
+/// the buttons' chip).
+pub fn early_pins(text: &str) -> Option<String> {
+    let Ok(Value::Object(mut pins)) = serde_json::from_str::<Value>(text) else {
+        return None;
+    };
+    if !give(&mut pins, true) {
+        return None;
+    }
+    pins.insert("privacy".into(), v2_privacy());
+    let mut text = serde_json::to_string_pretty(&Value::Object(pins)).ok()?;
+    text.push('\n');
+    Some(text)
+}
+
 /// The slide as HAT v2's pins name it, and no other board's: v1's slide on
 /// the same line is active-low (`docs/privacy-switch.md`, #9865).
-fn v2_privacy() -> Value {
+pub fn v2_privacy() -> Value {
     json!({"chip": "/dev/gpiochip1", "line": 9, "active_low": false, "pull": "up"})
 }
 
@@ -114,7 +189,8 @@ pub fn stand_in_allows(root: &Path) -> bool {
 }
 
 /// The kit's privacy reader: it holds chip 1 line 9 (the slide) for the old
-/// Controls' `--privacy-from`, and nothing in this switch sets it aside.
+/// Controls' `--privacy-from`. The switch sets it aside only on an early
+/// lamp it moves ([`is_dev_privacy`]); anywhere else it holds the lamp.
 pub const DEV_PRIVACY_PATH: &str = "/etc/systemd/system/lamp-dev-privacy.service";
 
 /// Whether the pins file `text` reads HAT v2's slide the right way round:
@@ -173,6 +249,19 @@ pub fn is_stand_in(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// The fixture is the kit's privacy reader's unit byte for byte, so the
+    /// switch's tests set aside and give back the very unit the lamps have.
+    #[test]
+    fn the_kit_privacy_reader_fixture_is_the_kits_bytes() {
+        let unit = include_str!("../tests/fixtures/lamp-dev-privacy.service");
+        assert!(super::is_dev_privacy(&crate::manifest::sha256_hex(
+            unit.as_bytes()
+        )));
+        assert!(!super::is_dev_privacy(&crate::manifest::sha256_hex(
+            format!("{unit}# mine\n").as_bytes()
+        )));
+    }
+
     use super::*;
 
     fn v2_pins() -> Map<String, Value> {
