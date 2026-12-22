@@ -34,7 +34,7 @@ on:
         required: true
         type: string
       expires_at:
-        description: Absolute Unix expiry in seconds, at most 30 days from now (6 hours for a gate)
+        description: Absolute Unix expiry in seconds, at most 365 days from now (6 hours for a gate)
         required: true
         type: string
       gate_ids:

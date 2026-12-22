@@ -645,8 +645,9 @@ quyền, đèn chỉ nhận trình cập nhật cấp 17 và chờ.
 
 Nhập số bản dựng, tỷ lệ (`1000` cho đợt đầu, `10000` cho mọi đèn, `0` để tạm
 dừng), SHA-256 của toàn bộ `lampos-manifest.json` trên GitHub Stable và trên
-CDN, và thời điểm hết hạn tính bằng giây Unix trong vòng 30 ngày. Đèn Stable
-có thể ngoại tuyến nhiều tuần, nên hạn dùng dài. Tạm dừng là một quyền sau với
+CDN, và thời điểm hết hạn tính bằng giây Unix trong vòng 365 ngày. Đèn Stable
+có thể ngoại tuyến nhiều tháng mà vẫn tìm được lần chuyển, nên hạn dùng là một
+năm. Tạm dừng là một quyền sau với
 tỷ lệ 0, và mọi đèn nhận phiên bản sau thay cho quyền đang giữ. Trước khi ký,
 tác vụ kiểm tra:
 

@@ -189,6 +189,12 @@ class Stable(unittest.TestCase):
         self.inputs.update(share_bps="10000", expires_at=str(900 + P.LONGEST + 1))
         self.refused("oversized stable lease")
 
+    def test_a_stable_lease_may_last_a_year(self):
+        self.assertEqual(P.LONGEST, 365 * 24 * 3600)
+        self.inputs.update(share_bps="10000", expires_at=str(900 + P.LONGEST))
+        self.dispatch()
+        self.assertEqual(self.served()["expires_at"], 900 + 365 * 24 * 3600)
+
     def test_a_grant_never_goes_back_or_changes_a_builds_hashes(self):
         self.dispatch()
         self.assets = [a for a in self.assets if a["name"] != f"lampos-rollout-{self.seq}-r1.json"]

@@ -30,9 +30,10 @@ CDN_FOLDER = M.STABLE
 SHARES = ("0", "1000", "10000")
 # Read back from the CDN after a pause while it still serves the old grant (a cache).
 CDN_PAUSES = M.CDN_PAUSES
-# A stable lamp may be offline for weeks, so the lease is long; a pause is a later grant with
-# share 0, which every lamp takes over the one it holds.
-LONGEST = 30 * 24 * 3600
+# A stable lamp may be offline for months and still find its move, so the lease is a year (the
+# owner, #12192); a pause is a later grant with share 0, which every lamp takes over the one it
+# holds.
+LONGEST = 365 * 24 * 3600
 # A gate grant on the stable feed moves only the lamps it lists, at share 10000, to rehearse
 # a wave on one guest by its own rounds (#12192): it lasts a gate's window, never a wave's.
 GATE_LONGEST = 6 * 3600

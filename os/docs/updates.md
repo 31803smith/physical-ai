@@ -5236,7 +5236,8 @@ promotion and the grant, lamps take the level-17 updater alone and wait.
 Give the build's sequence, the share (`1000` for the first wave, `10000` for
 every lamp, `0` to pause), the SHA-256 of GitHub stable's
 `lampos-manifest.json` bytes and of the CDN's, and an absolute Unix expiry
-within 30 days. A stable lamp may be offline for weeks, so the lease is long.
+within 365 days. A stable lamp may be offline for months and still find its
+move, so the lease is a year.
 A pause is a later grant with share 0, and every lamp takes a later revision
 over the one it holds. Before signing it checks:
 
