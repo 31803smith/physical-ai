@@ -27,7 +27,7 @@ from pai import _version, client
 HERE = Path(__file__).resolve().parents[1]
 # The last published build: its version, and the digest of its files at its release. Only a release
 # commit writes this line.
-RELEASED = ("0.1.113rc10", "1e67c9936fa5f0e5")
+RELEASED = ("0.1.113rc11", "78a4d3c2d2671af7")
 
 
 def build_files() -> list[Path]:
