@@ -17,6 +17,7 @@ jobs:
       - run: python3 -I .github/scripts/workspace-paths-ci-test.py
       - run: python3 -I .github/scripts/lampos-required-test.py
       - run: python3 -I .github/scripts/lampos-ask-test.py
+      - run: python3 -I .github/scripts/bridge-gate-test.py
       - run: python3 .github/scripts/workspace-paths.py
       - run: python3 -I .github/scripts/ci-packages-test.py
       - run: python3 -I .github/scripts/ci-packages.py

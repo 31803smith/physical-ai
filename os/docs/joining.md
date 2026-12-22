@@ -1079,6 +1079,31 @@ ARM64 run and then a rebase merge; there is one train open at a time, and a
 pull request that fails gets `HOLD train N` and is left out. Pull requests
 that landed by train show as **Closed**, not Merged, on GitHub.
 
+**The bridge gate** (the PM, 22 Dec, #12233 c7954072387). Train 71 changed
+the updater, and the bridge from a stock 21233 lamp stayed broken for three
+builds before Bench M2 (b) saw it (#12192 c7950958280, fixed by #12347). No
+train run moves a 21233 lamp. So a train that changes the updater or a unit
+file waits for that start before its handoff. Other trains aren't slowed.
+- **Which trains:** `python3 -I .github/scripts/bridge-gate.py --base
+  origin/main --head <train head>` prints `bridge gate: needed` and the
+  files, or `bridge gate: not needed`. Needed means the updater and what its
+  binary builds in: anything under `os/crates/update/`, `os/deploy/` or
+  `os/crates/tasks/script-helper/`, and Setup's `serve-own-page.json` and
+  `reset-plan-product.json`. Under `robots/lamp/` it means a unit
+  (`.service`, `.socket`, `.timer`, `.target`, `.path`, `.mount`, `.slice`), a
+  unit's drop-in (`<unit>.d/`) or a `.wants`/`.requires` link. The crates the
+  updater links (`checked-replace`, `bus` and others) are left out, since
+  counting them would gate most trains.
+- **The start:** Bench M2 (b) runs one stock 21233 start on the train's own
+  build (its ARM64 run, re-signed with the bench's guest key): bridge,
+  ordinary, migrate, strict compare, checker after a reboot. It posts on the
+  train's pull request a comment whose first line is
+  `BRIDGE PASS <train head sha> build <run id>`, or `BRIDGE FAIL <train head
+  sha>` with the failing line. A recut with a new head needs a new start.
+- **The handoff line:** the merge handoff then carries one line, `Bridge
+  gate: PASS <link to that comment>` or `Bridge gate: not needed`. A handoff
+  for a train that needs it and has no PASS at its head is not posted.
+
 **`NEXT TRAIN` is only an ask.** Say it on the Queue when a ready pull
 request is waiting. The bot trains by itself; the PM unsticks it when a
 marker is misread, and closes a train before its merge if a `HOLD` lands
