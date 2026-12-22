@@ -476,10 +476,49 @@ judges a model only on voices it never heard:
   So the installed model gates, and the trained one only rescues a call the
   installed one half heard. The table is what `pai-name` would say running
   both models on each step with `said.rs`'s rule on that score.
-- The model is `train.py`'s "flat" shape on `[1, 16, 96]`, fitted with
-  scikit-learn's MLP, the scaling folded in: `pai-name check` runs it as
-  it runs the installed file (shown on a stand-in, 18 Oct), and its ONNX
-  matches the fit to 2e-7.
+- `--windows WAKE_DATA_DIR…` (candidate 3): the recording day's windows as
+  `wake_inputs.py` sorted them (from `wake_windows.py`). `positives.tsv`'s are
+  calls, labelled as a played call is, the call taken to begin `--window-lag`
+  (1.2 s) before its first hearing: `pai-name` dates a hearing from its first
+  step at the bar, partway into the call, and on sitting 2 the installed
+  model's "Hey Lamp" hearings came a median 1.20 s after the call began at
+  0.9 (6 calls) and 1.17 s at the 0.5 near bar (17). `negatives.tsv`'s (lines
+  the lamp held, near hearings, a cough, the room) are negatives at every
+  step; `unsure.tsv`'s are left out. People's calls are held out in the same
+  folds as voices, by the hour of their hearing, so a missed call and its
+  second try stay on one side. `--window-sources person` keeps the live
+  test's played voices (`bench`) out.
+  - **A window's own WAV is too short to teach a call.** It holds 1.5 s
+    before the hearing, and the model's first score comes 2.03 s into any
+    sound, after a call's own steps (0.35 s to 1.6 s after it began).
+    `--window-parts STARTS.tsv…` takes each window's sound from the room's
+    parts kept whole (#12302), `--window-pre` (3 s) before its hearing, when
+    a part holds it. For windows no part holds (21 Dec's), `--window-pad`
+    puts the room before the call (the window's first 0.3 s, mirrored back
+    and forth, never the call) in front of it to the same lead. It's the
+    room's own sound, but made up, so it's off unless asked for.
+- `--office STARTS.tsv…` (`wake_windows.py`'s room sound kept whole): every
+  step a negative, except 10 s around each positive or unsure window's
+  hearing and every stretch of `--office-exclusions EX.json…`
+  (`wake_exclude.py --json`: every hearing at 0.5 or over and every line the
+  voice knew as a call), which are cut out, as the wake gate cuts them. A
+  call that scored under 0.5 has no window, so only the exclusions cut it.
+  Pieces under 30 s are dropped. `--office-most-min M` takes at most M
+  minutes, in the parts' order. Give it only the parts the wake gate won't
+  score (`wake_gate.py --office`), since what a model trained on is no
+  measure of its false wakes.
+- `--hidden 64,64`: the hidden layers, as before by default; a larger one
+  (`128,128`, `256,128,64`) for the room's sound, which hear-m2's NO-GO on
+  candidate 2 asked for (21 Dec). The lamp's cost is the front end's: a
+  `128,64,32` model ran in `pai-name check` at 11.1 ms a step, the installed
+  one at 11.2 ms (Mac 3, 22 Dec).
+- The model is `train.py`'s "flat" shape on `[1, 16, 96]` (a Gemm and Relu
+  for each hidden layer), fitted with scikit-learn's MLP, the scaling folded
+  in: `pai-name check` runs it as it runs the installed file (shown on a
+  stand-in, 18 Oct; three hidden layers on 22 Dec), and its ONNX matches the
+  fit to 2e-6.
+- The room's sound (`--windows`, `--office`) stays on the training machine
+  and is never posted; only counts leave it (the PM's rules on #12233).
 - `python lamp.py dry-run --front DIR WAV…` runs it all on speech files and
   made-up plays; its numbers mean nothing.
 
