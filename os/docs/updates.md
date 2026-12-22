@@ -5437,13 +5437,20 @@ Use the pinned folder and the SHA256 of its reviewed signed envelope. The
 check takes the update lock, uses the installed public key and hostname,
 and requires a completed setup, independent recovery, the exact confirmed
 updater and a live gate grant naming this lamp. A lamp with the HAT v2
-factory kit is refused until its handoff to the renamed Controls is part of
-the switch (#9865): any unit at `/etc/systemd/system/lamp-hatv2-reset.service`
-(the kit's reset stand-in, which reads BT_3 through the old setup paths the
-switch moves), or the kit's older dev drop-in `zz-hatv2-dev.conf` in
-`lamp-controls.service.d` or `pai-controls.service.d` (which copies the
-kit's pins over Controls' at each start). A stable grant cannot
-substitute. The command neither switches the product nor saves approval.
+factory kit (#9865, #11461) passes only when the switch hands its reset,
+BT_3, to the renamed Controls: the unit at
+`/etc/systemd/system/lamp-hatv2-reset.service` is the kit's own stand-in,
+and the lamp's carried pins then read BT_3 (the same decision the switch
+records, above). The stand-in reads BT_3 through the old setup paths the
+switch moves. It is refused, "HAT v2 reset kit present; rename held for
+its handoff", when:
+- any other unit is at that path;
+- the pins would not read BT_3, such as pins without v2's slide section;
+- or the kit's older dev drop-in `zz-hatv2-dev.conf` is in
+  `lamp-controls.service.d` or `pai-controls.service.d`. That drop-in copies
+  the kit's pins over Controls' at each start.
+
+A stable grant cannot substitute. The command neither switches the product nor saves approval.
 
 The gate operator starts the independent job as root outside
 `lamp-update.service` using the same executable and arguments with

@@ -44,6 +44,9 @@ pub(crate) fn preserve_boot_links(root: &Path) -> bool {
     !absent(&folder.join(switch::KEPT))
 }
 
+/// Why a HAT v2 lamp the switch cannot hand BT_3 over on keeps its product.
+const HATV2_HELD: &str = "HAT v2 reset kit present; rename held for its handoff";
+
 fn ready(root: &Path, records: &Records) -> Result<State, String> {
     admission::settled(root)?;
     let kept = root.join("var/lib/lamp-journal");
@@ -61,21 +64,28 @@ fn ready(root: &Path, records: &Records) -> Result<State, String> {
     {
         return Err("need a settled old product with completed setup".into());
     }
-    // HAT v2 (#9865): the factory kit's reset stand-in reads BT_3 through the
-    // old product's setup paths, which this switch moves, so after it the
-    // reset would wipe nothing; the kit's older dev way instead copies its
-    // own pins over Controls' at each start through a drop-in, under either
-    // unit name. Neither handoff to the renamed Controls is part of this
-    // switch yet, so such a lamp keeps its working product.
+    // HAT v2 (#9865, #11461): the kit's older dev way copies its own pins
+    // over Controls' at each start through a drop-in, under either unit
+    // name. That handoff is not this switch's, so such a lamp keeps its
+    // working product.
     if [
-        "lamp-hatv2-reset.service",
         "lamp-controls.service.d/zz-hatv2-dev.conf",
         "pai-controls.service.d/zz-hatv2-dev.conf",
     ]
     .iter()
     .any(|unit| !absent(&dir.join(unit)))
     {
-        return Err("HAT v2 reset kit present; rename held for its handoff".into());
+        return Err(HATV2_HELD.into());
+    }
+    // The kit's reset stand-in reads BT_3 through the old product's setup
+    // paths, which this switch moves. The switch hands BT_3 to the renamed
+    // Controls only when the unit is the kit's own and the lamp's carried
+    // pins then read BT_3 (host::settings, #11467): it stops the stand-in
+    // and sets it aside, and every return puts it back and starts it. Any
+    // other unit at its path, or pins that would not read BT_3, would leave
+    // the old reader on moved paths, so such a lamp keeps its product.
+    if !absent(&dir.join(crate::hatv2_buttons::STAND_IN)) && !super::host::hands_bt3_over(root)? {
+        return Err(HATV2_HELD.into());
     }
     let state = records.legacy_state()?;
     if state.installed.is_none()
@@ -258,6 +268,99 @@ mod tests {
             assert!(ready(root, &records).is_err());
             assert_eq!(fs::read(&path).unwrap(), b"pending");
             fs::remove_file(path).unwrap();
+        }
+    }
+
+    /// A HAT v2 lamp moves only when the switch hands its reset, BT_3, to
+    /// the renamed Controls: the kit's own stand-in, and carried pins that
+    /// then read BT_3 (#11461). Any other unit there, pins that would not
+    /// read BT_3, or the kit's dev drop-in keep the lamp on its product, and
+    /// the preflight changes nothing.
+    #[test]
+    fn a_hat_v2_lamp_qualifies_only_when_the_switch_hands_bt3_over() {
+        use crate::hatv2_buttons as v2;
+        use std::os::unix::fs::PermissionsExt;
+        let v2_pins = include_str!("../../../controls/fixtures/privacy-pins-hat-v2.json");
+        let v1_pins = include_str!("../../../../deploy/product/settings/controls-pins.json");
+        let kit = fs::read_to_string("tests/fixtures/lamp-hatv2-reset.service").unwrap();
+        let person = kit.replace("lamp-hatv2-reset.py", "my-reset.py");
+        let drop_in = "lamp-controls.service.d/zz-hatv2-dev.conf";
+        // A kit lamp's own pins as `hatv2-setup.sh` writes them, lampOS's own
+        // way: the kit's `controls-pins-hatv2.json`, its head pad included,
+        // with v2's slide section (`jq '.privacy = $V2_PRIVACY'`).
+        let mut kit_pins: serde_json::Value = serde_json::from_str(
+            r#"{
+  "chip": "/dev/gpiochip0",
+  "buttons": [],
+  "head_pads": [
+    {"name": "head-4", "line": 98, "active_low": true, "pull": "up"}
+  ],
+  "every_ms": 5,
+  "privacy": {"chip": "/dev/gpiochip1", "line": 9, "active_low": true, "pull": "up"}
+}"#,
+        )
+        .unwrap();
+        kit_pins["privacy"] = serde_json::json!(
+            {"chip": "/dev/gpiochip1", "line": 9, "active_low": false, "pull": "up"}
+        );
+        let kit_pins = serde_json::to_string_pretty(&kit_pins).unwrap() + "\n";
+        // (pins, unit at the stand-in's path, the dev drop-in, whether it qualifies)
+        for (case, pins, unit, dev, qualifies) in [
+            ("kit, v2 pins", Some(v2_pins), &kit, false, true),
+            (
+                "kit, a kit lamp's own pins",
+                Some(kit_pins.as_str()),
+                &kit,
+                false,
+                true,
+            ),
+            ("kit, v1 pins", Some(v1_pins), &kit, false, false),
+            ("kit, no pins", None, &kit, false, false),
+            ("a person's unit", Some(v2_pins), &person, false, false),
+            ("kit and the dev drop-in", Some(v2_pins), &kit, true, false),
+        ] {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().canonicalize().unwrap();
+            // As a lamp has them, whatever the test's umask.
+            let put = |name: &str, text: &[u8]| {
+                let file = root.join(name);
+                fs::create_dir_all(file.parent().unwrap()).unwrap();
+                fs::set_permissions(file.parent().unwrap(), fs::Permissions::from_mode(0o755))
+                    .unwrap();
+                crate::records::write_whole(&file, text, 0o644).unwrap();
+            };
+            let records = Records::new(root.join("var/lib/lampos-update"));
+            fs::create_dir_all(records.folder()).unwrap();
+            put("etc/systemd/system/lampos.target", b"old");
+            put("var/lib/lampos-setup/done", b"");
+            records
+                .save_state(&State {
+                    installed: Some(Build {
+                        sequence: 21233,
+                        commit: "a".repeat(40),
+                    }),
+                    ..State::default()
+                })
+                .unwrap();
+            if let Some(pins) = pins {
+                put("etc/lampOS/controls/controls-pins.json", pins.as_bytes());
+            }
+            put(&v2::STAND_IN_PATH[1..], unit.as_bytes());
+            if dev {
+                put(&format!("etc/systemd/system/{drop_in}"), b"[Service]\n");
+            }
+            match ready(&root, &records) {
+                Ok(_) => assert!(qualifies, "{case}: qualified"),
+                Err(why) => {
+                    assert!(!qualifies, "{case}: {why}");
+                    assert_eq!(why, HATV2_HELD, "{case}");
+                }
+            }
+            assert_eq!(
+                fs::read_to_string(root.join(&v2::STAND_IN_PATH[1..])).unwrap(),
+                *unit,
+                "{case}: the unit is left as it was"
+            );
         }
     }
 }

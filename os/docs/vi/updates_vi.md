@@ -883,14 +883,20 @@ Dùng thư mục đã ghim và SHA256 của phong bì có chữ ký đã duyệt
 giữ khóa cập nhật, dùng khóa công khai và tên máy đã cài, yêu cầu máy đã
 thiết lập xong, có cơ chế khôi phục độc lập, đúng trình cập nhật đã xác
 nhận và giấy phép kiểm thử còn hạn ghi đúng máy này. Máy có bộ công cụ nhà
-máy HAT v2 bị từ chối cho đến khi việc bàn giao cho Controls mới nằm trong
-lần chuyển (#9865): bất kỳ unit nào ở
-`/etc/systemd/system/lamp-hatv2-reset.service` (dịch vụ thay thế nút reset
-của bộ công cụ, đọc BT_3 qua các đường dẫn setup cũ mà lần chuyển này di
-dời), hoặc drop-in dev cũ `zz-hatv2-dev.conf` của bộ công cụ trong
-`lamp-controls.service.d` hay `pai-controls.service.d` (chép pin của bộ công
-cụ đè lên pin của Controls mỗi lần khởi động). Giấy phép phát hành
-ổn định không thay thế được. Lệnh không chuyển sản phẩm hay lưu phê duyệt.
+máy HAT v2 (#9865, #11461) chỉ được qua khi lần chuyển bàn giao nút reset,
+BT_3, cho Controls mới: unit ở
+`/etc/systemd/system/lamp-hatv2-reset.service` đúng là dịch vụ thay thế của
+bộ công cụ, và pin được mang theo của máy khi đó đọc BT_3 (cùng quyết định
+mà lần chuyển ghi lại, ở trên). Dịch vụ thay thế đọc BT_3 qua các đường dẫn
+setup cũ mà lần chuyển này di dời. Máy bị từ chối, "HAT v2 reset kit
+present; rename held for its handoff", khi:
+- có một unit khác ở đường dẫn đó;
+- pin không đọc BT_3, chẳng hạn pin không có phần công tắc trượt của v2;
+- hoặc có drop-in dev cũ `zz-hatv2-dev.conf` của bộ công cụ trong
+  `lamp-controls.service.d` hay `pai-controls.service.d`. Drop-in đó chép
+  pin của bộ công cụ đè lên pin của Controls mỗi lần khởi động.
+
+Giấy phép phát hành ổn định không thay thế được. Lệnh không chuyển sản phẩm hay lưu phê duyệt.
 
 Người vận hành máy kiểm thử chạy tác vụ độc lập với quyền root bên ngoài
 `lamp-update.service`, dùng cùng tệp thực thi và tham số nhưng thay

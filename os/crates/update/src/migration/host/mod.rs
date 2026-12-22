@@ -10,6 +10,7 @@ mod parents;
 mod precheck;
 pub(super) use parents::Parents;
 pub(super) use precheck::check_files;
+pub(super) use settings::hands_bt3_over;
 pub mod programs;
 pub(super) mod sdk;
 mod settings;
