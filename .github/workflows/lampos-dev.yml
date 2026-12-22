@@ -44,11 +44,6 @@ concurrency:
 
 jobs:
   windows:
-    # A pull request's heavy job waits in `settle` (a 2 min wait timer, no
-    # runner held) first, so a newer push cancels it before it takes a runner
-    # (#9674 c7936668820, the PM's go c7936867312). main, trains and every
-    # other event name no environment and start at once.
-    environment: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'first/train-') && 'settle' || '' }}
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft || github.base_ref == 'first/brain-v3'
     name: Windows — install the kit and run the first program
     runs-on: windows-latest
@@ -67,11 +62,6 @@ jobs:
         run: python -m pytest -vs sdk/python/windows_start.py sdk/python/tests/test_sim_background.py
 
   kit:
-    # A pull request's heavy job waits in `settle` (a 2 min wait timer, no
-    # runner held) first, so a newer push cancels it before it takes a runner
-    # (#9674 c7936668820, the PM's go c7936867312). main, trains and every
-    # other event name no environment and start at once.
-    environment: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'first/train-') && 'settle' || '' }}
     if: ${{ !inputs.windows_only && (github.event_name != 'pull_request' || !github.event.pull_request.draft || github.base_ref == 'first/brain-v3') }}
     name: lampOS kit — ${{ matrix.os }}, Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
@@ -240,11 +230,6 @@ jobs:
           PY
 
   kit-js:
-    # A pull request's heavy job waits in `settle` (a 2 min wait timer, no
-    # runner held) first, so a newer push cancels it before it takes a runner
-    # (#9674 c7936668820, the PM's go c7936867312). main, trains and every
-    # other event name no environment and start at once.
-    environment: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'first/train-') && 'settle' || '' }}
     if: ${{ !inputs.windows_only && (github.event_name != 'pull_request' || !github.event.pull_request.draft || github.base_ref == 'first/brain-v3') }}
     name: lampOS kit for JavaScript — ${{ matrix.os }}, Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
