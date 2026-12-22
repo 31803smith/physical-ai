@@ -30,6 +30,7 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 
 - In FILAMENT practice, the first track starts 3 to 10 seconds into each night.
   Follow `music/now` and `position_s` to keep the beat. Forks keep their fixed cue deadlines.
+- Comedy Club uses browser speech by default. Local practice can use a personal ElevenLabs key for paid speech.
 
 ## 0.1.113rc11 · release candidate 11
 

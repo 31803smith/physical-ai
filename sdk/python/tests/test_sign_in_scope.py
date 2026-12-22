@@ -46,11 +46,11 @@ def test_publish_folder_rejects_sign_in_file(project, monkeypatch):
     assert any("sign-in file" in error for error in check(folder).errors)
 
 
-def test_deployed_program_does_not_inherit_store_tokens(project, monkeypatch):
-    for key in ("PAI_STORE_TOKEN", "LAMP_STORE_TOKEN"):
+def test_deployed_program_does_not_inherit_store_tokens_or_voice_key(project, monkeypatch):
+    for key in ("PAI_STORE_TOKEN", "LAMP_STORE_TOKEN", "ELEVENLABS_API_KEY"):
         monkeypatch.setenv(key, "dummy")
     program = project / "main.py"
-    program.write_text("import os\nprint('present', 'PAI_STORE_TOKEN' in os.environ, 'LAMP_STORE_TOKEN' in os.environ)\n")
+    program.write_text("import os\nprint('present', 'PAI_STORE_TOKEN' in os.environ, 'LAMP_STORE_TOKEN' in os.environ, 'ELEVENLABS_API_KEY' in os.environ)\n")
     with closing(testing.lamp_bridge(fast=True)) as bridge:
         testing.SimApps(bridge)
         with connect(f"127.0.0.1:{bridge.port}") as robot:
@@ -59,7 +59,7 @@ def test_deployed_program_does_not_inherit_store_tokens(project, monkeypatch):
             while time.monotonic() < until:
                 for row in robot.call("apps/logs", {"name": name})["lines"]:
                     if row["line"].startswith("present "):
-                        assert row["line"] == "present False False"
+                        assert row["line"] == "present False False False"
                         return
                 time.sleep(0.05)
             pytest.fail("program did not report its environment")

@@ -40,6 +40,7 @@ class Offered:
 class Browser:
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
+        self.comedy = None
         self._frame_until = 0.0
         self._speaker_until = 0.0
         self._mutes = 0  # how many times a speaker has been turned off: a line from before the last one is over
@@ -98,6 +99,12 @@ class Browser:
         text = request.get("text") if isinstance(request, dict) else None
         if not isinstance(text, str) or not text.strip() or len(text) > MOST_WORDS:
             raise ValueError(f"text is 1 to {MOST_WORDS} characters")
+        if self.comedy is not None and "voice" in request:
+            from .sim_relay import SPEECH_RATE
+            pcm = self.comedy.render(request["voice"], text)
+            if pcm:
+                return {"pcm": base64.b64encode(pcm).decode(), "rate": SPEECH_RATE}
+            return {"line": None}
         with self._lines:
             offered = next((each for each in self._offered if each.text == text and not each.taken.is_set() and not each.cancelled), None)
         if offered is None or not offered.made.wait(MAKE_SECONDS) or offered.sound is None or offered.cancelled:
@@ -176,8 +183,9 @@ def _listen(bridge: FakeBridge, relay: Relay, browser: Browser, request: Any) ->
     return {"heard": words}
 
 
-def install(bridge: FakeBridge, relay: Relay | None) -> Browser:
+def install(bridge: FakeBridge, relay: Relay | None, *, comedy=None) -> Browser:
     browser = Browser()
+    browser.comedy = comedy
     bridge.on_publish.append(browser._published)
     browser._caller = lambda: getattr(bridge.calling, "client", None)
     bridge.on_leave.append(browser.left)
@@ -185,7 +193,7 @@ def install(bridge: FakeBridge, relay: Relay | None) -> Browser:
     bridge.add_service("sim/lamp", lambda request: sim_lamp.serve(bridge, request))
     if relay is not None:
         bridge.add_service("sim/listen", lambda request: _listen(bridge, relay, browser, request))
-    if relay is not None or can_render():
+    if relay is not None or can_render() or (comedy and comedy.renderer):
         bridge.add_service("sim/speech", browser._speech)
         bridge.add_service("sim/speaker", browser._speaker)
     return browser

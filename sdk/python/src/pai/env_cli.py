@@ -348,6 +348,15 @@ def _test(args):
             _report(args, "Robot", "Reachy Mini has no ring light. Light commands have no effect.")
         if scene.get("music") == "club":
             _report(args, "Music", env_output.CLUB_CROWD_NOTE)
+        if scene.get("comedy") is True:
+            from .comedy_voice import DEFAULT, VOICES, choice
+            source = _source(Path.cwd(), "facts.json", optional=True)
+            local = data.read(source) if source else {}
+            alias = local.get("voice", DEFAULT)
+            if not choice(alias, None):
+                raise ValueError("Choose a voice in facts.json from " + ", ".join(VOICES) + ".")
+            scene["comedian_voice"] = alias
+            facts = dict(facts, voice=alias)
         sim.call("sim/env_prepare", scene)
         sim.publish("sim/facts", facts, latest=True)
         try:

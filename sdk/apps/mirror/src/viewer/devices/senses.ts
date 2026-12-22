@@ -198,9 +198,13 @@ export function senses(link: Link, told: (now: Senses) => void, lampOnly = false
     const wake = () => { if (!isCovered()) void context.resume().catch(() => {}); };
     window.addEventListener('pointerdown', wake, { once: true, capture: true });
     let playing: AudioBufferSourceNode | null = null, chain = Promise.resolve(), waiting = 0, voiceless = false;
-    const voice = (text: string, who?: string, lang?: string, file?: string) => {
+    const voice = (text: string, who?: string, lang?: string, file?: string, persona?: string) => {
       if (waiting >= 5) return;                     // (a robot that talks faster than it can be spoken: the rest is captions)
       waiting += 1;
+      // Prepare the next line while earlier audio plays. Only playback must be serial.
+      const prepared = persona && has('sim/speech')
+        ? link.call('sim/speech', { text, voice: persona }, 30_000).catch(() => undefined)
+        : undefined;
       chain = chain.then(async () => {
         if (mine !== turn.speaker) return;
         // (the simulator's own voice where it has one that answers; a sim whose voice fails, as one whose relay is the
@@ -211,7 +215,10 @@ export function senses(link: Link, told: (now: Senses) => void, lampOnly = false
           try { buffer = await context.decodeAudioData(await (await fetch(file)).arrayBuffer()); } catch { buffer = undefined; }
           if (mine !== turn.speaker) return;
         }
-        if (!lampOnly && !buffer && !who && has('sim/speech') && !voiceless) {
+        if (persona) {
+          reply = await prepared as typeof reply;
+          if (mine !== turn.speaker) return;
+        } else if (!lampOnly && !buffer && !who && has('sim/speech') && !voiceless) {
           try { reply = (await link.call('sim/speech', { text }, 30_000)) as { pcm: string; rate: number }; }
           catch { voiceless = true; }
           if (mine !== turn.speaker) return;
@@ -248,8 +255,8 @@ export function senses(link: Link, told: (now: Senses) => void, lampOnly = false
       }).catch(() => { /* this line unsaid: the next one is tried */ }).finally(() => { waiting -= 1; });
     };
     const off = link.subscribe('voice/said', (message) => {
-      const said = message as { text?: unknown; finished?: unknown };
-      if (typeof said?.text === 'string' && said.text.trim() && said.finished !== false) voice(said.text.trim());
+      const said = message as { text?: unknown; finished?: unknown; voice?: string };
+      if (typeof said?.text === 'string' && said.text.trim() && said.finished !== false) voice(said.text.trim(), undefined, undefined, undefined, said.voice);
     });
     // (the room's people: each line a person starts saying, from when Sound was turned on. sim/stage says who started a
     // line (their request number goes up); the words are the say step's own, from the scene the sim plays (sim/scene),

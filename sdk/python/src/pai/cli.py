@@ -1023,7 +1023,11 @@ def _sim(args: argparse.Namespace) -> int:
     if args.mirror and player is not None and not trust:
         from . import env_output
         env_output.install_actions(bridge, player, ring)
-    browser = sim_browser.install(bridge, relay)
+        from .comedy_voice import Stage, local_voice
+        comedy = Stage(bridge, local_voice())
+    else:
+        comedy = None
+    browser = sim_browser.install(bridge, relay, comedy=comedy)
     sim_senses.camera(bridge, card=not args.fast)
     if not args.fast:
         sim_senses.ears_and_light(bridge)

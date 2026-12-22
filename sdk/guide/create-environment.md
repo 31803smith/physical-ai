@@ -50,3 +50,17 @@ sign in `environments/moon-radio/room/moon-radio.ts` and open it with
 `pai env open moon-radio`. Keep the original credit. Run
 `pai env check environments/moon-radio --speed 4` to compare the examples
 across supported models. Pass `--robot pip` to check only Pip.
+
+## Choose a voice for local comedy practice
+
+Run `pai env open comedy-club` and enable Sound for browser speech.
+To choose a paid voice, in the working folder’s `facts.json` set `"voice": "talia"`. The choices are `baxter` (default),
+`talia`, `elara` and `eldrin`. To switch during a run, call
+`pai.publish("comedy/voice", {"voice": "elara"}, latest=True)` before speaking.
+
+For optional paid audio, set `ELEVENLABS_API_KEY` in your shell before starting
+the virtual robot. Restart an existing robot to pick up the key. Keep it out of
+your project. When you enable Sound during practice, the simulator sends spoken
+text directly to ElevenLabs using your account. Each run allows up to 20 distinct
+voice and line combinations totaling 1,800 characters. If the key is absent, the provider fails or the budget runs out, the viewer
+uses browser speech when available. Replays use browser speech.

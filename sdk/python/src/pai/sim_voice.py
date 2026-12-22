@@ -162,13 +162,22 @@ def speak(bridge: FakeBridge, relay: Relay | None, out: TextIO, page: Any = None
         with contextlib.suppress(OSError, ValueError):
             print(f"sim: {line}", file=out, flush=True)
 
-    # Silent is silent everywhere: nothing is made, asked of the relay or offered to a page.
-    if silent(os.environ):
-        note("speaker silent (PAI_SIM_SPEAKER=silent): what it says is only shown on Mirror")
-        return
-    # A background sim's starter has decided already (child_environ).
-    if unattended(os.environ, at_a_terminal() or in_background(os.environ)):
-        note("Audio is off in this session. Read the robot’s speech in the viewer.")
+    # Keep voice identity in silent practice recordings without requesting audio.
+    quiet = silent(os.environ)
+    if quiet or unattended(os.environ, at_a_terminal() or in_background(os.environ)):
+        note("speaker silent (PAI_SIM_SPEAKER=silent): what it says is only shown on Mirror"
+             if quiet else "Audio is off in this session. Read the robot’s speech in the viewer.")
+        stage = getattr(page, "comedy", None)
+        if stage is not None:
+            stage.renderer = None
+            forward = bridge.emit
+
+            def recorded(topic, payload, *args, **kwargs):
+                if topic == "voice/said" and isinstance(payload, dict):
+                    payload = stage.tag(payload) or payload
+                return forward(topic, payload, *args, **kwargs)
+
+            bridge.emit = recorded
         return
     waiting: queue.Queue[tuple[str, Any, Callable[[], bool]]] = queue.Queue(LINES)
 
@@ -184,6 +193,12 @@ def speak(bridge: FakeBridge, relay: Relay | None, out: TextIO, page: Any = None
 
     def emitted(topic: str, payload: Any, *args: Any, **kwargs: Any) -> Any:
         if topic == "voice/said" and isinstance(payload, dict):
+            stage = getattr(page, "comedy", None)
+            if stage is not None:
+                tagged = stage.tag(payload)
+                if tagged is not None:
+                    # The viewer owns playback. Never synthesize a second host copy.
+                    return emit(topic, tagged, *args, **kwargs)
             text = payload.get("text")
             if isinstance(text, str) and text.strip() and not (page is not None and page.muted()):
                 cancelled = page.ticket() if page is not None else lambda: False
