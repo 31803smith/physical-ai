@@ -543,3 +543,38 @@ def test_store_token_is_not_reused_at_another_store(fake):
     other = stores.Endpoints(account=fake.where.account, store="https://other.invalid")
     assert stores.kept_token(other) == (None, None)
     assert stores.kept_token(fake.where)[0] == TOKEN
+
+
+def test_publish_refuses_secrets_in_sources_and_tar(tmp_path, capsys):
+    folder = make_app(tmp_path)
+    fake = "ghp_" + "x" * 36
+    for name in (".env", ".env.local"):
+        (folder / "src" / name).write_text(fake)
+    packed = apps.pack(folder).data
+    assert fake.encode() not in packed
+    path = folder / "src/gym_coach/app.py"
+    path.write_text("pass\n# " + fake)
+    assert main(["skill", "publish", str(folder)]) != 0
+    output = capsys.readouterr()
+    assert "src/gym_coach/app.py:2:" in output.out + output.err
+    assert fake not in output.out + output.err
+    tar = tmp_path / "test.tar"
+    path.write_text("pass\n# " + "z" * len(fake))
+    tar.write_bytes(apps.pack(folder).data.replace(b"z" * len(fake), fake.encode()))
+    assert main(["skill", "publish", str(tar)]) != 0
+    output = capsys.readouterr()
+    assert "src/gym_coach/app.py:2:" in output.out + output.err
+    assert fake not in output.out + output.err
+
+
+@pytest.mark.parametrize("option", ["--icon", "--cover"])
+def test_publish_checks_art_before_sign_in(option, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PAI_HOME", str(tmp_path / "home"))
+    saved = stores.save_token(TOKEN, stores.PRODUCTION)
+    image = tmp_path / "cover.png"
+    image.hardlink_to(saved)
+    monkeypatch.setattr(stores, "kept_token", lambda *_: pytest.fail("unexpected sign-in"))
+    assert main(["skill", "publish", str(make_app(tmp_path)), option, str(image)]) != 0
+    output = capsys.readouterr()
+    assert "sign-in file" in output.err
+    assert TOKEN not in output.out + output.err

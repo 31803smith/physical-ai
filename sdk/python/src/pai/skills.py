@@ -174,6 +174,9 @@ def _read_plain(file: Path, inside: str, room: int) -> bytes | None:
     with open(descriptor, "rb") as opened:
         if not stat.S_ISREG(os.fstat(opened.fileno()).st_mode):
             return None
+        from .store.client import check_upload_file
+
+        check_upload_file(opened.fileno())
         data = opened.read(room + 1)
     if len(data) > room:
         raise ValueError(f"the skill is over 1 MiB ({_MOST_BYTES:,} bytes) in all: 1 MiB at most")

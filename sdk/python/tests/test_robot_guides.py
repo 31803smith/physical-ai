@@ -99,3 +99,33 @@ class RobotGuides(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_club_beat_example_restarts_on_a_continuous_clock(tmp_path, capsys):
+    from types import SimpleNamespace
+
+    folder = tmp_path / "dj-club"
+    folder.mkdir()
+    for name in ("challenge", "environment", "scene"):
+        (folder / f"{name}.json").write_text("{}")
+    stopped = {"state": "stopped", "next_cue": 1}
+    items = [{"start": {"music/now": stopped}}]
+    playing = dict(state="playing", cue=1, bpm=120, started_s=5, position_s=0)
+    for kind in ("lamp", "reachy-mini"):
+        text = env_agent.topics(folder, items, {}, kind=kind)
+        section = text.split("#### Keep the beat", 1)[1].split("\n### ", 1)[0]
+        on_track, on_clock = [block.split("```")[0] for block in section.split("```python\n")[1:]]
+        clock = {}
+        state = dict(cue=None, clock=clock, pai=SimpleNamespace(latest={"sim/clock": clock}.get))
+        for start in (5, 446.0857):
+            clock["s"] = start
+            for message in (stopped, playing):
+                state["message"] = message
+                exec(on_track, state)
+            for offset in (0, 0.1, 0.6, 20.1):
+                clock["s"] = start + offset
+                if offset == 20.1:
+                    state["message"] = dict(playing, position_s=20)
+                    exec(on_track, state)
+                exec(on_clock, state)
+            assert capsys.readouterr().out.splitlines() == ["Beat 0", "Beat 1", "Beat 40"]

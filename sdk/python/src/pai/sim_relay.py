@@ -22,6 +22,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Mapping, NamedTuple, Sequence
 
+from .store.client import OLD_NAMES, TOKEN_SETTING
+
 URL = "https://campaign-api.autonomous.ai/api/v1/ai"
 MODEL = "deepseek-flash"  # what the lamp's agent asks on this path (os/crates/cloud hermes_llm.rs)
 KEY_NAMES = ("PAI_RELAY_KEY", "LAMPOS_VOICE_RELAY_KEY", "LAMP_RELAY_KEY")  # the new name wins, then the older ones
@@ -30,7 +32,7 @@ URL_NAMES = ("PAI_RELAY_URL", "LAMPOS_VOICE_RELAY_URL", "LAMP_RELAY_URL")
 # PAI_SIM_TRUST(_FILE): the token of the simulator's trusted clients (testing.TRUST_HEADER), never a program's.
 TRUST_NAMES = ("PAI_SIM_TRUST", "PAI_SIM_TRUST_FILE")
 PRACTICE_KEY = "PAI_DEEPSEEK_API_KEY"
-SECRET_NAMES = frozenset((*KEY_NAMES, *URL_NAMES, *TRUST_NAMES, PRACTICE_KEY))
+SECRET_NAMES = frozenset((*KEY_NAMES, *URL_NAMES, *TRUST_NAMES, PRACTICE_KEY, TOKEN_SETTING, OLD_NAMES[TOKEN_SETTING]))
 VOICE, SPEECH_MODEL, SPEECH_RATE = "21m00Tcm4TlvDq8ikWAM", "eleven_v4_turbo", 24000  # the lamp's (second.json's defaults)
 MOST_SPEECH_BYTES = 8 * 1024 * 1024  # under three minutes of sound
 MIC_RATE = 16000

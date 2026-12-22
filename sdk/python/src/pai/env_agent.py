@@ -145,6 +145,38 @@ def sensors(sim):
     return {topic: sim.latest(topic) for topic in ("world/state", "light/drawn", "body/capabilities", "body/joint_states")}
 
 
+_BEAT_TIMING = """#### Keep the beat across practice runs
+
+`started_s` counts from the start of this night. The simulator clock can keep
+running between nights. Initialize `cue = None` before listening. For each
+`music/now` message, anchor a new cue to the current simulation clock.
+The ten-second reminder carries the same cue.
+
+```python
+clock_s = pai.latest("sim/clock")["s"]
+if message["state"] != "playing":
+    cue = None
+elif message["cue"] != cue:
+    cue = message["cue"]
+    origin = clock_s - message["position_s"]
+    bpm = message["bpm"]
+    last_beat = -1
+```
+
+On each `sim/clock` update, use its `s` value to count beats from zero.
+A fast run can skip ticks, so react once when the beat number advances.
+
+```python
+if cue is not None:
+    clock_s = clock["s"]
+    beat = int((clock_s - origin) * bpm / 60)
+    if beat > last_beat:
+        last_beat = beat
+        print("Beat", beat)
+```
+"""
+
+
 def topics(folder, items, sensors, *, kind="lamp"):
     job = json.loads((folder / "challenge.json").read_text(encoding="utf-8"))
     scene = json.loads((folder / "scene.json").read_text(encoding="utf-8"))
@@ -266,7 +298,8 @@ def topics(folder, items, sensors, *, kind="lamp"):
     meaning.setdefault("voice/heard", "Speech directed at the robot. A request identifies an utterance, not its speaker.")
     meaning.setdefault("sim/clock", "Simulation seconds, current clock rate and local time. Read with pai.latest.")
     meaning["sim/facts"] = "Practice data can be empty at startup. Read `pai.latest('sim/facts')` again when the first event arrives."
-    if folder.name == "dj-club" or info.get("music") == "club":
+    club = folder.name == "dj-club" or info.get("music") == "club"
+    if club:
         meaning.update({
             "music/now": "A night starts with `state: stopped` and `next_cue: 1`. "
                          "The deck reports each track at its start and again ten seconds before it ends. "
@@ -300,6 +333,8 @@ def topics(folder, items, sensors, *, kind="lamp"):
                 flag = ", latest=True" if topic in latest else ""
                 description = f'`pai.publish("{topic}", message{flag})` · {description}'
             lines.extend([f"### `{topic}`", "", description, "", "```json", sample, "```", ""])
+            if club and messages is incoming and topic == "music/now":
+                lines.extend([_BEAT_TIMING, ""])
         if not messages:
             lines.extend(["No custom commands. Use the robot functions in AGENTS.md.", ""])
     return "\n".join(lines)

@@ -39,7 +39,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..upload_guard import credential_error
 from ._tar import MANIFEST, _entry
+from .client import read_upload_file
 from .errors import AppError
 from .skillcheck import Report
 from .skillcheck import check as check_skill
@@ -446,20 +448,27 @@ def _folder_files(folder: Path, report: Report) -> dict[str, bytes]:
             if path.is_symlink():
                 report.errors.append(f"{relative.as_posix()}: a link: an app is plain files and folders")
             elif path.is_file():
-                files[relative.as_posix()] = path.read_bytes()
+                try:
+                    files[relative.as_posix()] = read_upload_file(path)
+                except (ValueError, OSError) as error:
+                    report.errors.append(str(error))
     return dict(sorted(files.items()))
 
 
 def _from_folder(folder: Path, report: Report) -> tuple[dict[str, Any] | None, dict[str, bytes]]:
     try:
-        source = json.loads((folder / SOURCE).read_text("utf-8"))
+        raw = read_upload_file(folder / SOURCE)
+        if error := credential_error(SOURCE, raw):
+            report.errors.append(error)
+            return None, {}
+        source = json.loads(raw.decode("utf-8"))
     except FileNotFoundError:
         report.errors.append(
             f"{SOURCE}: missing. Choose the Store package folder containing {SOURCE} and src/. "
             "For a robot skill with skill.toml, run pai skill deploy FOLDER."
         )
         return None, {}
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+    except (OSError, ValueError) as error:
         report.errors.append(f"{SOURCE}: {error}")
         return None, {}
     if not isinstance(source, dict):
@@ -471,6 +480,10 @@ def _from_folder(folder: Path, report: Report) -> tuple[dict[str, Any] | None, d
         if source.get(key, value) != value:
             report.errors.append(f"{SOURCE}: {key} is {value!r} for an app")
     files = _folder_files(folder, report)
+    for path, body in files.items():
+        if error := credential_error(path, body):
+            report.errors.append(error)
+            return None, {}
     manifest: dict[str, Any] = {"format": FORMAT, "kind": KIND, "name": folder.name, **source}
     if manifest["name"] != folder.name:
         report.warnings.append(f"{SOURCE} names {manifest['name']!r}; the package's folder takes that name, not {folder.name!r}")
@@ -506,6 +519,9 @@ def read_tar(data: bytes, report: Report) -> tuple[dict[str, Any] | None, dict[s
                     report.errors.append(f"{path}: a link, a device or another entry that is not a plain file")
                     continue
                 body = tar.extractfile(member).read()  # type: ignore[union-attr]
+                if error := credential_error(path, body):
+                    report.errors.append(error)
+                    return None, {}
                 if path in (MANIFEST, SIGNATURE):
                     if path == MANIFEST:
                         if manifest_bytes is not None:
@@ -569,7 +585,12 @@ def check(path: str | Path) -> Report:
     if path.is_dir():
         manifest, files = _from_folder(path, report)
     elif path.is_file():
-        manifest, files = read_tar(path.read_bytes(), report)
+        try:
+            data = read_upload_file(path)
+        except (ValueError, OSError) as error:
+            report.errors.append(str(error))
+            return report
+        manifest, files = read_tar(data, report)
     else:
         report.errors.append("not a folder or a file")
         return report
@@ -591,8 +612,10 @@ def pack(folder: str | Path) -> AppPackage:
     report = check(folder)
     if not report.ok:
         raise AppError(report.errors[0] + (f" (and {len(report.errors) - 1} more: `pai skill check`)" if len(report.errors) > 1 else ""), code="bad_request")
-    manifest, files = _from_folder(folder, Report(folder))
-    assert manifest is not None
+    final = Report(folder)
+    manifest, files = _from_folder(folder, final)
+    if manifest is None or final.errors:
+        raise AppError(final.errors[0], code="bad_request")
     name = manifest["name"]
     data = b"".join(
         [

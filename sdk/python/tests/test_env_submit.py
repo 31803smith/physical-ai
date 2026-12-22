@@ -485,3 +485,54 @@ def test_a_refusal_says_the_sites_word_once_and_is_not_trouble(monkeypatch, code
         with pytest.raises(site.LampError) as caught:
             site.request(method, path, "t" * 43)
         assert str(caught.value) == said and not isinstance(caught.value, site.Trouble)
+
+
+def test_upload_guard(folder):
+    fake = "sk-" + "x" * 36
+    (folder / ".env.local").write_text(fake)
+    (folder / ".env").write_text(fake)
+    with zipfile.ZipFile(io.BytesIO(site.pack(folder))) as archive:
+        assert not any(".env" in name for name in archive.namelist())
+    (folder / "code.py").write_text("pass\n# " + fake)
+    with pytest.raises(ValueError) as failure:
+        site.pack(folder)
+    assert "code.py:2:" in str(failure.value)
+    assert fake not in str(failure.value)
+
+
+def test_submit_refuses_before_request(folder, monkeypatch, capsys):
+    fake = "0123456789aBcDeFgHiJkLmN"
+    (folder / "main.py").write_text(f'pass\nMY_KEY = "{fake}"')
+    monkeypatch.setattr(site, "credential", lambda: "fake")
+    monkeypatch.setattr(site, "request", lambda *a, **kw: pytest.fail("attempted upload"))
+    assert cli.main(["env", "submit"]) != 0
+    output = capsys.readouterr()
+    assert "main.py:2:" in output.err and fake not in output.err + output.out
+
+
+def test_regular_names_and_examples_can_be_uploaded():
+    from hashlib import sha256
+    from pathlib import Path
+    from pai.upload_guard import credential_error
+
+    text = ("desk_lamp_brightness_level = 3\ntask_queue_length_limit = 4\n"
+            "def ask_the_judge_again_politely(): pass\nrisk_assessment_threshold = 0.5\n"
+            f'cache_key = "{sha256(b"example").hexdigest()}"')
+    assert credential_error("main.py", text.encode()) is None
+    examples = list((Path(__file__).resolve().parents[1] / "examples").glob("*.py"))
+    assert examples
+    for path in examples:
+        assert credential_error(path.name, path.read_bytes()) is None
+
+
+def test_personal_voice_key_is_refused_even_without_a_prefix(folder, monkeypatch):
+    from pai.upload_guard import credential_error
+
+    key = "example-personal-voice-value"
+    monkeypatch.setenv("ELEVENLABS_API_KEY", key)
+    (folder / "notes.txt").write_text(key)
+    with pytest.raises(ValueError, match="possible credential") as failure:
+        site.pack(folder)
+    assert key not in str(failure.value)
+    error = credential_error(f"{key}.txt", b"plain")
+    assert error and key not in error

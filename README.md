@@ -49,11 +49,21 @@ cd dj-club && pai env test         # your lamp DJs the night
 
 <p><img src="sdk/media/get-started/dj-club.webp" alt="FILAMENT in the browser: the lamp at the DJ booth between two turntables, a crowd dancing, and panels for what the lamp sees, hears and says" width="100%"></p>
 
-Open `dj-club/` in Claude Code or Codex, ask it to make a better DJ and test again. Then submit your program to see how it ranks against other developers':
+**Compete.** Stay in `dj-club/`. Read `PROBLEM.md` for the scoring rules and
+`TOPICS.md` for beat timing. Edit `main.py` yourself or ask Claude Code or Codex
+to improve the DJ. Test the set and check which files would be uploaded.
+
+```sh
+pai env test
+pai env submit --dry-run
+```
+
+Remove any secrets or unrelated files. When you're ready to enter, sign in
+and submit for an official score and rank on [the leaderboard](https://robot.autonomous.ai/dj-club?leaderboard).
 
 ```sh
 pai login
-pai env submit                     # official score and rank on robot.autonomous.ai
+pai env submit
 ```
 
 **Make your own environment,** or fork one of the [existing environments](environments/):

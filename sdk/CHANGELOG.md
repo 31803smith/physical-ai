@@ -42,6 +42,11 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
   gestures and movement. Python adds `pai.env.test` and `pai.env.submit`.
   [Previous Python names](reference/commands.md#migration) continue to work without warnings.
 
+- `pai env submit` and `pai skill publish` exclude hidden files from folders and
+  block uploads containing recognizable credentials. Review your files before
+  uploading because the scanner cannot identify every secret.
+- Keep sign-in credentials out of simulated programs and uploads.
+
 ## 0.1.113rc10 · release candidate 10
 
 - Select a named robot with `pai robot use NAME` or `--robot NAME`. A virtual lamp is ready by default.

@@ -150,6 +150,22 @@ def _token_path() -> Path:
     return home() / TOKEN_FILE
 
 
+def read_upload_file(path: Path) -> bytes:
+    with path.open("rb") as stream:
+        check_upload_file(stream.fileno())
+        return stream.read()
+
+
+def check_upload_file(fd: int) -> None:
+    """Refuse the active sign-in file, including aliases, before reading any bytes."""
+    try:
+        saved = _token_path().stat()
+    except FileNotFoundError:
+        return
+    if os.path.samestat(saved, os.fstat(fd)):
+        raise ValueError("The upload includes your pai sign-in file. Keep PAI_HOME outside the project.")
+
+
 def _tokens() -> dict[str, Any]:
     try:
         kept = json.loads(_token_path().read_text("utf-8"))
