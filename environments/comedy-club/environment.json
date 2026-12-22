@@ -1,0 +1,12 @@
+{
+  "name": "comedy-club",
+  "title": "The Low Ceiling",
+  "teaser": "Five minutes, thirty seats and a topic pulled from a bowl. Win over the heckler and bring the room back for one last laugh.",
+  "version": "1.0.0",
+  "author": "Physical AI",
+  "robot": "lamp",
+  "robots": ["lamp", "reachy-mini"],
+  "physics": "mujoco",
+  "comedy": true,
+  "scored_by": "goals"
+}

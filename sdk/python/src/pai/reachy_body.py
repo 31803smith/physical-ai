@@ -39,6 +39,8 @@ def install(bridge, player):
     refused = bridge.refused_publish
 
     def guard(client, topic):
+        if not client.trusted and topic in ("crowd/laughter", "crowd/mood") and player.file.get("comedy") is True:
+            return "Only the audience publishes this topic."
         if not client.trusted and topic == CAPS:
             return "Only the simulator publishes body capabilities."
         return refused(client, topic)

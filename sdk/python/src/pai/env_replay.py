@@ -49,11 +49,12 @@ def recording(which):
                 not isinstance(row.get("t"), (float, int)) or not math.isfinite(row["t"]) for row in rows):
             raise ValueError(f"Invalid {key} in {path}.")
         view[key] = sorted(rows, key=lambda row: row["t"])
-    if name == "dj-club" or "physics" in run:
+    if name in ("dj-club", "comedy-club") or "physics" in run:
         view["soundtrack"] = run.get("soundtrack", {})
         view["show"] = [dict(t=e["t"], topic=e["topic"], value=e["value"])
                         for e in run.get("timeline", []) if e.get("topic") in
-                        ("music/now", "music/volume", "crowd/energy", "world/contact")]
+                        ("music/now", "music/volume", "crowd/energy", "world/contact",
+                         "crowd/laughter", "crowd/mood", "comedy/sound") and isinstance(e.get("value"), dict)]
     return name, view
 
 

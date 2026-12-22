@@ -122,7 +122,8 @@ def _source(folder, rel, *, directory=False, optional=False):
 
 
 def _assets(folder, kind):
-    source = _source(folder, kind, directory=True, optional=kind == "voices")
+    # A compiled room with no external assets has no room/ in the download cache.
+    source = _source(folder, kind, directory=True, optional=True)
     if source is None:
         return
     allowed = {".glb", ".gltf", ".bin", ".webp", ".hdr", ".jpg", ".jpeg", ".png", ".json", ".wav", ".mp3", ".ogg"}

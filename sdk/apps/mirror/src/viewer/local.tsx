@@ -1,3 +1,4 @@
+import { liveComedy } from './comedy';
 import { RobotCredit } from './RobotCredit';
 import { reachy } from './reachy';
 import { authorKit } from './roomKit';
@@ -32,10 +33,15 @@ function waitForGuests(lamp: RoomReady['lamp'] | null) {
 }
 
 function Viewer({ environment, address }: {
-  environment: Pick<Environment, 'id' | 'label' | 'club'>;
+  environment: Pick<Environment, 'id' | 'label' | 'club' | 'comedy'>;
   address?: string;
 }) {
   const [ready, setReady] = useState<RoomReady | null>(null);
+  useEffect(() => {
+    if (environment.comedy && ready && !new URLSearchParams(location.search).has('checkRoom'))
+      return liveComedy(ready.link);
+    return undefined;
+  }, [environment.comedy, ready]);
   const [desktop] = useState(() => matchMedia('(min-width: 900px)'));
   const [wide, setWide] = useState(desktop.matches);
   const [open, setOpen] = useState(wide);
@@ -67,7 +73,7 @@ function Viewer({ environment, address }: {
       <button className="toggle" aria-controls="panes" aria-expanded={open} onClick={() => setOpen(!open)}>Panes</button>
       <h1>{environment.label}{reachy && ' · Reachy Mini'}</h1>
       {reachy && <RobotCredit />}
-      {!address && <SoundButton prompt={environment.club} />}
+      {!address && <SoundButton prompt={environment.club || environment.comedy} lampOnly={environment.comedy} />}
       <RecordButton clips={clips} />
       </header>
       <aside id="panes" className="viewer-panes pg-panes" hidden={!open}>
@@ -126,7 +132,9 @@ export function mount(id: string) {
   const replay = new URLSearchParams(location.search).get("replay");
   const local = document.querySelector<HTMLMetaElement>('meta[name="pai-local-room"]');
   if (local?.content === id) {
-    if (!replay && !new URLSearchParams(location.search).has('checkRoom')) watchRoom(local);
+    const compiled = local.dataset.compiled === 'true';
+    const bundled = compiled ? roomOf(id)?.load : undefined;
+    if (!compiled && !replay && !new URLSearchParams(location.search).has('checkRoom')) watchRoom(local);
     const loose: Set<string> | undefined = local.dataset.loose ? new Set(JSON.parse(local.dataset.loose)) : undefined;
     const fail = (error: unknown) => {
       document.querySelector('.viewer-error')?.remove();
@@ -138,12 +146,14 @@ export function mount(id: string) {
       document.body.appendChild(alert);
     };
     registerEnvironment({
+      comedy: local.dataset.comedy === 'true',
       id, loose, onError: fail, club: local.dataset.music === 'club', label: local.dataset.title || id, folder: true, order: 0,
       picture: '/mirror/rooms/' + id + '.jpg',
       load: async () => ({
         async build(ctx) {
           const path = '/local-room-' + local.content + '.js?v=' + encodeURIComponent(local.dataset.revision!);
-          const room = await import(/* @vite-ignore */ path);
+          if (compiled && !bundled) throw new Error('Rebuild Mirror with the environment folder');
+          const room = bundled ? await bundled() : await import(/* @vite-ignore */ path);
           if (typeof room.build !== 'function') throw new Error('Expected export function build(ctx)');
           const canvas = ctx.renderer.domElement;
           delete canvas.dataset.roomGeometry;
@@ -153,12 +163,11 @@ export function mount(id: string) {
             throw new Error('Return a Three.js root and a dispose function');
           }
           if (tools) {
-            const club = local.dataset.music === 'club';
+            const manual = local.dataset.music === 'club' || local.dataset.comedy === 'true';
             const existing = canvas.getAttribute('data-room-geometry');
-            const geometry = tools.report(view.root, club);
-            // A FILAMENT fork already reported its hand-built world. Only
-            // kit marks may be written back, never the hand-built entries.
-            if (club) {
+            const geometry = tools.report(view.root, manual);
+            // Only export kit marks in environments with hand-built bodies.
+            if (manual) {
               const base = existing ? JSON.parse(existing) : geometry;
               canvas.dataset.roomGeometry = JSON.stringify({
                 ...base, kitSolids: geometry.solids, changes: geometry.changes,

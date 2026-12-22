@@ -208,9 +208,10 @@ def export(folder, render):
     if path.is_symlink():
         raise ValueError("Expected a regular physics.json")
     world = environments.read(path)
-    club = environments.read(folder / "environment.json").get("music") == "club"
-    result = _updated(world, render.get("geometry") or {}, club)
-    if club and result == world:
+    info = environments.read(folder / "environment.json")
+    manual = info.get("music") == "club" or info.get("comedy") is True
+    result = _updated(world, render.get("geometry") or {}, manual)
+    if manual and result == world:
         return world
     from .dj_physics import _model
     from .testing import JOINT_NAMES, PRODUCT_REACH

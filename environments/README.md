@@ -83,6 +83,8 @@ digits and single hyphens between words. Use UTF-8 throughout.
 | [physics.json](dj-club/physics.json) | For rooms with `"physics": "mujoco"`, defines the lamp mount, fixed bodies and loose objects in metres. Match loose body IDs to meshes. |
 | [FILAMENT music](dj-club/challenge.json) | `"music": "club"` in the manifest enables the deck. The crate lives in `facts.crate`. Keep [the crowd renderer](dj-club/room/dj-club-crowd.ts) beside the room builder. |
 | [starter/](photo-booth/starter/) | A runnable `main.py` and optional `facts.json`. Programs connect with `pai.connect()` and can read current facts with `pai.latest("sim/facts")`. |
+| [The Low Ceiling](comedy-club/README.md) | Set `"comedy": true` in the manifest for audience reactions and sound cues. |
+| [README.md](comedy-club/README.md) | Optional setup instructions and credits for readers of the source folder. |
 | [NOTES.md](photo-booth/NOTES.md) | Optional practice tips included in the generated `PROBLEM.md`. |
 | [examples/](photo-booth/examples/) | `good.py` and `weak.py` illustrate contrasting approaches. Try one in place of your working `main.py`. |
 | [picture.jpg](photo-booth/picture.jpg) | Card image. Use this relative path for the challenge picture. |

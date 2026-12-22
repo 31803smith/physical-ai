@@ -1,3 +1,5 @@
+import { comedyReplay } from './comedy';
+import { SoundButton } from './devices/Sound';
 import { reachy, type Frames } from './reachy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { roomOf } from './rooms';
@@ -52,14 +54,30 @@ function Player({ room, label, run }: { room: string; label: string; run: Run })
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const comedy = roomOf(room)?.comedy;
+  const sound = useRef<ReturnType<typeof comedyReplay> | null>(null);
   const club = useRef<ReturnType<typeof clubReplay> | null>(null);
   useEffect(() => {
     const environment = roomOf(room);
     if (!lamp || !environment?.loose) return;
     club.current = clubReplay(lamp, run.soundtrack, environment.loose, !!environment.club);
-    return () => { club.current?.dispose(); club.current = null; };
-  }, [lamp, room, run.soundtrack]);
+    if (comedy) {
+      club.current.listen();
+      sound.current = comedyReplay([
+        ...(run.show ?? []),
+        ...run.light.map(value => ({ t: value.t, topic: 'light/drawn', value })),
+        ...run.said.filter(e => e.who === 'lamp').map(e => ({
+          t: e.t, topic: 'voice/said', value: { text: e.text, replay: true },
+        })),
+      ], club.current.emit);
+    }
+    return () => {
+      sound.current?.dispose(); sound.current = null;
+      club.current?.dispose(); club.current = null;
+    };
+  }, [lamp, room, run, comedy]);
   useEffect(() => {
+    sound.current?.update(time, playing, speed);
     club.current?.update(time, playing, speed, run.physics ?? [], run.show ?? []);
   }, [lamp, time, playing, speed, run]);
   const eye = useRef<HTMLCanvasElement>(null);
@@ -68,6 +86,9 @@ function Player({ room, label, run }: { room: string; label: string; run: Run })
   const events = useMemo(() => [
     ...(run.show ?? []).filter(e => e.topic === 'world/contact').map(e => ({
       t: e.t, who: 'Contact', text: [e.value.a, e.value.event, e.value.b].join(' '), kind: 'action',
+    })),
+    ...(run.show ?? []).filter(e => e.topic === 'crowd/laughter').map(e => ({
+      t: e.t, who: 'Crowd', text: e.value.kind === 'groan' ? 'Groans' : 'Laughter', kind: 'guest',
     })),
     ...run.said.map(e => ({ ...e, kind: e.who === 'lamp' ? 'lamp' : 'guest' })),
     ...run.actions.map(e => ({ t: e.t, who: e.topic, text: JSON.stringify(e.value), kind: 'action' })),
@@ -129,7 +150,7 @@ function Player({ room, label, run }: { room: string; label: string; run: Run })
 
   return <section className="lr" aria-label="Practice replay">
     <header><strong>{label}</strong> Run {run.run} · Variation {run.variation} · {run.status}
-      <span>Local replay</span></header>
+      <span>Local replay</span>{comedy && <SoundButton playback prompt />}</header>
     <div className="lr-stage">
       <Room room={room} link={null} still onLamp={setLamp} roomy={roomOf(room)?.club ? 1.25 : 1.7} />
       {line && time - line.t < Math.max(3, line.text.length / 14) &&

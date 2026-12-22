@@ -16,7 +16,7 @@ const keep = (on: boolean) => { try { localStorage.setItem(KEPT, on ? 'on' : 'of
 type Activation = { userActivation?: { hasBeenActive: boolean } };
 const pressedYet = () => !!(navigator as Navigator & Activation).userActivation?.hasBeenActive;
 
-export function SoundButton({ prompt = false }: { prompt?: boolean } = {}) {
+export function SoundButton({ prompt = false, lampOnly = false, playback = false }: { prompt?: boolean; lampOnly?: boolean; playback?: boolean } = {}) {
   const link = useRoomLive()?.link;
   const [wanted, setWanted] = useState(kept);
   const [unlocked, setUnlocked] = useState(pressedYet);
@@ -37,12 +37,12 @@ export function SoundButton({ prompt = false }: { prompt?: boolean } = {}) {
 
   useEffect(() => {
     if (!link) return undefined;
-    const one = senses(link, (now) => setState(now.speaker));
+    const one = senses(link, (now) => setState(now.speaker), lampOnly);
     lent.current = one;
     const leave = () => one.dispose();
     window.addEventListener('pagehide', leave);
     return () => { window.removeEventListener('pagehide', leave); one.dispose(); lent.current = null; setState('off'); };
-  }, [link]);
+  }, [link, lampOnly]);
 
   // (the speaker follows the choice, once the page may play sound)
   useEffect(() => {
@@ -61,7 +61,7 @@ export function SoundButton({ prompt = false }: { prompt?: boolean } = {}) {
     setWanted(next);
   };
   return (
-    <button type="button" className="pg-sound" aria-pressed={wanted && !waiting} disabled={!link} onClick={press}
+    <button type="button" className="pg-sound" aria-pressed={wanted && !waiting} disabled={!link && !playback} onClick={press}
       aria-label="Sound" title={waiting ? 'Enable sound' : wanted ? 'Sound on' : 'Sound off'}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 9h4l6-5v16l-6-5H3z" />

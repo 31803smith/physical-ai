@@ -8,7 +8,7 @@ import threading
 import time
 
 from .testing import Client, FakeBridge
-from .sim_scenes import Player
+from .comedy_crowd import Player
 
 EVERY = 0.5
 # A 320 by 240 JPEG: colour bars and the words "simulated lamp, no camera here: a test picture", with a JPEG comment

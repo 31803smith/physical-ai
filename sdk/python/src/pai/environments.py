@@ -208,6 +208,9 @@ def practice(folder: Path, name: str, variation: int, *, kind=None):
     info = read(folder / "environment.json")
     scene["robot_kind"] = require_simulator(info, kind)
     scene.pop("physics", None)
+    scene.pop("comedy", None)
+    if info.get("comedy") is True:
+        scene["comedy"] = True
     scene.pop("music", None)
     if info.get("physics") == "mujoco":
         scene["physics"] = read(folder / "physics.json")

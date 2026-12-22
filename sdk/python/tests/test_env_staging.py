@@ -70,3 +70,12 @@ def test_replace_old_tree_and_keep_previous_on_failure(room, monkeypatch):
     for name in ("map.png", "clip.wav", "studio.jpg"):
         assert not list(target.rglob(name))
     assert (target / "rooms/new.jpg").read_bytes() == b"cover"
+
+
+def test_compiled_room_without_downloadable_assets(room):
+    (room / "room").rmdir()
+    (room / "voices").rmdir()
+    target = room.parent / "viewer"
+    env_cli._viewer(room, "studio", target=target)
+    assert (target / "mirror/rooms/studio.jpg").read_bytes() == b"cover"
+    assert (target / "index.html").is_file()

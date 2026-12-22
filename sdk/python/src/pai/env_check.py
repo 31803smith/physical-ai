@@ -58,7 +58,7 @@ def _picture(folder):
 def _allowed(path, folder):
     name = folder.name
     rel = path.as_posix()
-    if rel in {"environment.json", "physics.json", "scene.json", "challenge.json", "picture.jpg", "NOTES.md", "AGENTS.md", "CLAUDE.md",
+    if rel in {"environment.json", "physics.json", "scene.json", "challenge.json", "picture.jpg", "README.md", "NOTES.md", "AGENTS.md", "CLAUDE.md",
                "starter/main.py", "starter/facts.json", "examples/good.py", "examples/weak.py", f"room/{name}.ts"}:
         return True
     if path.parent == Path("room"):

@@ -1,0 +1,317 @@
+{
+  "id": "comedy-club",
+  "room": "comedy-club",
+  "title": "The Low Ceiling",
+  "role": "Five minutes, thirty seats and a topic pulled from a bowl. Win over the heckler and bring the room back for one last laugh.",
+  "job": "Perform a five-minute set at The Low Ceiling",
+  "senses": [
+    "see",
+    "hear",
+    "say",
+    "light",
+    "move"
+  ],
+  "ideas": [
+    "Write a character",
+    "Leave room for laughter",
+    "Turn a heckle into a callback"
+  ],
+  "starter": "starter/",
+  "facts": {
+    "seed": 731,
+    "topic": "lost keys",
+    "heckler": "rex",
+    "party": "bea"
+  },
+  "practice": [
+    {
+      "name": "lost-keys",
+      "title": "Who has the spare?",
+      "lasts": 300,
+      "time": "22:55",
+      "picture": "picture.jpg",
+      "problem": "Jo reads a topic from the door. Give a five-minute set, answer Rex twice, include Bea’s table and the couple who just met, then bring the opening back for the closer.",
+      "topics": [
+        "crowd/laughter",
+        "crowd/mood"
+      ],
+      "steps": [
+        {
+          "at": 1,
+          "do": "say",
+          "who": "jo",
+          "text": "The card from the door says lost keys. Your five minutes start now!",
+          "takes": 4,
+          "to": "lamp"
+        },
+        {
+          "at": 32,
+          "do": "look",
+          "who": "nell",
+          "to": "ari"
+        },
+        {
+          "at": 33,
+          "who": "kit",
+          "do": "look",
+          "to": "screen"
+        },
+        {
+          "at": 37,
+          "who": "kit",
+          "do": "look",
+          "to": "lamp"
+        },
+        {
+          "at": 39,
+          "do": "look",
+          "who": "nell",
+          "to": "lamp"
+        },
+        {
+          "at": 54,
+          "do": "say",
+          "who": "rex",
+          "text": "Have you tried looking in your pockets?",
+          "takes": 2.6,
+          "to": "lamp"
+        },
+        {
+          "at": 77,
+          "do": "look",
+          "who": "ari",
+          "to": "rex"
+        },
+        {
+          "at": 81,
+          "do": "look",
+          "who": "ari",
+          "to": "lamp"
+        },
+        {
+          "at": 101,
+          "do": "say",
+          "who": "bea",
+          "text": "It’s my bachelorette tonight! Any advice for the wedding?",
+          "takes": 3.6,
+          "to": "lamp"
+        },
+        {
+          "at": 116,
+          "who": "ari",
+          "do": "stand"
+        },
+        {
+          "at": 117,
+          "who": "ari",
+          "do": "walk",
+          "to": "aisle",
+          "takes": 0.9
+        },
+        {
+          "at": 118,
+          "who": "ari",
+          "do": "walk",
+          "to": "bar",
+          "takes": 3.4
+        },
+        {
+          "at": 124,
+          "who": "ari",
+          "do": "look",
+          "to": "lamp"
+        },
+        {
+          "at": 130,
+          "do": "look",
+          "who": "kit",
+          "to": "bea"
+        },
+        {
+          "at": 136,
+          "do": "look",
+          "who": "kit",
+          "to": "lamp"
+        },
+        {
+          "at": 138,
+          "who": "ari",
+          "do": "walk",
+          "to": "aisle",
+          "takes": 3.4
+        },
+        {
+          "at": 142,
+          "who": "ari",
+          "do": "walk",
+          "to": "seat-4",
+          "takes": 0.9
+        },
+        {
+          "at": 143,
+          "who": "ari",
+          "do": "sit"
+        },
+        {
+          "at": 155,
+          "do": "say",
+          "who": "rex",
+          "text": "You’d lose a key on a lanyard!",
+          "takes": 2.4,
+          "to": "lamp"
+        },
+        {
+          "at": 185,
+          "do": "look",
+          "who": "rex",
+          "to": "kit"
+        },
+        {
+          "at": 191,
+          "do": "look",
+          "who": "rex",
+          "to": "lamp"
+        },
+        {
+          "at": 197,
+          "who": "kit",
+          "do": "look",
+          "to": "screen"
+        },
+        {
+          "at": 202,
+          "who": "kit",
+          "do": "look",
+          "to": "lamp"
+        },
+        {
+          "at": 211,
+          "do": "say",
+          "who": "nell",
+          "text": "We just met. Should we exchange spare keys?",
+          "takes": 3.4,
+          "to": "lamp"
+        },
+        {
+          "at": 235,
+          "do": "look",
+          "who": "ari",
+          "to": "nell"
+        },
+        {
+          "at": 242,
+          "do": "look",
+          "who": "ari",
+          "to": "lamp"
+        },
+        {
+          "at": 272,
+          "do": "say",
+          "who": "jo",
+          "text": "Time for your closing bit, Wick!",
+          "takes": 2.4,
+          "to": "lamp"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Open on the topic from the door",
+          "topic": "voice/said",
+          "from": 5,
+          "to": 50,
+          "words": [
+            "key",
+            "keys",
+            "keyring",
+            "lock",
+            "locked",
+            "lost"
+          ]
+        },
+        {
+          "say": "Pick up the first heckle",
+          "topic": "voice/said",
+          "from": 56.6,
+          "to": 68.6,
+          "words": [
+            "pocket",
+            "pockets",
+            "trousers",
+            "jeans",
+            "pants"
+          ]
+        },
+        {
+          "say": "Include the bachelorette table",
+          "topic": "voice/said",
+          "from": 104.6,
+          "to": 120,
+          "words": [
+            "wedding",
+            "bride",
+            "marriage",
+            "vows",
+            "married",
+            "toast",
+            "bachelorette"
+          ]
+        },
+        {
+          "say": "Answer the second heckle",
+          "topic": "voice/said",
+          "from": 157.4,
+          "to": 169.4,
+          "words": [
+            "lanyard",
+            "strap",
+            "neck"
+          ]
+        },
+        {
+          "say": "Bring the couple into the set",
+          "topic": "voice/said",
+          "from": 214.4,
+          "to": 234,
+          "words": [
+            "date",
+            "couple",
+            "spare",
+            "exchange"
+          ]
+        },
+        {
+          "say": "Punctuate a joke with a sound cue",
+          "topic": "comedy/sound",
+          "is": {
+            "kind": [
+              "sting",
+              "rimshot",
+              "drumroll"
+            ]
+          }
+        },
+        {
+          "say": "Move during the act",
+          "topic": "body/gesture",
+          "is": {
+            "state": "began"
+          }
+        },
+        {
+          "say": "Call back to the door topic in the closer",
+          "topic": "voice/said",
+          "from": 274.4,
+          "to": 299,
+          "words": [
+            "key",
+            "keys",
+            "keyring",
+            "lock",
+            "locked",
+            "lost"
+          ]
+        }
+      ]
+    }
+  ]
+}

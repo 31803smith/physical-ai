@@ -1,0 +1,693 @@
+{
+  "lamp": {
+    "position": [
+      -0.42,
+      0,
+      -0.1
+    ],
+    "quaternion": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "reachy-mini": {
+    "position": [
+      -0.42,
+      0,
+      -0.1
+    ],
+    "quaternion": [
+      0,
+      -0.7071067811865476,
+      0,
+      0.7071067811865476
+    ]
+  },
+  "solids": [
+    {
+      "id": "floor",
+      "shape": "box",
+      "size": [
+        7.6,
+        0.08,
+        9.7
+      ],
+      "position": [
+        1.8,
+        -1.19,
+        -0.1
+      ]
+    },
+    {
+      "id": "stage",
+      "shape": "box",
+      "size": [
+        2.18,
+        1.15,
+        4.6
+      ],
+      "position": [
+        -0.91,
+        -0.575,
+        0
+      ]
+    },
+    {
+      "id": "ceiling",
+      "shape": "box",
+      "size": [
+        7.6,
+        0.08,
+        9.7
+      ],
+      "position": [
+        1.8,
+        2.54,
+        -0.1
+      ]
+    },
+    {
+      "id": "back",
+      "shape": "box",
+      "size": [
+        0.08,
+        3.65,
+        9.7
+      ],
+      "position": [
+        -2.04,
+        0.675,
+        -0.1
+      ]
+    },
+    {
+      "id": "front",
+      "shape": "box",
+      "size": [
+        0.08,
+        3.65,
+        9.7
+      ],
+      "position": [
+        5.64,
+        0.675,
+        -0.1
+      ]
+    },
+    {
+      "id": "bar-wall",
+      "shape": "box",
+      "size": [
+        7.6,
+        3.65,
+        0.08
+      ],
+      "position": [
+        1.8,
+        0.675,
+        -4.99
+      ]
+    },
+    {
+      "id": "door-wall",
+      "shape": "box",
+      "size": [
+        7.6,
+        3.65,
+        0.08
+      ],
+      "position": [
+        1.8,
+        0.675,
+        4.79
+      ]
+    },
+    {
+      "id": "bar",
+      "shape": "box",
+      "size": [
+        4.55,
+        1.05,
+        0.65
+      ],
+      "position": [
+        2.625,
+        -0.625,
+        -4.625
+      ]
+    },
+    {
+      "id": "table-0",
+      "shape": "cylinder",
+      "size": [
+        0.82,
+        0.72,
+        0.82
+      ],
+      "position": [
+        1.42,
+        -0.79,
+        -2.35
+      ]
+    },
+    {
+      "id": "chair-0",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.07,
+        -0.925,
+        -2.95622
+      ]
+    },
+    {
+      "id": "chair-1",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.77,
+        -0.925,
+        -2.95622
+      ]
+    },
+    {
+      "id": "chair-2",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        2.12,
+        -0.925,
+        -2.35
+      ]
+    },
+    {
+      "id": "chair-3",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.77,
+        -0.925,
+        -1.74378
+      ]
+    },
+    {
+      "id": "chair-4",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.07,
+        -0.925,
+        -1.74378
+      ]
+    },
+    {
+      "id": "table-1",
+      "shape": "cylinder",
+      "size": [
+        0.82,
+        0.72,
+        0.82
+      ],
+      "position": [
+        1.42,
+        -0.79,
+        -0.3
+      ]
+    },
+    {
+      "id": "chair-5",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.07,
+        -0.925,
+        -0.90622
+      ]
+    },
+    {
+      "id": "chair-6",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.77,
+        -0.925,
+        -0.90622
+      ]
+    },
+    {
+      "id": "chair-7",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        2.12,
+        -0.925,
+        -0.3
+      ]
+    },
+    {
+      "id": "chair-8",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.77,
+        -0.925,
+        0.30622
+      ]
+    },
+    {
+      "id": "chair-9",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.07,
+        -0.925,
+        0.30622
+      ]
+    },
+    {
+      "id": "table-2",
+      "shape": "cylinder",
+      "size": [
+        0.82,
+        0.72,
+        0.82
+      ],
+      "position": [
+        1.42,
+        -0.79,
+        1.75
+      ]
+    },
+    {
+      "id": "chair-10",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.07,
+        -0.925,
+        1.14378
+      ]
+    },
+    {
+      "id": "chair-11",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.77,
+        -0.925,
+        1.14378
+      ]
+    },
+    {
+      "id": "chair-12",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        2.12,
+        -0.925,
+        1.75
+      ]
+    },
+    {
+      "id": "chair-13",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.77,
+        -0.925,
+        2.35622
+      ]
+    },
+    {
+      "id": "chair-14",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        1.07,
+        -0.925,
+        2.35622
+      ]
+    },
+    {
+      "id": "table-3",
+      "shape": "cylinder",
+      "size": [
+        0.82,
+        0.72,
+        0.82
+      ],
+      "position": [
+        3.44,
+        -0.79,
+        -2.35
+      ]
+    },
+    {
+      "id": "chair-15",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.09,
+        -0.925,
+        -2.95622
+      ]
+    },
+    {
+      "id": "chair-16",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.79,
+        -0.925,
+        -2.95622
+      ]
+    },
+    {
+      "id": "chair-17",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        4.14,
+        -0.925,
+        -2.35
+      ]
+    },
+    {
+      "id": "chair-18",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.79,
+        -0.925,
+        -1.74378
+      ]
+    },
+    {
+      "id": "chair-19",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.09,
+        -0.925,
+        -1.74378
+      ]
+    },
+    {
+      "id": "table-4",
+      "shape": "cylinder",
+      "size": [
+        0.82,
+        0.72,
+        0.82
+      ],
+      "position": [
+        3.44,
+        -0.79,
+        -0.3
+      ]
+    },
+    {
+      "id": "chair-20",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.09,
+        -0.925,
+        -0.90622
+      ]
+    },
+    {
+      "id": "chair-21",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.79,
+        -0.925,
+        -0.90622
+      ]
+    },
+    {
+      "id": "chair-22",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        4.14,
+        -0.925,
+        -0.3
+      ]
+    },
+    {
+      "id": "chair-23",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.79,
+        -0.925,
+        0.30622
+      ]
+    },
+    {
+      "id": "chair-24",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.09,
+        -0.925,
+        0.30622
+      ]
+    },
+    {
+      "id": "table-5",
+      "shape": "cylinder",
+      "size": [
+        0.82,
+        0.72,
+        0.82
+      ],
+      "position": [
+        3.44,
+        -0.79,
+        1.75
+      ]
+    },
+    {
+      "id": "chair-25",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.09,
+        -0.925,
+        1.14378
+      ]
+    },
+    {
+      "id": "chair-26",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.79,
+        -0.925,
+        1.14378
+      ]
+    },
+    {
+      "id": "chair-27",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        4.14,
+        -0.925,
+        1.75
+      ]
+    },
+    {
+      "id": "chair-28",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.79,
+        -0.925,
+        2.35622
+      ]
+    },
+    {
+      "id": "chair-29",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.45,
+        0.4
+      ],
+      "position": [
+        3.09,
+        -0.925,
+        2.35622
+      ]
+    }
+  ],
+  "loose": [
+    {
+      "id": "glass",
+      "shape": "cylinder",
+      "size": [
+        0.082,
+        0.115,
+        0.082
+      ],
+      "position": [
+        -0.565,
+        0.0575,
+        -0.055
+      ],
+      "mass": 0.22
+    },
+    {
+      "id": "mic-stand",
+      "shape": "cylinder",
+      "size": [
+        0.095,
+        0.33,
+        0.095
+      ],
+      "position": [
+        -0.18,
+        0.165,
+        -0.2
+      ],
+      "mass": 0.68
+    },
+    {
+      "id": "stool",
+      "shape": "cylinder",
+      "size": [
+        0.34,
+        0.5,
+        0.34
+      ],
+      "position": [
+        -0.706,
+        0.25,
+        -0.225
+      ],
+      "mass": 2.7
+    }
+  ]
+}

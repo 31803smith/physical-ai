@@ -51,6 +51,9 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
   Store packages with `app.json` and packed Store archives. It reports which
   format it checked for each path.
 
+- Practice a five-minute comedy set with Lamp or Reachy Mini in The Low Ceiling.
+  Open it with `pai env open comedy-club` and enable sound for browser speech.
+
 ## 0.1.113rc10 · release candidate 10
 
 - Select a named robot with `pai robot use NAME` or `--robot NAME`. A virtual lamp is ready by default.

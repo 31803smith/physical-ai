@@ -29,6 +29,8 @@ export function clubReplay(lamp: LiveLamp, soundtrack: Record<string, number[]> 
   let previous = -1, objects: Physics[] = [];
   lamp.office.clubFrame = root => drawBodies(root, objects, previous, loose);
   return {
+    emit,
+    listen: () => lamp.office.listen(link.subscribe),
     update(time: number, playing: boolean, speed: number, physics: Physics[], cues: Cue[]) {
       objects = physics;
       if (cues !== last) {

@@ -49,7 +49,7 @@ const Recognizer = (): (new () => Recognition) | undefined =>
   (window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }).SpeechRecognition
   ?? (window as unknown as { webkitSpeechRecognition?: new () => Recognition }).webkitSpeechRecognition;
 
-export function senses(link: Link, told: (now: Senses) => void) {
+export function senses(link: Link, told: (now: Senses) => void, lampOnly = false) {
   const state: Senses = { camera: 'off', mic: 'off', speaker: 'off', why: '' };
   const set = (device: Device, now: DeviceState, said = '') => {
     state[device] = now;
@@ -211,7 +211,7 @@ export function senses(link: Link, told: (now: Senses) => void) {
           try { buffer = await context.decodeAudioData(await (await fetch(file)).arrayBuffer()); } catch { buffer = undefined; }
           if (mine !== turn.speaker) return;
         }
-        if (!buffer && !who && has('sim/speech') && !voiceless) {
+        if (!lampOnly && !buffer && !who && has('sim/speech') && !voiceless) {
           try { reply = (await link.call('sim/speech', { text }, 30_000)) as { pcm: string; rate: number }; }
           catch { voiceless = true; }
           if (mine !== turn.speaker) return;
@@ -258,6 +258,7 @@ export function senses(link: Link, told: (now: Senses) => void) {
     const asked = new Map<string, number>();
     const offScene = link.subscribe('sim/scene', (message) => { scene = message as typeof scene; });
     const offPeople = link.subscribe('sim/stage', (message) => {
+      if (lampOnly) return;
       const now = (message ?? {}) as { moment?: string; elapsed_s?: number; lines?: unknown; people?: Person[] };
       const lines = Array.isArray(now.lines) ? now.lines.filter((one): one is string => typeof one === 'string') : [];
       for (const one of Array.isArray(now.people) ? now.people : []) {

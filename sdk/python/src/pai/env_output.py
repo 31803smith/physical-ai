@@ -38,7 +38,7 @@ def install_actions(bridge, player, ring):
 
     def relay(topic, value, source, quiet=False):
         at = max(player.t, player.reaching) if player.playing or started else 0
-        if topic in ("world/poses", "world/contact", "body/joint_states"):
+        if topic in ("world/poses", "world/contact", "body/joint_states", "crowd/laughter", "crowd/mood"):
             at = value.get("t", at)
         entry = dict(event=topic, value=value, t=round(at, 3), source=source,
                      quiet=quiet, clock=player.room_time())
@@ -79,6 +79,9 @@ def install_actions(bridge, player, ring):
                     active = False
                     tick["goals"] = value["goals"]
                 bridge.emit(ACTIONS, {"stage": tick})
+            return
+        if topic in ("crowd/laughter", "crowd/mood"):
+            relay(topic, value, "room", quiet=topic == "crowd/mood")
             return
         if topic in ("world/poses", "world/contact"):
             if started:

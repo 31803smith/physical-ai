@@ -56,9 +56,17 @@ def _publish(target, name, paths, revision):
                       lambda m: m[1] + f"./{module}?v={revision[0]}" + m[2], code)
         _write(target / module, crowd.read_bytes())
     _write(target / f"local-room-{name}.js", code.encode())
+    _metadata(target, name, info, world, revision)
+
+
+def _metadata(target, name, info, world, revision, *, compiled=False):
     attrs = {"title": info["title"], "revision": revision[0], "world": revision[3],
              "music": info.get("music", ""), "loose": json.dumps([item["id"] for item in world.get("loose", [])]),
              "palette": json.dumps(dict(env_room.palette(), world=world), allow_nan=False, separators=(",", ":"))}
+    if info.get("comedy") is True:
+        attrs["comedy"] = "true"
+    if compiled:
+        attrs["compiled"] = "true"
     tags = " ".join(f'data-{key}="{html.escape(value)}"' for key, value in attrs.items())
     tag = f'<meta name="pai-local-room" content="{name}" {tags}>'
     index = target / "index.html"
@@ -78,6 +86,12 @@ def select(folder: Path, name: str, target: Path, *, trusted=False):
     for old in target.glob("local-room-*.js"):
         old.unlink()
     if not trusted and environments.created(name) != folder.resolve():
+        # Supply the kit to the reviewed bundled builder. Never load JS from
+        # an unregistered folder, even if it declares comedy in its metadata.
+        if name == "comedy-club":
+            info = environments.read(folder / "environment.json")
+            world = environments.read(folder / "physics.json")
+            _metadata(target, name, info, world, [""] * 4, compiled=True)
         return
     paths = _files(folder)
     revision = _revision(paths)
