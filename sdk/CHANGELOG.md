@@ -26,7 +26,7 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 | `say` for think fast and think slow | 0.1.48 |
 | `pai program deploy` takes the library along to an older lamp | 0.1.46 |
 
-## 0.1.113rc11 · not released
+## 0.1.113rc11 · release candidate 11
 
 - On CPython 3.11 to 3.13 the base install includes Reachy Mini kinematics on
   [supported platforms](python/README.md). Elsewhere, request `physical-ai-sdk[reachy]`.
