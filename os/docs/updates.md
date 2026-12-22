@@ -5164,6 +5164,10 @@ release as an ordinary update, with no grant, and a pause doesn't hold it
 a lamp never takes a build older than the one it runs. A lamp still on 21233
 crosses only under a grant for the build stable serves, so a promote meant to
 carry it also signs one. A staged release that isn't renamed still asks a grant.
+A dry look (`lamp-update check`, and the new updater's own confirmation) stops
+before the product of any staged release, renamed or not: on a lamp still on
+21233 a renamed product planned beside the old units would name one part
+twice, and the new updater could not confirm itself (build 24132).
 
 ### Which lamps a stable share takes
 

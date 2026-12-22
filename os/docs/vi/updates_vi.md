@@ -569,7 +569,11 @@ nhật thường, không cần quyền, và lệnh tạm dừng không giữ nó
 hơn: đèn không bao giờ nhận bản cũ hơn bản đang chạy. Đèn còn ở 21233 chỉ
 chuyển khi có quyền cho đúng bản mà kênh ổn định đang phát, nên lần đưa bản
 nào cần mang theo các đèn này thì cũng ký một quyền. Bản phát hành theo đợt
-nhưng không đổi tên vẫn cần quyền.
+nhưng không đổi tên vẫn cần quyền. Lần xem thử (`lamp-update check`, và lần
+tự xác nhận của trình cập nhật mới) dừng trước phần sản phẩm của mọi bản phát
+hành theo đợt, đổi tên hay không: trên đèn còn ở 21233, sản phẩm đổi tên được
+lập kế hoạch cạnh các unit cũ sẽ có một phần mang hai tên, và trình cập nhật
+mới không tự xác nhận được (bản 24132).
 
 ### Một tỷ lệ stable nhận những đèn nào
 

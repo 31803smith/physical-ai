@@ -4381,6 +4381,40 @@ fn a_level_16_climb_cannot_open_the_first_product_switch() {
     }
 }
 
+/// Build 24132 on every 21233 start (#12192 c7950958280): a new updater
+/// confirms itself by a dry look at the newest build. A renamed release asks
+/// no grant since #12297, but the dry look still stops before its product,
+/// as for any staged release: planned beside a 21233 lamp's old units, one
+/// part under both names refused the confirmation.
+#[test]
+fn a_dry_look_at_a_renamed_release_stops_before_its_product() {
+    let mut lamp = Lamp::installed_switching_itself();
+    let units = lamp.root.join("etc/systemd/system");
+    fs::rename(units.join("pai.target"), units.join("lampos.target")).unwrap();
+    lamp.config.updater = 16;
+    let parts = parts_files(&lamp);
+    let build = product_build_with_updater(&mut lamp, 2, "lamp-update 2");
+    assert!(build.rollout_bps.is_some());
+    // Renamed, as `rollout::renamed` reads it: a part under its new name.
+    assert!(build.files.iter().any(|f| f.name.starts_with("pai-")));
+    assert!(
+        matches!(lamp.round(), Outcome::Climbs { .. }),
+        "{:?}",
+        lamp.said
+    );
+    lamp.config.updater = 17;
+    assert_eq!(lamp.confirm(&sha("lamp-update 2")), own::Confirm::Confirmed);
+    lamp.config.apply = false;
+    assert_eq!(
+        lamp.round(),
+        Outcome::Would(vec![pai_update::round::RENAMED_DRY.into()]),
+        "{:?}",
+        lamp.said
+    );
+    assert_eq!(parts_files(&lamp), parts);
+    assert!(lamp.calls().is_empty(), "{:?}", lamp.calls());
+}
+
 #[test]
 fn damaged_legacy_state_blocks_confirmation_and_round_without_being_moved() {
     let mut lamp = Lamp::installed_switching_itself();
