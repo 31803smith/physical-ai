@@ -457,10 +457,13 @@ pub enum ExitResult {
 }
 
 impl ExitResult {
-    /// `None` for `success`: nothing to report.
+    /// `None` for `success`, and for `exec-condition`: nothing to report.
+    /// A unit whose `ExecCondition=` said no was skipped, not stopped
+    /// (`pai-bridge.service` with the kit off, every boot), though systemd
+    /// still runs its `ExecStopPost=` note.
     fn of(result: &str) -> Option<Self> {
         Some(match result {
-            "success" | "" => return None,
+            "success" | "" | "exec-condition" => return None,
             "exit-code" => Self::ExitCode,
             "signal" => Self::Signal,
             "core-dump" => Self::CoreDump,
@@ -4631,6 +4634,45 @@ pub(crate) mod tests {
         assert_eq!(
             exit_note("ssh.service", "signal", "killed", "SEGV", 1, "b", &none),
             None
+        );
+        // The bridge skipped with the kit off: its ExecCondition said no, and
+        // systemd still runs the note. A skip is no crash, so no note.
+        assert_eq!(
+            exit_note(
+                "pai-bridge.service",
+                "exec-condition",
+                "exited",
+                "1",
+                1,
+                "b",
+                &none
+            ),
+            None
+        );
+        let skipped = ExitNote {
+            unit: "pai-bridge.service".into(),
+            result: "exec-condition".into(),
+            code: "exited".into(),
+            status: "1".into(),
+            at_us: 1,
+            boot: "b".into(),
+            ran_s: Some(0),
+            restarts: Some(0),
+        };
+        assert_eq!(
+            crash_body(&skipped, None),
+            None,
+            "a note kept from before is no crash either"
+        );
+        assert!(
+            crash_body(
+                &ExitNote {
+                    result: "exit-code".into(),
+                    ..skipped
+                },
+                None
+            )
+            .is_some()
         );
         for n in 0..10 {
             write_exit_note(&places.exits, &planted_note("pai-air.service", n + 1)).unwrap();
