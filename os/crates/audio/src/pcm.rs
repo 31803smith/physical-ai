@@ -862,6 +862,20 @@ impl Speaker {
         }
     }
 
+    /// Write this speaker two blocks ahead (20-30 ms), as a software queue always is, where its
+    /// buffer holds three; whether it now does. For a speaker the caller knows needs it: HAT v2's
+    /// ReSpeaker Lite is fed through a 24-to-16 kHz `plug` onto a 40 ms USB ring that its own
+    /// capture clocks too, and on lamp-9e5f one block ahead came within 1 ms of running dry and
+    /// answers stuttered (#12233). Every other speaker keeps one block, as ever.
+    pub fn lead_by_two_blocks(&mut self) -> bool {
+        if self.format.buffer_frames >= (RENDER_SAMPLES * 3) as i64 {
+            self.write_ahead = self.write_ahead.max(RENDER_SAMPLES * 2);
+            true
+        } else {
+            false
+        }
+    }
+
     /// The speech queued, as a dropped-speech receipt names it.
     fn speech_receipt(&self) -> Option<UnderranSpeech> {
         self.pending
@@ -963,14 +977,15 @@ impl Speaker {
     }
 
     /// Frames the speaker's tick lets stay tracked before it writes the next block: one block
-    /// (10 ms) for ALSA, as ever; two for a software queue (`with_pcm`) whose buffer holds three,
-    /// so the tick of a loaded computer that comes up to 20 ms late does not find it empty.
+    /// (10 ms) for ALSA, as ever, unless the caller asks for two
+    /// ([`Speaker::lead_by_two_blocks`]); two for a software queue (`with_pcm`) whose buffer holds
+    /// three, so the tick of a loaded computer that comes up to 20 ms late does not find it empty.
     pub fn write_ahead_frames(&self) -> usize {
         self.write_ahead
     }
 
-    /// The most blocks a speaker pass writes: its write-ahead in blocks, so one for ALSA (as ever)
-    /// and two for a software queue, which then catches up when a pass comes late.
+    /// The most blocks a speaker pass writes: its write-ahead in blocks, so one for ALSA unless
+    /// asked for two, and two for a software queue, which then catches up when a pass comes late.
     pub fn blocks_per_pass(&self) -> usize {
         (self.write_ahead / RENDER_SAMPLES).max(1)
     }
@@ -1328,6 +1343,42 @@ mod underrun_tests {
         // The guard is kept: the same authority primes and starts again.
         prime(&mut speaker);
         assert!(speaker.clock_started());
+    }
+
+    /// #12233: an ALSA speaker leads by one block unless asked for two, and then a pass may
+    /// write two to catch up. The prime is still exactly two blocks, and an underrun keeps it.
+    #[test]
+    fn an_alsa_speaker_asked_to_lead_by_two_blocks_keeps_it_through_an_underrun() {
+        let (mut speaker, _controller) = started_clock();
+        assert!(speaker.format().buffer_frames >= (RENDER_SAMPLES * 3) as i64);
+        assert_eq!(speaker.write_ahead_frames(), RENDER_SAMPLES);
+        assert_eq!(speaker.blocks_per_pass(), 1);
+        let error = underrun(&mut speaker, rustix::io::Errno::PIPE);
+        assert!(error.downcast_ref::<Underrun>().is_some(), "{error}");
+        assert_eq!(
+            speaker.write_ahead_frames(),
+            RENDER_SAMPLES,
+            "an underrun alone changes nothing"
+        );
+        prime(&mut speaker);
+        assert!(speaker.lead_by_two_blocks());
+        assert_eq!(speaker.write_ahead_frames(), RENDER_SAMPLES * 2);
+        assert_eq!(speaker.blocks_per_pass(), 2);
+        let error = underrun(&mut speaker, rustix::io::Errno::PIPE);
+        assert!(error.downcast_ref::<Underrun>().is_some(), "{error}");
+        prime(&mut speaker);
+        assert!(speaker.clock_started());
+        assert_eq!(speaker.write_ahead_frames(), RENDER_SAMPLES * 2);
+    }
+
+    /// A speaker whose buffer holds fewer than three blocks keeps its one block: two ahead
+    /// would leave no room to write.
+    #[test]
+    fn a_small_buffer_keeps_one_block_when_asked_for_two() {
+        let (mut speaker, _controller) = started_clock();
+        speaker.format.buffer_frames = (RENDER_SAMPLES * 2) as i64;
+        assert!(!speaker.lead_by_two_blocks());
+        assert_eq!(speaker.write_ahead_frames(), RENDER_SAMPLES);
     }
 
     #[test]

@@ -41,7 +41,7 @@ pub fn board(pins: Option<&str>, usb: Option<&[(String, String)]>) -> Board {
         usb.iter()
             .any(|(vendor, product)| (vendor.as_str(), product.as_str()) == id)
     };
-    if usb.is_some_and(|usb| has(usb, HAT_V2_SPEAKER)) {
+    if usb.is_some_and(has_respeaker_lite) {
         return Board::NotV1("a HAT v2 board (ReSpeaker Lite 2886:0019)".into());
     }
     if let Some(text) = pins {
@@ -62,6 +62,19 @@ pub fn board(pins: Option<&str>, usb: Option<&[(String, String)]>) -> Board {
         Some(usb) if has(usb, V1_SPEAKER) => Board::V1,
         Some(_) => Board::Unknown("v1's speaker (C-Media 0d8c:0014) is not seen yet".into()),
     }
+}
+
+/// Whether `usb` lists the ReSpeaker Lite ([`HAT_V2_SPEAKER`]): the sound
+/// device of HAT v2's ReSpeaker variant, not of its basic one.
+pub fn has_respeaker_lite(usb: &[(String, String)]) -> bool {
+    usb.iter()
+        .any(|(vendor, product)| (vendor.as_str(), product.as_str()) == HAT_V2_SPEAKER)
+}
+
+/// Whether the ReSpeaker Lite is on this lamp's USB now. A list that could
+/// not be read says it isn't, so the lamp keeps the usual path.
+pub fn respeaker_lite_here() -> bool {
+    usb_ids(std::path::Path::new(USB_DEVICES)).is_some_and(|usb| has_respeaker_lite(&usb))
 }
 
 /// The lamp's own USB devices' IDs, `None` if they could not be listed.
@@ -106,6 +119,27 @@ mod tests {
             .map(|(v, p)| (v.to_string(), p.to_string()))
             .collect()
     }
+    /// Only the ReSpeaker Lite counts (#12233): HAT v2's basic variant (a
+    /// Jieli microphone, 4c4a:4155, beside a USB DAC) and V1's C-Media keep
+    /// the usual sound path.
+    #[test]
+    fn only_the_respeaker_lite_is_the_respeaker_lite() {
+        assert!(has_respeaker_lite(&usb(&[
+            ("1d6b", "0002"),
+            ("2886", "0019")
+        ])));
+        assert!(!has_respeaker_lite(&usb(&[
+            ("1d6b", "0002"),
+            ("4c4a", "4155")
+        ])));
+        assert!(!has_respeaker_lite(&usb(&[
+            ("0d8c", "0014"),
+            ("4c4a", "4155")
+        ])));
+        assert!(!has_respeaker_lite(&usb(&[("2886", "0018")])));
+        assert!(!has_respeaker_lite(&[]));
+    }
+
     const V1_PINS: &str = include_str!("../../../deploy/product/settings/controls-pins.json");
     const V2_PINS: &str = r#"{"chip":"/dev/gpiochip0","buttons":[],"head_pads":[{"name":"head-two","line":98,"active_low":true,"pull":"up"}],"every_ms":10,"privacy":{"chip":"/dev/gpiochip1","line":9,"active_low":false,"pull":"up"}}"#;
     const V2_PINS_NO_SLIDE: &str = r#"{"chip":"/dev/gpiochip0","buttons":[],"head_pads":[{"name":"head-two","line":98,"active_low":true,"pull":"up"}],"every_ms":10}"#;

@@ -1673,7 +1673,27 @@ fn reopen_speaker(device: &str, controller: BootId) -> Result<Speaker> {
 
 #[cfg(target_os = "linux")]
 fn reopen_alsa_speaker(device: &str, controller: BootId) -> Result<Speaker> {
-    Speaker::open_clock(device, controller)
+    Speaker::open_clock(device, controller).map(lead_for_this_board)
+}
+
+/// The speaker as this lamp's sound device needs it (#12233): two blocks
+/// ahead where the ReSpeaker Lite (`2886:0019`) is present, since one came
+/// within 1 ms of running its 40 ms USB ring dry on lamp-9e5f. Every other
+/// speaker, V1's and HAT v2's basic DAC among them, keeps one block.
+#[cfg(target_os = "linux")]
+fn lead_for_this_board(mut speaker: Speaker) -> Speaker {
+    if crate::slide_wiring::respeaker_lite_here() {
+        let two = speaker.lead_by_two_blocks();
+        eprintln!(
+            "pai-voice: speaker: the ReSpeaker Lite is present; {}",
+            if two {
+                "written two blocks ahead"
+            } else {
+                "its buffer holds under three blocks, so one block ahead as ever"
+            }
+        );
+    }
+    speaker
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -1704,7 +1724,7 @@ fn open_alsa_speaker(
     controller: BootId,
 ) -> Result<Speaker> {
     let (speaker, waited) = open_waiting_out_busy(
-        || Speaker::open_clock(device, controller),
+        || Speaker::open_clock(device, controller).map(lead_for_this_board),
         pai_audio::pcm::open_fault,
         || {
             eprintln!(
@@ -2737,11 +2757,11 @@ fn speaker_passes(
             flush_count,
             (floor, &mut *seen_revision),
         )?;
-        // Aim for 10..20 ms (a software queue: 20..30 ms, `write_ahead_frames`). Provider pacing must not stop the physical clock:
+        // Aim for 10..20 ms (a software queue, or the ReSpeaker Lite: 20..30 ms, `write_ahead_frames`). Provider pacing must not stop the physical clock:
         // accept real zero-only PCM if speech is unavailable, and report that
         // delivery gap without consuming or completing any missing speech.
         // A pass writes again while the queue is below its target, at most `blocks_per_pass` blocks
-        // (a software queue: two; ALSA: exactly one, as ever), each time reading the queue anew: on
+        // (a software queue and the ReSpeaker Lite: two; other ALSA: one, as ever), each time reading the queue anew: on
         // a macOS runner a 2 ms sleep comes back after ~10 ms (C5b-1c), so a pass that writes one
         // block cannot keep a queue draining 24 frames a millisecond.
         for block in 0..speaker.blocks_per_pass() {
