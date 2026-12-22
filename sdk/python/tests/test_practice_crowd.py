@@ -7,7 +7,9 @@ import pytest
 from pai import environments, sim_scenes, testing
 
 
-def test_practice_crowd():
+def test_practice_crowd(monkeypatch):
+    # Compare different records and speeds with the same opening.
+    monkeypatch.setattr("pai.env_deck.randint", lambda low, high: 5)
     folder = Path(__file__).resolve().parents[3] / "environments" / "dj-club"
     if not folder.is_dir():
         pytest.skip("FILAMENT catalog integration")

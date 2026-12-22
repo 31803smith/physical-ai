@@ -111,13 +111,14 @@ def test_stalled_practice_cannot_skip_a_deck_response(club):
     player.play(dict(moment=name, speed=4))
     notices = []
     bridge.on_emit.append(lambda t, v: notices.append(v) if t == "music/now" else None)
-    # At 4x a three second stall would otherwise cross both 145 and 155.
-    clock[0] = 144.95 / 4
+    # At 4x a three second stall would otherwise cross the reminder and the start.
+    notice = player.deck.first + 5 * 30 - 10
+    clock[0] = (notice - .05) / 4
     player.advance(clock[0])
     assert player.deck.current == 5
     clock[0] += 3
     player.advance()
-    assert 145 <= player.t < 145.1
+    assert notice <= player.t < notice + .1
     assert player.deck.current == 5
     assert notices[-1]["next_cue"] == 6
     assert abs(bridge.kept["world/poses"]["t"] - player.t) < 1 / 30
@@ -125,7 +126,7 @@ def test_stalled_practice_cannot_skip_a_deck_response(club):
     player.deck.request(dict(cue=6, title=title))
     clock[0] += .01
     player.advance()
-    assert player.t < 145.2
+    assert player.t < notice + .2
     clock[0] += 2.5
     player.advance(clock[0])
     assert player.deck.track["title"] == title

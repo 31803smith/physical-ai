@@ -240,7 +240,7 @@ class Player:
             from .env_deck import Deck
             facts = self.bridge.kept.get("sim/facts")
             if isinstance(facts, dict) and isinstance(facts.get("crate"), list):
-                self.deck = Deck(self, facts["crate"])
+                self.deck = Deck(self, facts["crate"], vary_start=self.file["name"] == "dj-club")
         start = m.get("start", {})
         for original in self.place["people"]:
             who = original["id"]

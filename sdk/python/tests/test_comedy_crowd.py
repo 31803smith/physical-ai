@@ -113,7 +113,9 @@ def test_reply_and_visual_bits():
     assert first(extras=[light] * 50) == first(extras=[light])
 
 
-def test_filament_same_deck_and_no_comedy_topics():
+def test_filament_same_deck_and_no_comedy_topics(monkeypatch):
+    # Compare the two players on the same practice night.
+    monkeypatch.setattr("pai.env_deck.randint", lambda low, high: 7)
     folder = Path(__file__).resolve().parents[3] / "environments" / "dj-club"
     scene, m, facts, _ = environments.practice(folder, "dj-club", 0)
 

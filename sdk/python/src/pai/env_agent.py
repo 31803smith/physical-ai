@@ -334,6 +334,9 @@ def topics(folder, items, sensors, *, kind="lamp"):
                 description = f'`pai.publish("{topic}", message{flag})` · {description}'
             lines.extend([f"### `{topic}`", "", description, "", "```json", sample, "```", ""])
             if club and messages is incoming and topic == "music/now":
+                if folder.name == "dj-club":
+                    from .env_deck import PRACTICE_TIMING
+                    lines.extend([PRACTICE_TIMING, ""])
                 lines.extend([_BEAT_TIMING, ""])
         if not messages:
             lines.extend(["No custom commands. Use the robot functions in AGENTS.md.", ""])

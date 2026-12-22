@@ -4,12 +4,12 @@ from contextlib import closing
 from pai import sim_files, sim_scenes, testing
 
 
-def test_club_transport():
+def test_fork_transport():
     moment = dict(name="set", title="Two records", lasts=202, steps=[
         dict(at=1.5, do="event", topic="music/now", message=dict(state="stopped", next_cue=1)),
         dict(at=190, do="event", topic="music/handover", message=dict(ready=True)),
     ])
-    scene = dict(sim_files.catalog()["open-office"], name="dj-club", music="club", moments=[moment])
+    scene = dict(sim_files.catalog()["open-office"], name="my-club", music="club", moments=[moment])
     facts = dict(crate=[dict(title=title, bpm=bpm, length_s=30, drops_at_s=[14])
                         for title, bpm in [("First", 100), ("Second", 118)]])
     first, second = facts["crate"][:2]
@@ -71,3 +71,49 @@ def test_club_transport():
         assert events[-1][1]["state"] == "stopped" and "title" not in events[-1][1]
         player.play({"stop": True})
         assert player.deck is None
+
+
+def test_follow_music_across_practice_nights(monkeypatch):
+    """The same listener gets six tracks at both ends of the practice window."""
+    from pai import env_deck
+
+    starts = iter([3, 10])
+
+    def choose(low, high):
+        assert (low, high) == (3, 10)
+        return next(starts)
+
+    monkeypatch.setattr(env_deck, "randint", choose)
+    moment = dict(name="set", title="Night", lasts=202, steps=[
+        dict(at=1.5, do="event", topic="music/now", message=dict(state="stopped", next_cue=1)),
+    ])
+    scene = dict(sim_files.catalog()["open-office"], name="dj-club", music="club", moments=[moment])
+    crate = [dict(title=str(i), bpm=120, length_s=30, drops_at_s=[]) for i in range(6)]
+    with closing(testing.lamp_bridge(fast=True)) as bridge:
+        testing.FakeBody(bridge)
+        testing.seed_catalog(bridge)
+        clock = [0.]
+        player = sim_scenes.Player(bridge, lambda _: None, lambda: clock[0])
+        player.local_practice = True
+        player.scene(scene)
+        bridge.emit("sim/facts", dict(crate=crate), keep=True)
+        events = []
+        bridge.on_emit.append(lambda topic, msg: events.append((player.t, msg)) if topic == "music/now" else None)
+
+        for first, speed in [(3, 1), (10, 4)]:
+            events.clear()
+            player.play(dict(moment="set", speed=speed))
+            for _ in range(moment["lasts"] * 2):
+                clock[0] += .5 / speed
+                player.advance()
+                if events and events[-1][0] == player.t and (cue := events[-1][1].get("next_cue")):
+                    bridge.emit("music/play", dict(cue=cue, title=crate[cue - 1]["title"]), keep=True)
+            assert events[0] == (1.5, dict(state="stopped", next_cue=1))
+            playing = [(t, m["started_s"], m["position_s"], m["title"]) for t, m in events if m["state"] == "playing"]
+            expected = []
+            for i, song in enumerate(crate):
+                start = first + i * 30
+                expected.append((start, start, 0, song["title"]))
+                expected.append((start + 20, start, 20, song["title"]))
+            assert playing == expected
+            assert events[-1][0] == first + 180 and events[-1][1]["state"] == "ended"

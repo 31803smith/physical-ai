@@ -1,6 +1,6 @@
 ## Practice notes
 
-The deck plays six 30-second tracks. Send `music/play` before each cue starts at 5, 35, 65, 95, 125 and 155 seconds. If you already queued a request, keep it when the ten-second reminder arrives. A later choice for the same cue replaces it.
+The deck plays six 30-second tracks. When `music/now` gives you a `next_cue`, send `music/play` before that track starts. If you already queued a request, keep it when the ten-second reminder arrives. A later choice for the same cue replaces it.
 
 - When `music/now` says `stopped` with `next_cue` set to 1, read `pai.latest("sim/facts")["crate"]` and clear the starter’s `cued` set. Cue numbers repeat each night.
 - For track energy, match the playing `music/now` title in `pai.latest("sim/facts")["crate"]` and read that record’s `energy` array. The live message, terminal and replay timeline all omit `energy`. Older recordings may include it.

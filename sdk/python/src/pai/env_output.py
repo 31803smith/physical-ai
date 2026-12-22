@@ -148,6 +148,9 @@ def scenarios(items):
 def guide(title, items, notes="", *, kind="lamp", club=False):
     scored = any(item.get("rubric") for item in items)
     lines = [f"# {title}", "", "## Practice variations", ""]
+    if club:
+        from .env_deck import PRACTICE_TIMING
+        lines.extend([PRACTICE_TIMING, ""])
     lines.extend(f"- `pai env test --variation {i}` · {item['title']}" for i, item in enumerate(items))
     for i, item in enumerate(items):
         lines.extend(["", f"## {i} · {item['title']}", "", item.get("problem") or item.get("story", "")])

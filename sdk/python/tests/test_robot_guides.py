@@ -59,6 +59,7 @@ class RobotGuides(unittest.TestCase):
 
             reachy = switch("reachy-mini")
             self.assertIn("Reachy Mini is the DJ", reachy)
+            self.assertIn("3 to 10 seconds", reachy)
             self.assertIn("Keep time with the lamp.", reachy)
             self.assertIn("Shared tips", reachy)
             self.assertIn("nod", reachy)
@@ -113,6 +114,7 @@ def test_club_beat_example_restarts_on_a_continuous_clock(tmp_path, capsys):
     playing = dict(state="playing", cue=1, bpm=120, started_s=5, position_s=0)
     for kind in ("lamp", "reachy-mini"):
         text = env_agent.topics(folder, items, {}, kind=kind)
+        assert "3 to 10 seconds" in text and "varies by night" in text
         section = text.split("#### Keep the beat", 1)[1].split("\n### ", 1)[0]
         on_track, on_clock = [block.split("```")[0] for block in section.split("```python\n")[1:]]
         clock = {}

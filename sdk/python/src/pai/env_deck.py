@@ -1,13 +1,22 @@
 """Local DJ Club transport. The public night supplies the opening cue and the crate."""
 
-FIRST = 5
+from random import randint
+
+FIRST = 5  # Forks have editable goals with fixed cue deadlines.
+PRACTICE_WINDOW = (3, 10)
+PRACTICE_TIMING = (
+    f"The first track starts {PRACTICE_WINDOW[0]} to {PRACTICE_WINDOW[1]} seconds into practice. "
+    "The start varies by night. Queue the first record as soon as `music/now` asks for cue 1. "
+    "Wait for `state: playing` and use `position_s` to time your moves."
+)
 SLOTS = 6
 SECONDS = 30
 NOTICE = 10
 
 
 class Deck:
-    def __init__(self, player, crate):
+    def __init__(self, player, crate, *, vary_start=False):
+        self.first = randint(*PRACTICE_WINDOW) if vary_start else FIRST
         self.player = player
         self.records = {song["title"]: song for song in crate
                         if isinstance(song, dict) and isinstance(song.get("title"), str)
@@ -20,10 +29,10 @@ class Deck:
         self.current = 0
         self.track = None
         for cue in range(1, SLOTS + 1):
-            start = FIRST + (cue - 1) * SECONDS
+            start = self.first + (cue - 1) * SECONDS
             player.schedule(start, "deck", (cue, 0))
             player.schedule(start + SECONDS - NOTICE, "deck", (cue, SECONDS - NOTICE))
-        player.schedule(FIRST + SLOTS * SECONDS, "deck", (SLOTS, SECONDS))
+        player.schedule(self.first + SLOTS * SECONDS, "deck", (SLOTS, SECONDS))
 
     def request(self, message):
         cue, title = message.get("cue"), message.get("title")
@@ -52,7 +61,7 @@ class Deck:
         if self.track:
             msg = {key: self.track[key] for key in ("title", "artist", "bpm", "length_s", "drops_at_s")
                    if key in self.track}
-            msg.update(state="ended" if ended else "playing", started_s=FIRST + (cue - 1) * SECONDS,
+            msg.update(state="ended" if ended else "playing", started_s=self.first + (cue - 1) * SECONDS,
                        text=f"{self.track['title']} {'ended' if ended else 'is playing'}.")
         else:
             msg = dict(state="ended" if ended else "stopped", text="Set finished." if ended else "No record queued.")
@@ -83,7 +92,7 @@ class Deck:
         # Ease toward a livelier floor as the set builds. A rough cut costs a few beats.
         target = self.level if not self.current else 0.0
         if self.track:
-            second = int(self.player.t - FIRST) % SECONDS
+            second = int(self.player.t - self.first) % SECONDS
             values = self.track.get("energy", [])[max(0, second - 2):second + 1]
             fullness = sum(values) / len(values) if values else 4
             pace = self.track["bpm"]
