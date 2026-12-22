@@ -896,6 +896,21 @@ present; rename held for its handoff", khi:
   `lamp-controls.service.d` hay `pai-controls.service.d`. Drop-in đó chép
   pin của bộ công cụ đè lên pin của Controls mỗi lần khởi động.
 
+Công tắc trượt của HAT v2 nằm trên cùng đường của v1 nhưng theo chiều ngược
+lại, và lần chuyển mang theo pin riêng của máy đúng như đang có. Vì vậy máy
+mà bộ công cụ đã đánh dấu là HAT v2 (có dịch vụ thay thế nút reset, có trình
+đọc riêng tư `lamp-dev-privacy.service`, hoặc có pin mà cách dev cất riêng,
+`controls-pins.before-hatv2-dev.json`, bất kỳ thứ gì ở một trong các đường
+dẫn đó) chỉ được chuyển khi `controls-pins.json` của chính máy đọc công tắc
+theo kiểu v2: chip 1 đường 9, `active_low: false`. Nếu không, Controls mới
+sẽ đọc chế độ riêng tư BẬT thành mở và cho phép micro. Máy như vậy bị từ
+chối, "HAT v2 board whose pins read v1's slide; rename held", và máy không có
+pin riêng cũng vậy, vì pin của bản dựng là của v1 (#12192). Trình đọc riêng
+tư của bộ công cụ, nếu vẫn bật sau khi drop-in dev đã được gỡ, giữ đường của
+công tắc trượt và lần chuyển không có gì để cất nó đi, nên máy cũng được giữ
+lại ("HAT v2 reset kit present"). Máy v1 không có những thứ này và được
+chuyển như trước.
+
 Giấy phép phát hành ổn định không thay thế được. Lệnh không chuyển sản phẩm hay lưu phê duyệt.
 
 Người vận hành máy kiểm thử chạy tác vụ độc lập với quyền root bên ngoài

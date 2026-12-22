@@ -46,6 +46,39 @@ pub(crate) fn preserve_boot_links(root: &Path) -> bool {
 
 /// Why a HAT v2 lamp the switch cannot hand BT_3 over on keeps its product.
 const HATV2_HELD: &str = "HAT v2 reset kit present; rename held for its handoff";
+/// Why a HAT v2 lamp whose pins would read its slide backwards keeps its
+/// product.
+const HATV2_SLIDE_HELD: &str = "HAT v2 board whose pins read v1's slide; rename held";
+
+/// What the factory kit leaves only on a HAT v2 board (#9865, #11461): its
+/// reset stand-in, its privacy reader, and the lamp's own pins kept aside
+/// by its dev way (`*.before-hatv2-dev.json`). Each stays after the dev way
+/// is taken off by hand, so a lamp with any of them is HAT v2 whatever its
+/// pins now say. The pins can't tell: v1's slide is the same line.
+const V2_TRACES: [&str; 3] = [
+    crate::hatv2_buttons::STAND_IN_PATH,
+    crate::hatv2_buttons::DEV_PRIVACY_PATH,
+    "/etc/lampOS/controls/controls-pins.before-hatv2-dev.json",
+];
+/// The lamp's own pins, which the switch carries for the renamed Controls.
+const OWN_PINS: &str = "/etc/lampOS/controls/controls-pins.json";
+
+/// Whether the lamp under `root` has a trace of the HAT v2 kit
+/// ([`V2_TRACES`]). Anything at a trace's path counts, a link included.
+fn v2_board(root: &Path) -> bool {
+    V2_TRACES
+        .iter()
+        .any(|path| fs::symlink_metadata(root.join(&path[1..])).is_ok())
+}
+
+/// Whether the lamp's own pins, a regular file, read v2's slide
+/// (`hatv2_buttons::reads_v2_slide`). With none, the renamed Controls takes
+/// the build's pins, which are v1's.
+fn own_pins_read_v2_slide(root: &Path) -> bool {
+    let pins = root.join(&OWN_PINS[1..]);
+    fs::symlink_metadata(&pins).is_ok_and(|m| m.is_file())
+        && fs::read_to_string(&pins).is_ok_and(|text| crate::hatv2_buttons::reads_v2_slide(&text))
+}
 
 fn ready(root: &Path, records: &Records) -> Result<State, String> {
     admission::settled(root)?;
@@ -85,6 +118,23 @@ fn ready(root: &Path, records: &Records) -> Result<State, String> {
     // other unit at its path, or pins that would not read BT_3, would leave
     // the old reader on moved paths, so such a lamp keeps its product.
     if !absent(&dir.join(crate::hatv2_buttons::STAND_IN)) && !super::host::hands_bt3_over(root)? {
+        return Err(HATV2_HELD.into());
+    }
+    use crate::hatv2_buttons as v2;
+    // HAT v2's slide is on v1's line, the other way round (#9865). The
+    // switch carries the lamp's own pins as they are, so a HAT v2 board
+    // whose pins read v1's slide, or that has none (the build's are v1's),
+    // would have the renamed Controls read privacy ON as open and allow the
+    // microphones. A lamp the kit marked as HAT v2 moves only when its own
+    // pins read v2's slide (the PM on #12192, c7941594993).
+    if v2_board(root) && !own_pins_read_v2_slide(root) {
+        return Err(HATV2_SLIDE_HELD.into());
+    }
+    // The kit's privacy reader holds the slide's line for the old Controls
+    // and stays live after the dev drop-in is taken off by hand. Nothing
+    // here sets it aside, and the renamed Controls could not take the line
+    // beside it, so such a lamp keeps its product.
+    if !absent(&root.join(&v2::DEV_PRIVACY_PATH[1..])) {
         return Err(HATV2_HELD.into());
     }
     let state = records.legacy_state()?;
@@ -361,6 +411,138 @@ mod tests {
                 *unit,
                 "{case}: the unit is left as it was"
             );
+        }
+    }
+
+    /// A lamp the HAT v2 kit marked (its stand-in, its privacy reader, or
+    /// pins kept aside by its dev way) moves only when its own pins read
+    /// v2's slide: otherwise the renamed Controls would read privacy ON as
+    /// open (the PM on #12192, c7941594993). The kit's reader, left on with
+    /// no dev drop-in, keeps the lamp too. A v1 lamp, with none of them,
+    /// moves with v1's pins, and the preflight changes nothing.
+    #[test]
+    fn a_hat_v2_board_moves_only_with_pins_that_read_its_slide() {
+        use crate::hatv2_buttons as v2;
+        use std::os::unix::fs::PermissionsExt;
+        let v2_pins = include_str!("../../../controls/fixtures/privacy-pins-hat-v2.json");
+        let v1_pins = include_str!("../../../../deploy/product/settings/controls-pins.json");
+        let kit = fs::read_to_string("tests/fixtures/lamp-hatv2-reset.service").unwrap();
+        let kept = "etc/lampOS/controls/controls-pins.before-hatv2-dev.json";
+        let reader = &v2::DEV_PRIVACY_PATH[1..];
+        let stand_in = &v2::STAND_IN_PATH[1..];
+        // Pins that already read BT_3, so the stand-in hands it over, but
+        // v1's slide: only the slide's check holds them.
+        let mut buttons_v1: serde_json::Value = serde_json::from_str(v2_pins).unwrap();
+        buttons_v1["button_chip"] = v2::button_chip();
+        buttons_v1["privacy"]["active_low"] = true.into();
+        let buttons_v1 = serde_json::to_string_pretty(&buttons_v1).unwrap() + "\n";
+        let mut buttons_v2: serde_json::Value = serde_json::from_str(&buttons_v1).unwrap();
+        buttons_v2["privacy"]["active_low"] = false.into();
+        let buttons_v2 = serde_json::to_string_pretty(&buttons_v2).unwrap() + "\n";
+        // (case, own pins, other files, a link at the kept pins' path, why it's held)
+        for (case, pins, files, link, held) in [
+            ("a v1 lamp", Some(v1_pins), vec![], false, None),
+            (
+                "kept pins, v2's slide",
+                Some(v2_pins),
+                vec![(kept, v1_pins)],
+                false,
+                None,
+            ),
+            (
+                "kept pins, v1's slide",
+                Some(v1_pins),
+                vec![(kept, v1_pins)],
+                false,
+                Some(HATV2_SLIDE_HELD),
+            ),
+            (
+                "kept pins, no own pins",
+                None,
+                vec![(kept, v1_pins)],
+                false,
+                Some(HATV2_SLIDE_HELD),
+            ),
+            (
+                "a link where pins were kept",
+                Some(v1_pins),
+                vec![],
+                true,
+                Some(HATV2_SLIDE_HELD),
+            ),
+            (
+                "the stand-in, v2's slide",
+                Some(buttons_v2.as_str()),
+                vec![(stand_in, kit.as_str())],
+                false,
+                None,
+            ),
+            (
+                "the stand-in, v1's slide",
+                Some(buttons_v1.as_str()),
+                vec![(stand_in, kit.as_str())],
+                false,
+                Some(HATV2_SLIDE_HELD),
+            ),
+            (
+                "the reader, v1's slide",
+                Some(v1_pins),
+                vec![(reader, "[Service]\n")],
+                false,
+                Some(HATV2_SLIDE_HELD),
+            ),
+            (
+                "the reader, v2's slide",
+                Some(v2_pins),
+                vec![(reader, "[Service]\n")],
+                false,
+                Some(HATV2_HELD),
+            ),
+        ] {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().canonicalize().unwrap();
+            let put = |name: &str, text: &[u8]| {
+                let file = root.join(name);
+                fs::create_dir_all(file.parent().unwrap()).unwrap();
+                fs::set_permissions(file.parent().unwrap(), fs::Permissions::from_mode(0o755))
+                    .unwrap();
+                crate::records::write_whole(&file, text, 0o644).unwrap();
+            };
+            let records = Records::new(root.join("var/lib/lampos-update"));
+            fs::create_dir_all(records.folder()).unwrap();
+            put("etc/systemd/system/lampos.target", b"old");
+            put("var/lib/lampos-setup/done", b"");
+            records
+                .save_state(&State {
+                    installed: Some(Build {
+                        sequence: 21233,
+                        commit: "a".repeat(40),
+                    }),
+                    ..State::default()
+                })
+                .unwrap();
+            if let Some(pins) = pins {
+                put("etc/lampOS/controls/controls-pins.json", pins.as_bytes());
+            }
+            for (name, text) in &files {
+                put(name, text.as_bytes());
+            }
+            if link {
+                std::os::unix::fs::symlink("controls-pins.json", root.join(kept)).unwrap();
+            }
+            match (ready(&root, &records), held) {
+                (Ok(_), None) => {}
+                (Err(why), Some(held)) => assert_eq!(why, held, "{case}"),
+                (got, _) => panic!("{case}: {got:?}"),
+            }
+            assert_eq!(
+                fs::read_to_string(root.join("etc/lampOS/controls/controls-pins.json")).ok(),
+                pins.map(str::to_owned),
+                "{case}: the pins are left as they were"
+            );
+            for (name, text) in files {
+                assert_eq!(fs::read_to_string(root.join(name)).unwrap(), text, "{case}");
+            }
         }
     }
 }

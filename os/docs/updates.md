@@ -5450,6 +5450,20 @@ its handoff", when:
   `lamp-controls.service.d` or `pai-controls.service.d`. That drop-in copies
   the kit's pins over Controls' at each start.
 
+HAT v2's slide is on v1's line, the other way round, and the switch carries
+the lamp's own pins as they are. So a lamp the kit marked as HAT v2 (its
+reset stand-in, its privacy reader `lamp-dev-privacy.service`, or the pins
+its dev way kept aside, `controls-pins.before-hatv2-dev.json`, anything at
+one of those paths) moves only when its own `controls-pins.json` reads v2's
+slide: chip 1 line 9, `active_low: false`. Otherwise the renamed Controls
+would read privacy ON as open and allow the microphones. Such a lamp is
+refused, "HAT v2 board whose pins read v1's slide; rename held", as is one
+with no pins of its own, since the build's are v1's (#12192). The kit's
+privacy reader, left on after its dev drop-in is taken off, holds the
+slide's line, and nothing in the switch sets it aside, so it keeps the
+lamp too ("HAT v2 reset kit present"). A v1 lamp has none of these and
+moves as before.
+
 A stable grant cannot substitute. The command neither switches the product nor saves approval.
 
 The gate operator starts the independent job as root outside

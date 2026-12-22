@@ -113,6 +113,20 @@ pub fn stand_in_allows(root: &Path) -> bool {
     }
 }
 
+/// The kit's privacy reader: it holds chip 1 line 9 (the slide) for the old
+/// Controls' `--privacy-from`, and nothing in this switch sets it aside.
+pub const DEV_PRIVACY_PATH: &str = "/etc/systemd/system/lamp-dev-privacy.service";
+
+/// Whether the pins file `text` reads HAT v2's slide the right way round:
+/// chip 1 line 9, high is private (`active_low: false`). A file that isn't
+/// JSON, or has no such section, reads it not: Controls would read v1's.
+pub fn reads_v2_slide(text: &str) -> bool {
+    serde_json::from_str::<Value>(text).is_ok_and(|pins| {
+        let slide = &pins["privacy"];
+        slide["chip"] == "/dev/gpiochip1" && slide["line"] == 9 && slide["active_low"] == false
+    })
+}
+
 /// Whether the pins file `text` has Controls read BT_3 as its reset: a
 /// `button_chip` whose `reset` is chip 1 line 5. A file that isn't JSON
 /// reads it not.
