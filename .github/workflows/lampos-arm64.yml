@@ -315,6 +315,11 @@ jobs:
   # runners run (#6512); the release and its checks build beside it in
   # arm64-release, so the shards wait only for the archive (#6556).
   arm64:
+    # A pull request's heavy job waits in `settle` (a 2 min wait timer, no
+    # runner held) first, so a newer push cancels it before it takes a runner
+    # (#9674 c7936668820, the PM's go c7936867312). main, trains and every
+    # other event name no environment and start at once.
+    environment: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'first/train-') && 'settle' || '' }}
     needs: [route, reuse, ask]
     # Also when route was skipped (not asked) or failed: then GitHub-hosted.
     # Not when lamp-voice's push reuses the train's tested build (#6556).
@@ -545,6 +550,11 @@ jobs:
   # The lamps' release, its examples and every check the archive's shards don't
   # run, beside the archive's build (#6556). Publish and the merge checks need it.
   arm64-release:
+    # A pull request's heavy job waits in `settle` (a 2 min wait timer, no
+    # runner held) first, so a newer push cancels it before it takes a runner
+    # (#9674 c7936668820, the PM's go c7936867312). main, trains and every
+    # other event name no environment and start at once.
+    environment: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'first/train-') && 'settle' || '' }}
     needs: [route, reuse, ask]
     # Not when lamp-voice's push reuses the train's tested build, as the build job.
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft || github.base_ref == 'first/brain-v3')
