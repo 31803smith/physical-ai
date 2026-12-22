@@ -53,6 +53,8 @@ def test_it_says_goodbye_once_after_a_long_sitting_only(fake, run):
     assert program.alive()
     fake.stood_up(45 * 60, side="right")
     program.wait_for(lambda: fake.says, timeout=10, what="a goodbye")
+    # The turn starts on its own thread as the line is said, so it can land just after the line.
+    program.wait_for(lambda: moves(fake, "see-you"), timeout=5, what="the turn")
     assert moves(fake, "see-you")[0]["frames"][1][2] > 0  # toward the right
     fake.stood_up(90 * 60)  # again within two hours: not again
     time.sleep(2)
