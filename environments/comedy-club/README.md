@@ -9,24 +9,26 @@ then write an original character and give them a reason to be on this stage.
 
 ## Play the practice night
 
-Start in the repository root with Chrome and a fresh Python 3.12 virtual
-environment. Build the viewer from this checkout so it includes the club.
+Start in an empty folder with a Python 3.12 virtual environment active.
+The SDK includes the viewer. These commands create a virtual lamp named
+`wick`, select it and open the club in your browser.
 
 ```sh
-(cd sdk/apps/mirror && npm ci && npm run build)
-python -m pip install -e 'sdk/python[reachy]'
-export PAI_ENVIRONMENTS="$PWD/environments"
-pai env check environments/comedy-club --require-render --require-score --speed 12
-mkdir -p my-shows
-cd my-shows
+pip install physical-ai-sdk
 pai robot new lamp wick
-pai env open comedy-club --robot wick
+pai robot use wick
+pai env open comedy-club
+```
+
+Click **Enable sound** in Chrome, then run the starter at normal speed
+so you can hear the pauses between jokes.
+
+```sh
 cd comedy-club
 pai env test
 pai env replay
 ```
 
-Click **Enable sound** in Chrome before the test. Use normal speed for timing.
 Open `main.py` in your new project and try pausing for a laugh. The audience
 reports each reaction on `crowd/laughter` and its overall mood on `crowd/mood`.
 See [practice tips](NOTES.md) and [a complete set](examples/good.py).
@@ -46,6 +48,22 @@ pai env test
 
 The browser speaks the robot’s lines using its built-in speech synthesis. Guests appear in
 captions. Replay uses the browser voice and the recorded timing of reactions.
+
+## Work from a checkout
+
+If you’re editing the environment itself, start at the repository root
+with Chrome, Node.js 22 and a fresh Python 3.12 virtual environment.
+Build the viewer and check the local club with both example programs.
+
+```sh
+(cd sdk/apps/mirror && npm ci && npm run build)
+python -m pip install -e 'sdk/python[reachy]'
+export PAI_ENVIRONMENTS="$PWD/environments"
+pai env check environments/comedy-club --require-render --require-score --speed 12
+```
+
+To try your changes, switch to an empty folder in the same shell and
+follow the practice steps above, skipping the pip install.
 
 ## Audio sources
 
