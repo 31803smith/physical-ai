@@ -47,6 +47,10 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
   uploading because the scanner cannot identify every secret.
 - Keep sign-in credentials out of simulated programs and uploads.
 
+- `pai skill check` now recognizes robot skills with `skill.toml` as well as
+  Store packages with `app.json` and packed Store archives. It reports which
+  format it checked for each path.
+
 ## 0.1.113rc10 · release candidate 10
 
 - Select a named robot with `pai robot use NAME` or `--robot NAME`. A virtual lamp is ready by default.

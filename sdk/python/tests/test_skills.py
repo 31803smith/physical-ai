@@ -377,11 +377,11 @@ def test_the_calls_use_the_default_connection_or_the_lamp_given(kit, bridge, tmp
 # pai skill.
 
 
-def test_store_check_does_not_install_or_contact_a_robot(capsys, kit, at, tmp_path):
+def test_skill_check_does_not_install_or_contact_a_robot(capsys, kit, at, tmp_path):
     folder = str(a_skill(tmp_path / "pep-talk"))
     code, out, _ = run_cli(capsys, "skill", "check", folder, "--json", "--robot", registered(at))
-    assert code == 1 and not json.loads(out)["ok"]
-    assert kit.skills == {}
+    assert code == 0 and json.loads(out)["ok"]
+    assert kit.skills == {} and kit.bridge.calls == []
 
 
 def test_lm_skill_push_says_whether_it_is_on_and_what_it_does(capsys, kit, at, tmp_path):

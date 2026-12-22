@@ -282,6 +282,46 @@ def test_cli_check_and_pack(tmp_path, capsys):
     assert main(["skill", "check", str(make_app(tmp_path / "bad", min_build=0))]) == 1
 
 
+def test_cli_check_mixed_formats(tmp_path, capsys):
+    app = make_app(tmp_path)
+    robot = app / "skills" / "gym-tips"
+    archive = tmp_path / "packed.tar"
+    archive.write_bytes(apps.pack(app).data)
+    assert main(["skill", "check", str(robot)]) == 0
+    assert "gym-tips: ok, robot skill (skill.toml)" in capsys.readouterr().out
+    assert main(["skill", "publish", str(robot)]) == 1
+    assert "app.json" in capsys.readouterr().out
+    assert main(["skill", "check", str(robot), str(app), str(archive), "--json"]) == 0
+    results = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [r["format"] for r in results] == ["robot", "store", "store"]
+    assert all(r["ok"] and not r["errors"] for r in results)
+
+
+def test_cli_check_reports_each_failure_and_continues(tmp_path, capsys):
+    bad = make_app(tmp_path / "bad", min_build=0)
+    robot = bad / "skills" / "gym-tips"
+    (robot / "skill.toml").write_text("version = [")
+    good = make_app(tmp_path / "good")
+    assert main(["skill", "check", str(robot), str(bad), str(good), "--json"]) == 1
+    first, second, last = map(json.loads, capsys.readouterr().out.splitlines())
+    assert first["format"] == "robot" and not first["ok"]
+    assert any("not TOML" in e for e in first["errors"])
+    assert second["format"] == "store" and not second["ok"]
+    assert any("min_build" in e for e in second["errors"])
+    assert last["ok"]
+
+
+def test_cli_check_ambiguous_and_incomplete_skills(tmp_path, capsys):
+    robot = make_app(tmp_path) / "skills" / "gym-tips"
+    (robot / "app.json").write_text("{}")
+    assert main(["skill", "check", str(robot)]) == 1
+    assert "both skill.toml and app.json" in capsys.readouterr().out
+    (robot / "app.json").unlink()
+    (robot / "SKILL.md").unlink()
+    assert main(["skill", "check", str(robot)]) == 1
+    assert "SKILL.md" in capsys.readouterr().out
+
+
 # sign-in
 
 

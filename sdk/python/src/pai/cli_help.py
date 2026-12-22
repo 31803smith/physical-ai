@@ -35,7 +35,7 @@ DESCRIPTIONS = {
     "skill deploy": "Install a skill folder containing skill.toml on the robot",
     "skill ls": "List skills on the robot",
     "skill rm": "Remove a skill from the robot",
-    "skill check": "Check a Skill Store package containing app.json",
+    "skill check": "Check a robot skill or Store package locally",
     "skill publish": "Send a package containing app.json to the Skill Store for review",
     "topic": "Read and publish robot messages",
     "topic ls": "List the robot’s topics",
@@ -67,6 +67,8 @@ DETAILS = {
     "robot use": "Connect to a robot and select it for future commands. The robot nods when it connects.",
     "skill deploy": "Install a skill on a robot from a folder containing skill.toml and SKILL.md. "
                     "To publish a Store package containing app.json, use pai skill publish.",
+    "skill check": "Check a robot skill (skill.toml and SKILL.md) before deployment or a Store package "
+                   "(app.json or a packed .tar) before publication. Checks run locally, one result per path.",
     "skill publish": "Check a Store package containing app.json and upload it for review. "
                      "If the Store needs you to sign in, follow the email prompt.",
     "move": "Move the robot through a sequence of joint angles. "
