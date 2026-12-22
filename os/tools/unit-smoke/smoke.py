@@ -25,6 +25,7 @@ EXCLUDED = {
     "controls": "GPIO privacy switch and touch pads",
     "ears": "ALSA microphone array",
     "eyes": "USB camera and vision models",
+    "eyes-camera-helper": "USB camera (the eyes' camera helper, #11729)",
     "name": "mic2 and wake models",
     "voice": "ALSA capture, playback and provisioned voice",
     "waking": "boot LED ring",
