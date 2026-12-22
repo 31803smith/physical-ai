@@ -862,6 +862,9 @@ fn a_leftover_temporary_key_is_removed() {
             tmp(&config.own_keys.join("anthropic.key")),
             // Gemini's voice key and voice name (#8754).
             tmp(&config.own_keys.join("gemini_voice.key")),
+            // Gradium's and HeyGen's voice keys and voice IDs.
+            tmp(&config.own_keys.join("gradium.key")),
+            tmp(&config.own_keys.join("heygen.key")),
             tmp(&config.own_keys.join("deepseek.url")),
             // The reasoning agents' own key beside them (#10758), the same
             // files in their own folder.
@@ -873,6 +876,8 @@ fn a_leftover_temporary_key_is_removed() {
             tmp(&agents.join("gemini.key")),
             tmp(&agents.join("anthropic.key")),
             tmp(&agents.join("gemini_voice.key")),
+            tmp(&agents.join("gradium.key")),
+            tmp(&agents.join("heygen.key")),
             tmp(&agents.join("deepseek.url")),
         ]
         .into_iter()
@@ -887,6 +892,8 @@ fn a_leftover_temporary_key_is_removed() {
                 "gemini.key",
                 "anthropic.key",
                 "gemini_voice.key",
+                "gradium.key",
+                "heygen.key",
                 "deepseek.url",
             ]
             .map(|file| tmp(&agents.join(engine).join(file)))
