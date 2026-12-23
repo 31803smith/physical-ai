@@ -23,14 +23,13 @@ the robot's directly connected physical LAN. No pairing or grant is required.
                 eyes' camera/image folder (pai-eyes-image) under it, as the product's units
                 name them; camera/jpeg sends the frame a camera/image message of the eyes'
                 names there, at most 5 a second while a client subscribes, as the camera made
-                it (1280 by 960 on the product), and only while the kit is on, the lamp is not
-                private (voice/privacy) and the ring says it shows the camera's mark
-                (light/mark, light/mark_drawn)
+                it (1280 by 960 on the product), and only while the kit is on, the privacy
+                slide is open (voice/privacy) and the lamp is not muted (voice/mute)
   --kit-flag    the kit's switch as the app's Connect SDK writes it, in a file of this user's
-                (a simulator's), read at every look of the camera; else the lamp's own, root's
+                (a simulator's, whose voice no service runs: its word on the slide and the mute
+                is then taken by name), read at every look of the camera; else the lamp's own, root's
                 /etc/systemd/system/pai-control.service.d/developer.conf
-  --boot-id     the boot's clock id the ring's mark is asked on (else
-                /proc/sys/kernel/random/boot_id, macOS's boot session uuid)
+  --boot-id     taken and not used: a simulator of before gives the ring's clock here
   --think-fast  think/fast's socket (PAI_BRIDGE_THINK_FAST, else RUN/pai-tasks/think.sock)
   --apps        where deployed apps live (PAI_BRIDGE_APPS, else /var/lib/pai-bridge/apps,
                 made 0700 on first use)
@@ -55,7 +54,6 @@ struct Options {
     apps: Option<PathBuf>,
     app_namespaces: bool,
     kit_flag: Option<PathBuf>,
-    boot_id: Option<String>,
 }
 
 impl Options {
@@ -70,7 +68,6 @@ impl Options {
             apps: None,
             app_namespaces: false,
             kit_flag: None,
-            boot_id: None,
         };
         let mut given = arguments.iter();
         while let Some(flag) = given.next() {
@@ -109,7 +106,7 @@ impl Options {
                 "--apps" => options.apps = Some(absolute()?),
                 "--kit-flag" => options.kit_flag = Some(absolute()?),
                 "--boot-id" if value.is_empty() => return Err("--boot-id: an id, please".into()),
-                "--boot-id" => options.boot_id = Some(value.clone()),
+                "--boot-id" => {}
                 other => return Err(format!("{other}: not an option of pai-bridge")),
             }
         }
@@ -206,20 +203,13 @@ async fn run(options: Options) -> io::Result<()> {
         .unwrap_or_else(|| PathBuf::from(pai_msgs::kit::FLAG));
     if let Some(flag) = &options.kit_flag {
         config.kit = lamp_bridge::KitGate::flag(flag.clone());
-    }
-    if let Some(id) = &options.boot_id {
-        config.clock_id = id.clone();
+        // Only a simulator names its own, and no service runs its voice.
+        config.voice = lamp_bridge::VoiceFrom::Simulator;
     }
     eprintln!(
-        "pai-bridge: camera/jpeg reads the camera only while the kit is on ({}, now {}), the lamp is not private (voice/privacy) and the ring shows its mark ({}, on boot {})",
+        "pai-bridge: camera/jpeg reads the camera only while the kit is on ({}, now {}), the privacy slide is open (voice/privacy) and the lamp is not muted (voice/mute)",
         kit_flag.display(),
         if config.kit.on() { "on" } else { "off" },
-        lamp_bridge::MARK_SOURCE,
-        if config.clock_id.is_empty() {
-            "none: no frame is sent"
-        } else {
-            &config.clock_id
-        }
     );
     eprintln!(
         "pai-bridge: apps in {}{}{}",
@@ -315,10 +305,27 @@ mod tests {
         assert!(parse(&["--colour", "red"]).is_err());
     }
 
+    /// `--kit-flag` also takes the voice's words by name, a simulator's rule
+    /// (`VoiceFrom::Simulator`): the product's unit never gives it.
     #[test]
-    fn the_kit_flag_and_the_boot_id_are_named_only_when_given() {
+    fn the_product_s_unit_gives_no_kit_flag() {
+        let unit = include_str!("../../../os/deploy/product/pai-bridge.service");
+        let starts: Vec<_> = unit
+            .lines()
+            .filter_map(|line| line.strip_prefix("ExecStart="))
+            .collect();
+        let [start] = starts[..] else {
+            panic!("{starts:?}");
+        };
+        let given: Vec<_> = start.split_whitespace().skip(1).collect();
+        assert_eq!(parse(&given).unwrap().unwrap().kit_flag, None);
+        assert!(!unit.contains("--kit-flag"));
+    }
+
+    #[test]
+    fn the_kit_flag_is_named_only_when_given_and_a_boot_id_is_taken() {
         let options = parse(&[]).unwrap().unwrap();
-        assert_eq!((options.kit_flag, options.boot_id), (None, None));
+        assert_eq!(options.kit_flag, None);
         let given = parse(&[
             "--kit-flag",
             "/d/kit-switch/on/developer.conf",
@@ -331,7 +338,6 @@ mod tests {
             given.kit_flag,
             Some(PathBuf::from("/d/kit-switch/on/developer.conf"))
         );
-        assert_eq!(given.boot_id.as_deref(), Some("b-1"));
         assert!(parse(&["--kit-flag", "developer.conf"]).is_err());
         assert!(parse(&["--boot-id", ""]).is_err());
         assert!(parse(&["--kit-flag"]).is_err());

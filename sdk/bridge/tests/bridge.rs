@@ -25,52 +25,42 @@ use tokio_tungstenite::{
 };
 
 const WAIT: Duration = Duration::from_secs(10);
-/// The boot's clock id the bridge's camera mark is asked on here.
-const CLOCK: &str = "lbr-it-boot";
 
-/// The ring's stand-in while it is held: says on `light/mark_drawn`, as the
-/// ring's own source, every 100 ms, that it drew each camera mark asked on
-/// `light/mark` and still held, as the voice's ring worker does; without it
-/// `camera/jpeg` sends nothing.
-struct Ring {
+/// The voice's stand-in while it is held: says every 100 ms, as the voice,
+/// that the slide is open and the lamp not muted; without it `camera/jpeg`
+/// sends nothing.
+struct Says {
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
     thread: Option<thread::JoinHandle<()>>,
 }
 
-impl Ring {
-    fn start(bus: &Bus) -> Self {
-        use pai_msgs::{RingMark, RingMarkDrawn};
-        let mut asked = bus
-            .subscribe_typed(RingMark::TOPIC, "ring", RingMark::TYPE)
-            .unwrap();
-        let mut said = bus
+impl Says {
+    fn open(bus: &Bus) -> Self {
+        use pai_msgs::{MicrophonePrivacy, VoiceMute};
+        let mut leases = bus
             .publisher_declared(
-                RingMarkDrawn::TOPIC,
-                &RingMarkDrawn::declaration(),
-                RingMarkDrawn::SOURCE,
+                MicrophonePrivacy::TOPIC,
+                &MicrophonePrivacy::declaration(),
+                "voice",
             )
             .unwrap();
+        let mut mutes = bus
+            .publisher_declared(VoiceMute::TOPIC, &VoiceMute::declaration(), "voice")
+            .unwrap();
+        let mut say = move || {
+            let now_us = pai_bus::monotonic_us();
+            let lease = json!({"permitted": true, "physical_muted": false});
+            let _ = leases.publish_json(now_us, &lease);
+            let _ = mutes.publish_json(now_us, &json!({"muted": false}));
+        };
+        say();
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let thread = thread::spawn({
             let stop = stop.clone();
             move || {
-                let mut held = std::collections::HashMap::new();
                 while !stop.load(Ordering::Acquire) {
-                    while let Ok(Some(message)) = asked.recv(Duration::from_millis(100)) {
-                        if let Ok(mark) = message.parse::<RingMark>() {
-                            held.insert(mark.claim.source, mark.claim.until_us);
-                        }
-                    }
-                    let now_us = pai_bus::monotonic_us();
-                    held.retain(|_, until| *until > now_us);
-                    for source in held.keys() {
-                        let word = RingMarkDrawn {
-                            source: source.clone(),
-                            clock_id: CLOCK.to_owned(),
-                            at_us: now_us,
-                        };
-                        let _ = said.publish_json(now_us, &word);
-                    }
+                    thread::sleep(Duration::from_millis(100));
+                    say();
                 }
             }
         });
@@ -81,7 +71,7 @@ impl Ring {
     }
 }
 
-impl Drop for Ring {
+impl Drop for Says {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
         if let Some(thread) = self.thread.take() {
@@ -150,10 +140,9 @@ impl Lamp {
         let mut config = Config::new(bus.clone(), Sockets::under(&run));
         config.rescan = Duration::from_millis(100);
         config.camera_every = Duration::from_millis(20);
-        // The kit on, and the ring's mark on this test's clock (a camera
-        // test starts the ring's stand-in, `Ring`).
         config.kit = lamp_bridge::KitGate::new(|| true);
-        config.clock_id = CLOCK.to_owned();
+        // A camera test starts the voice's stand-in, `Says`.
+        config.voice = lamp_bridge::VoiceFrom::Simulator;
         config.apps.root = root.join("apps");
         config.unpublished_for = Duration::from_millis(300);
         configure(&mut config);
@@ -1329,7 +1318,7 @@ fn jpeg_of(image: &Value) -> Vec<u8> {
 #[tokio::test]
 async fn the_camera_channel_carries_the_eyes_newest_frame_as_the_camera_made_it_as_base64_jpeg() {
     let lamp = Lamp::start(|_, _| {}).await;
-    let _ring = Ring::start(&lamp.bus);
+    let _says = Says::open(&lamp.bus);
     let folder = Sockets::under(&lamp.run).camera_image;
     std::fs::create_dir_all(&folder).unwrap();
     let file = folder.join(lamp_bridge::camera_topic::FILE);
@@ -1551,7 +1540,7 @@ async fn the_camera_sends_only_the_eyes_own_frame_and_no_client_names_one() {
         std::os::unix::fs::symlink(&real, run.join("pai-eyes-image")).unwrap();
     })
     .await;
-    let _ring = Ring::start(&lamp.bus);
+    let _says = Says::open(&lamp.bus);
     let folder = lamp.root.join("eyes-image");
     let file = folder.join("camera.jpg");
     let frame = camera_frame(640, 480);

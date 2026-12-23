@@ -13,9 +13,9 @@
 //!   (`foxglove.CompressedImage`, base64 JPEG), the eyes' newest
 //!   `camera/image` frame at most 5 times a second, as the camera made it
 //!   (1280 by 960 on the product, [`camera_topic`]), read only while the kit
-//!   is on, the lamp is not private and the ring shows the camera's mark
-//!   (the PM's conditions, c7719145864 ruling 2: [`KitGate`],
-//!   `feeds::private`, `feeds::Mark`), and `think/slow/events` ([`slow`]).
+//!   is on, the privacy slide is open and the lamp is not muted (the PM's
+//!   conditions, c7719145864 ruling 2 and c7962976286 item 4: [`KitGate`],
+//!   [`VoiceFrom`]), and `think/slow/events` ([`slow`]).
 //! - **Subscribing** binds one bus subscriber for a topic, shared by every
 //!   client, and sends the topic's kept value first. Sound (`json+pcm`) goes
 //!   as `{"audio": <its header>, "pcm_b64": …}`.
@@ -49,7 +49,7 @@ pub use apps::{
     AppsConfig, DEFAULT_ROOT as DEFAULT_APPS, NAMESPACE_FLAGS as APP_NAMESPACE_FLAGS,
     ROOT_ENVIRONMENT as APPS_ENVIRONMENT,
 };
-pub use feeds::{KitGate, MARK_SOURCE};
+pub use feeds::{KitGate, VoiceFrom};
 pub use services::{Service, Sockets};
 
 use pai_bus::Bus;
@@ -112,11 +112,9 @@ pub struct Config {
     /// Whether the kit is on, asked at every look of the camera: the lamp's
     /// own switch ([`KitGate::lamp`]), or the file `--kit-flag` names.
     pub kit: KitGate,
-    /// The boot's monotonic clock the ring's camera mark is asked on:
-    /// `/proc/sys/kernel/random/boot_id` (`pai_bus::kernel_boot_id`), or
-    /// `--boot-id`. None to read: empty, and the ring never draws a mark on
-    /// it, so `camera/jpeg` sends nothing.
-    pub clock_id: String,
+    /// Who says the slide is open and the lamp not muted: the voice's
+    /// service, or with `--kit-flag`, a simulator's voice.
+    pub voice: VoiceFrom,
 }
 
 impl Config {
@@ -131,7 +129,7 @@ impl Config {
             unpublished_for: Duration::from_secs(10),
             skills: skills::SkillsConfig::default(),
             kit: KitGate::lamp(),
-            clock_id: pai_bus::kernel_boot_id().unwrap_or_default().to_owned(),
+            voice: VoiceFrom::Service,
         }
     }
 }
@@ -228,7 +226,7 @@ impl Shared {
             fresh: self.config.camera_fresh,
             wanted: feeds::wanted_file(|name| pai_env::var_os(name)),
             kit: self.config.kit.clone(),
-            clock_id: self.config.clock_id.clone(),
+            voice: self.config.voice,
             reads: Arc::default(),
         }
     }

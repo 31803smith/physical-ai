@@ -5,11 +5,11 @@
 //! And the channels the bridge's own code publishes on ([`Made`]), which
 //! need no thread.
 //!
-//! The camera's reader looks only while the kit is on ([`KitGate`]) and the
-//! lamp is not private ([`private`]), and sends a frame only while the ring
-//! says it shows the camera's mark ([`Mark`]): the PM's conditions for
-//! letting the bridge's unit see `camera/image`'s folder (c7719145864 on the
-//! PR, ruling 2), as pai-control's camera stream holds to them.
+//! The camera's reader looks, and sends a frame, only while the kit is on
+//! ([`KitGate`]), the privacy slide is open and the lamp is not muted, by
+//! the voice's own word ([`Voice`]): the PM's conditions for letting the
+//! bridge's unit see `camera/image`'s folder (c7719145864, ruling 2), the
+//! third of them no longer the ring's mark but the mute (c7962976286, item 4).
 //!
 //! A feed keeps the newest kept (`latest`) value it has had, and a client
 //! joins under the lock the feed tells under ([`Feed::join`]): the client
@@ -17,8 +17,8 @@
 //! falls between the two and none comes twice or out of order.
 use crate::{camera_topic, channels};
 use base64::Engine as _;
-use pai_bus::{Bus, Header, Kind, Message, Now, Publisher, Subscriber};
-use pai_msgs::{Claim, MarkKind, MicrophonePrivacy, Priority, RingMark, RingMarkDrawn};
+use pai_bus::{Bus, Header, Kind, Message, Now, Subscriber};
+use pai_msgs::{MicrophonePrivacy, VoiceMute};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -283,14 +283,24 @@ impl Feeds {
         })
     }
 
-    /// The feed of the camera's newest frame, with the ring's mark asked on
-    /// the bus while it runs ([`Mark`]): none if the mark can't be asked or
-    /// the ring's word on it can't be read, so no frame is ever sent without.
+    /// The feed of the camera's newest frame ([`look`]), the voice's words
+    /// heard while it runs ([`Voice`]): none if they can't be subscribed to.
     pub fn camera(&self, camera: Camera) -> io::Result<Arc<Feed>> {
         self.hold(Held::Camera, |_| {
-            let mut mark = Mark::on(&camera.bus, camera.clock_id.clone())?;
+            let heard = camera.voice.subscribe(&camera.bus)?;
+            let from = camera.voice;
             Ok(Box::new(move |told, stop| {
-                watch(&camera, &mut mark, told, stop);
+                let voice = Voice::default();
+                let done = AtomicBool::new(false);
+                thread::scope(|scope| {
+                    for (subscriber, word) in heard.into_iter().zip([&voice.slide, &voice.mute]) {
+                        let done = &done;
+                        scope.spawn(move || word.follow(subscriber, from, done));
+                    }
+                    // However the looks end, a panic too, the two let go.
+                    let _done = Done(&done);
+                    watch(&camera, &voice, told, stop);
+                });
             }))
         })
     }
@@ -427,12 +437,11 @@ pub struct Camera {
     /// virtual lamp opens its simulated camera for it ([`WANTED`]). None on a
     /// lamp: nothing is written.
     pub wanted: Option<PathBuf>,
-    /// Whether the kit is on, asked first at each look: off, nothing is read,
-    /// sent or asked of the ring.
+    /// Whether the kit is on, asked first at each look: off, nothing is read
+    /// or sent.
     pub kit: KitGate,
-    /// The boot's monotonic clock the ring's mark is asked on, and the ring's
-    /// word that it drew it is heard on (`/proc/sys/kernel/random/boot_id`).
-    pub clock_id: String,
+    /// Who the voice's words are taken from.
+    pub voice: VoiceFrom,
     /// The frames' files opened so far by this camera's looks, as
     /// pai-control counts its own (`camera_topic::Topic::reads`).
     pub reads: Arc<AtomicU64>,
@@ -488,139 +497,122 @@ impl fmt::Debug for KitGate {
     }
 }
 
-/// A privacy lease said this long ago or more leaves the lamp private:
+/// A privacy lease said this long ago or more is a closed slide:
 /// pai-control's `watch::PRIVACY_LAPSE_US`, a voice that stalls stops
 /// renewing it.
 pub const PRIVACY_LAPSE_US: u64 = 1_000_000;
+/// A mute said this long ago or more is a muted lamp: pai-control's
+/// `watch::MUTE_LAPSE_US`, the voice says it every second.
+pub const MUTE_LAPSE_US: u64 = 3_000_000;
 
-/// Whether the lamp is private now, as pai-control's watch judges it
-/// (`watch.rs`, `kept_of` and `lapse`), from `voice/privacy`'s kept lease:
-/// private when it says capture is not permitted or the switch is closed,
-/// or when it was said [`PRIVACY_LAPSE_US`] ago or more by its header's
-/// time (this boot's monotonic clock). A lamp whose voice never said one,
-/// with no privacy worker, is not private; a lease that can't be read is.
-pub fn private(bus: &Bus) -> bool {
-    let kept = match bus.latest(MicrophonePrivacy::TOPIC) {
-        Ok(Some(kept)) => kept,
-        Ok(None) => return false,
-        Err(_) => return true,
-    };
-    if bus.now().monotonic_us.saturating_sub(kept.header.at_us) >= PRIVACY_LAPSE_US {
-        return true;
-    }
-    kept.json().map_or(true, |payload| {
-        payload["permitted"] == false || payload["physical_muted"] == true
-    })
+/// The voice's service, the one writer of `voice/privacy` and `voice/mute`
+/// on a lamp, as the kernel names each message's sender.
+const VOICE_SERVICE: &[pai_bus::Writer] = &[pai_bus::Writer::new("pai-voice.service", "root")];
+/// The voice's name in its messages' headers.
+const VOICE: &str = "voice";
+
+/// Who the voice's words are taken from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceFrom {
+    /// The voice's service alone ([`VOICE_SERVICE`]): a lamp's.
+    Service,
+    /// A simulator's voice, which no service runs and, off Linux, no kernel
+    /// names: a message whose header names the voice.
+    Simulator,
 }
 
-/// The camera's mark's asker, as its claim names it and the ring says it
-/// drew it: `camera/jpeg`, the bridge's.
-pub const MARK_SOURCE: &str = "bridge:camera";
-/// The mark is asked again this often while the feed runs...
-pub const MARK_EVERY: Duration = Duration::from_secs(1);
-/// ...to hold this far ahead, so one lost renewal leaves no gap; and so the
-/// mark lapses this long at most after the last client lets go
-/// (pai-control's `camera::MARK_EVERY` and `MARK_HOLDS`).
-pub const MARK_HOLDS: Duration = Duration::from_secs(2);
-/// A frame goes only while the ring said it drew the mark this recently
-/// (pai-control's `camera::MARK_SHOWN_WITHIN`).
-pub const MARK_SHOWN_WITHIN: Duration = Duration::from_secs(1);
-/// Words read from `light/mark_drawn` in one look at most.
-const MOST_WORDS: usize = 64;
-
-/// The ring's mark while `camera/jpeg` runs, on the bus, as pai-control asks
-/// it for a computer's camera stream: `light/mark` (`pai_msgs::RingMark`,
-/// kind camera, [`MARK_SOURCE`], priority skill) every [`MARK_EVERY`],
-/// [`MARK_HOLDS`] ahead; and `light/mark_drawn`, the ring's word that it
-/// drew it. It fails closed, as pai-control's does: no word from the ring
-/// since the first ask and within [`MARK_SHOWN_WITHIN`], no frame, so the
-/// first second is held back while the ring starts drawing, and a ring that
-/// never draws it leaves the camera unread while the mark is still asked.
-pub struct Mark {
-    asks: Publisher,
-    said: Subscriber,
-    clock_id: String,
-    /// The first ask, on this boot's monotonic clock: a word from before it
-    /// is not this feed's.
-    first_us: Option<u64>,
-    asked_us: Option<u64>,
-    /// The ring's newest word for this mark since the first ask.
-    drawn_us: Option<u64>,
-    failing: bool,
+impl VoiceFrom {
+    /// The slide's and the mute's subscribers on `bus`.
+    fn subscribe(self, bus: &Bus) -> io::Result<[Subscriber; 2]> {
+        let on = |topic, type_name| match self {
+            Self::Service => bus.subscribe_from(topic, NAME, type_name, VOICE_SERVICE),
+            Self::Simulator => bus.subscribe_typed(topic, NAME, type_name),
+        };
+        Ok([
+            on(MicrophonePrivacy::TOPIC, MicrophonePrivacy::TYPE)?,
+            on(VoiceMute::TOPIC, VoiceMute::TYPE)?,
+        ])
+    }
 }
 
-impl Mark {
-    /// The mark on `bus`, on the boot's clock `clock_id`: its publisher
-    /// declared as pai-control declares its own, and the ring's word heard.
-    pub fn on(bus: &Bus, clock_id: String) -> io::Result<Self> {
-        Ok(Self {
-            asks: bus.publisher_declared(RingMark::TOPIC, &RingMark::declaration(), NAME)?,
-            said: bus.subscribe_typed(RingMarkDrawn::TOPIC, NAME, RingMarkDrawn::TYPE)?,
-            clock_id,
-            first_us: None,
-            asked_us: None,
-            drawn_us: None,
-            failing: false,
-        })
+/// What the voice last said of the slide and of its mute, as pai-control's
+/// watch judges them: each closed until it was heard, when it says so, when
+/// it can't be read, and once it is old.
+struct Voice {
+    slide: Word,
+    mute: Word,
+}
+
+impl Default for Voice {
+    fn default() -> Self {
+        Self {
+            slide: Word::new(PRIVACY_LAPSE_US, |lease| {
+                lease["permitted"] == true && lease["physical_muted"] != true
+            }),
+            // Whatever muted it: asleep, a button, the restart guard, an app.
+            mute: Word::new(MUTE_LAPSE_US, |mute| mute["muted"] == false),
+        }
+    }
+}
+
+impl Voice {
+    /// Whether the slide is open and the lamp not muted at `now_us`.
+    fn open(&self, now_us: u64) -> bool {
+        self.slide.open(now_us) && self.mute.open(now_us)
+    }
+}
+
+/// One of the voice's words.
+struct Word {
+    /// When the newest was said, on this boot's monotonic clock, if it
+    /// opens; 0 if it closes, or none was heard.
+    said_us: AtomicU64,
+    good_us: u64,
+    opens: fn(&Value) -> bool,
+}
+
+impl Word {
+    fn new(good_us: u64, opens: fn(&Value) -> bool) -> Self {
+        Self {
+            said_us: AtomicU64::new(0),
+            good_us,
+            opens,
+        }
     }
 
-    /// Ask the ring for the mark at `now_us`, if [`MARK_EVERY`] has passed
-    /// since the last ask.
-    fn ask(&mut self, now_us: u64) {
-        let every = MARK_EVERY.as_micros() as u64;
-        if self
-            .asked_us
-            .is_some_and(|asked| now_us.saturating_sub(asked) < every)
-        {
+    fn open(&self, now_us: u64) -> bool {
+        let said_us = self.said_us.load(Ordering::Acquire);
+        said_us != 0 && now_us.saturating_sub(said_us) < self.good_us
+    }
+
+    fn take(&self, message: &Message, from: VoiceFrom) {
+        if from == VoiceFrom::Simulator && message.header.source != VOICE {
             return;
         }
-        let mark = RingMark {
-            claim: Claim {
-                source: MARK_SOURCE.to_owned(),
-                priority: Priority::Skill,
-                clock_id: self.clock_id.clone(),
-                until_us: now_us.saturating_add(MARK_HOLDS.as_micros() as u64),
-            },
-            kind: MarkKind::Camera,
-            blink: false,
-        };
-        match self.asks.publish_json(now_us, &mark) {
-            Ok(_) => {
-                self.failing = false;
-                self.first_us.get_or_insert(now_us);
-                self.asked_us = Some(now_us);
-            }
-            Err(error) => {
-                if !self.failing {
-                    eprintln!("pai-bridge: the ring's camera mark was not asked: {error}");
-                }
-                self.failing = true;
+        let opens = message.json().is_ok_and(|said| (self.opens)(&said));
+        let said_us = if opens { message.header.at_us } else { 0 };
+        self.said_us.store(said_us, Ordering::Release);
+    }
+
+    /// Each word as it comes, until `done`.
+    fn follow(&self, mut subscriber: Subscriber, from: VoiceFrom, done: &AtomicBool) {
+        while !done.load(Ordering::Acquire) {
+            match subscriber.recv(WAIT) {
+                Ok(Some(message)) => self.take(&message, from),
+                Ok(None) => {}
+                // What was heard grows old, and closes.
+                Err(_) => thread::sleep(WAIT),
             }
         }
     }
+}
 
-    /// Whether the ring said, at or after the first ask and within
-    /// [`MARK_SHOWN_WITHIN`] of `now_us`, that it drew this mark: its own
-    /// word only (`RingMarkDrawn::SOURCE`, as pai-control hears it), for
-    /// [`MARK_SOURCE`], on this boot's clock.
-    fn shown(&mut self, now_us: u64) -> bool {
-        for _ in 0..MOST_WORDS {
-            let Ok(Some(message)) = self.said.recv(Duration::ZERO) else {
-                break;
-            };
-            if message.header.source == RingMarkDrawn::SOURCE
-                && let Ok(drawn) = message.parse::<RingMarkDrawn>()
-                && drawn.source == MARK_SOURCE
-                && drawn.clock_id == self.clock_id
-                && self.first_us.is_some_and(|first| drawn.at_us >= first)
-            {
-                self.drawn_us = Some(self.drawn_us.map_or(drawn.at_us, |at| at.max(drawn.at_us)));
-            }
-        }
-        let _ = self.said.notices();
-        let within = MARK_SHOWN_WITHIN.as_micros() as u64;
-        self.drawn_us
-            .is_some_and(|drawn| now_us.saturating_sub(drawn) <= within)
+/// Sets its flag when it goes.
+struct Done<'a>(&'a AtomicBool);
+
+impl Drop for Done<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
     }
 }
 
@@ -635,40 +627,35 @@ pub fn wanted_file(environment: impl Fn(&str) -> Option<std::ffi::OsString>) -> 
         .filter(|path| path.is_absolute())
 }
 
-/// The newest frame, each new one once, while the kit is on, the lamp is not
-/// private and the ring shows the camera's mark ([`look`]). Once the last
-/// client lets go the mark is asked no more, and lapses within
-/// [`MARK_HOLDS`].
-fn watch(camera: &Camera, mark: &mut Mark, told: &Told, stop: &Stop) {
+/// The newest frame, each new one once, while the camera may be read
+/// ([`look`]).
+fn watch(camera: &Camera, voice: &Voice, told: &Told, stop: &Stop) {
     let mut last = None;
     while !stop.now() {
-        if let Some(frame) = look(camera, mark, &mut last) {
+        if let Some(frame) = look(camera, voice, &mut last) {
             let _ = told.sender.send(Arc::new(frame));
         }
         thread::sleep(camera.every);
     }
 }
 
-/// One look: the kit first, off and nothing is read, sent or asked of the
-/// ring; then privacy, private and nothing is read or sent and the mark is
-/// not renewed; then the mark asked, and the frame read and sent only
-/// within [`MARK_SHOWN_WITHIN`] of the ring's word that it drew it. The kit
-/// and privacy are asked again once the frame is read, as pai-control asks
-/// before a frame leaves.
-fn look(camera: &Camera, mark: &mut Mark, last: &mut Option<u64>) -> Option<Frame> {
-    if !camera.kit.on() || private(&camera.bus) {
+/// Whether the camera may be read now: the kit on, asked before anything
+/// else, the slide open and the lamp not muted.
+fn open(camera: &Camera, voice: &Voice) -> bool {
+    camera.kit.on() && voice.open(camera.bus.now().monotonic_us)
+}
+
+/// One look: nothing is read or sent unless the camera is [`open`], asked
+/// again once the frame is read, as pai-control asks before a frame leaves.
+fn look(camera: &Camera, voice: &Voice, last: &mut Option<u64>) -> Option<Frame> {
+    if !open(camera, voice) {
         return None;
     }
     if let Some(wanted) = &camera.wanted {
         let _ = fs::write(wanted, b"");
     }
-    let now_us = pai_bus::monotonic_us();
-    mark.ask(now_us);
-    if !mark.shown(now_us) {
-        return None;
-    }
     let frame = newest(camera, last).ok()?;
-    (camera.kit.on() && !private(&camera.bus)).then_some(frame)
+    open(camera, voice).then_some(frame)
 }
 
 /// The frame `camera/image`'s kept message names, as a
@@ -738,9 +725,6 @@ mod tests {
     use super::*;
     use pai_bus::Declaration;
     use std::{path::Path, time::Instant};
-
-    /// The boot's clock id the tests' marks and the ring's words are on.
-    const CLOCK: &str = "lbr-test-boot";
 
     /// A scratch bus root of a test's own.
     struct Root(PathBuf);
@@ -922,7 +906,7 @@ mod tests {
             fresh: camera_topic::FRESH,
             wanted: None,
             kit: KitGate::new(|| true),
-            clock_id: CLOCK.to_owned(),
+            voice: VoiceFrom::Simulator,
             reads: Arc::default(),
         }
     }
@@ -1062,7 +1046,7 @@ mod tests {
             fresh: camera_topic::FRESH,
             wanted,
             kit: KitGate::new(|| true),
-            clock_id: CLOCK.to_owned(),
+            voice: VoiceFrom::Simulator,
             reads: Arc::default(),
         };
         let names = || {
@@ -1087,6 +1071,7 @@ mod tests {
             let _ = root.bus();
             names()
         };
+        let _says = Says::open(&root.bus());
         let feed = feeds.camera(camera(None)).unwrap();
         thread::sleep(Duration::from_millis(100));
         assert_eq!(names(), before);
@@ -1104,100 +1089,6 @@ mod tests {
         fs::remove_file(&file).unwrap();
         thread::sleep(Duration::from_millis(100));
         assert!(!file.exists());
-    }
-
-    /// The ring's stand-in: hears `light/mark` and, while it draws
-    /// (`draws`), says on `light/mark_drawn` every 100 ms, as the ring's own
-    /// source, that it drew each mark still held, as the voice's ring worker
-    /// says it every 250 ms at most. Every mark it hears is kept, with when.
-    struct Ring {
-        draws: Arc<AtomicBool>,
-        marks: Arc<Mutex<Vec<(Instant, Header, RingMark)>>>,
-        /// When it first said it drew a mark.
-        first_said: Arc<Mutex<Option<Instant>>>,
-        stop: Arc<AtomicBool>,
-        thread: Option<thread::JoinHandle<()>>,
-    }
-
-    impl Ring {
-        fn start(bus: &Bus, draws: bool) -> Self {
-            let mut asked = bus
-                .subscribe_typed(RingMark::TOPIC, "ring", RingMark::TYPE)
-                .unwrap();
-            let mut said = bus
-                .publisher_declared(
-                    RingMarkDrawn::TOPIC,
-                    &RingMarkDrawn::declaration(),
-                    RingMarkDrawn::SOURCE,
-                )
-                .unwrap();
-            let draws = Arc::new(AtomicBool::new(draws));
-            let marks: Arc<Mutex<Vec<(Instant, Header, RingMark)>>> = Arc::default();
-            let first_said: Arc<Mutex<Option<Instant>>> = Arc::default();
-            let stop = Arc::new(AtomicBool::new(false));
-            let thread = thread::spawn({
-                let (draws, marks, first_said, stop) = (
-                    draws.clone(),
-                    marks.clone(),
-                    first_said.clone(),
-                    stop.clone(),
-                );
-                move || {
-                    let mut held: HashMap<String, u64> = HashMap::new();
-                    let mut said_us = 0u64;
-                    while !stop.load(Ordering::Acquire) {
-                        while let Ok(Some(message)) = asked.recv(Duration::from_millis(10)) {
-                            if let Ok(mark) = message.parse::<RingMark>() {
-                                held.insert(mark.claim.source.clone(), mark.claim.until_us);
-                                marks.lock().unwrap().push((
-                                    Instant::now(),
-                                    message.header.clone(),
-                                    mark,
-                                ));
-                            }
-                        }
-                        let now_us = pai_bus::monotonic_us();
-                        held.retain(|_, until| *until > now_us);
-                        if draws.load(Ordering::Acquire) && now_us - said_us >= 100_000 {
-                            said_us = now_us;
-                            for source in held.keys() {
-                                let word = RingMarkDrawn {
-                                    source: source.clone(),
-                                    clock_id: CLOCK.to_owned(),
-                                    at_us: now_us,
-                                };
-                                said.publish_json(now_us, &word).unwrap();
-                                first_said.lock().unwrap().get_or_insert_with(Instant::now);
-                            }
-                        }
-                    }
-                }
-            });
-            Self {
-                draws,
-                marks,
-                first_said,
-                stop,
-                thread: Some(thread),
-            }
-        }
-
-        fn marks(&self) -> Vec<(Instant, Header, RingMark)> {
-            self.marks.lock().unwrap().clone()
-        }
-
-        fn first_said(&self) -> Option<Instant> {
-            *self.first_said.lock().unwrap()
-        }
-    }
-
-    impl Drop for Ring {
-        fn drop(&mut self) {
-            self.stop.store(true, Ordering::Release);
-            if let Some(thread) = self.thread.take() {
-                let _ = thread.join();
-            }
-        }
     }
 
     /// A thread of its own saying a `camera/image` frame every 40 ms, its
@@ -1241,34 +1132,69 @@ mod tests {
         }
     }
 
-    /// The voice's privacy lease, said every 10 ms as `permitted` (and the
-    /// switch open, or closed when not), until it is dropped.
-    struct Lease {
+    /// The voice's stand-in: until it is dropped, says the privacy lease
+    /// every 10 ms and the mute every 100 ms (the voice's own is every
+    /// second), as `slide` and `mute` have them; none, and it says none. A
+    /// change is said before the call that makes it returns, as the voice
+    /// says its own at once.
+    struct Says {
+        slide: Arc<Mutex<(Option<bool>, pai_bus::Publisher)>>,
+        mute: Arc<Mutex<(Option<Value>, pai_bus::Publisher)>>,
         stop: Arc<AtomicBool>,
         thread: Option<thread::JoinHandle<()>>,
     }
 
-    impl Lease {
-        fn start(bus: &Bus, permitted: bool) -> Self {
-            let mut publisher = lease_publisher(bus);
+    impl Says {
+        /// The slide open and the lamp not muted.
+        fn open(bus: &Bus) -> Self {
+            Self::start(bus, Some(true), Some(json!({"muted": false})))
+        }
+
+        fn start(bus: &Bus, slide: Option<bool>, mute: Option<Value>) -> Self {
+            let slide = Arc::new(Mutex::new((slide, lease_publisher(bus, VOICE))));
+            let mute = Arc::new(Mutex::new((mute, mute_publisher(bus, VOICE))));
             let stop = Arc::new(AtomicBool::new(false));
             let thread = thread::spawn({
-                let stop = stop.clone();
+                let (slide, mute, stop) = (slide.clone(), mute.clone(), stop.clone());
                 move || {
-                    while !stop.load(Ordering::Acquire) {
-                        say_lease(&mut publisher, pai_bus::monotonic_us(), permitted);
+                    for turn in 0u64.. {
+                        if stop.load(Ordering::Acquire) {
+                            return;
+                        }
+                        if let (Some(open), leases) = &mut *slide.lock().unwrap() {
+                            say_lease(leases, *open);
+                        }
+                        if turn % 10 == 0
+                            && let (Some(mute), mutes) = &mut *mute.lock().unwrap()
+                        {
+                            say_mute(mutes, mute);
+                        }
                         thread::sleep(Duration::from_millis(10));
                     }
                 }
             });
             Self {
+                slide,
+                mute,
                 stop,
                 thread: Some(thread),
             }
         }
+
+        fn slide(&self, open: bool) {
+            let (slide, leases) = &mut *self.slide.lock().unwrap();
+            say_lease(leases, open);
+            *slide = Some(open);
+        }
+
+        fn mute(&self, mute: Value) {
+            let (said, mutes) = &mut *self.mute.lock().unwrap();
+            say_mute(mutes, &mute);
+            *said = Some(mute);
+        }
     }
 
-    impl Drop for Lease {
+    impl Drop for Says {
         fn drop(&mut self) {
             self.stop.store(true, Ordering::Release);
             if let Some(thread) = self.thread.take() {
@@ -1277,24 +1203,52 @@ mod tests {
         }
     }
 
-    fn lease_publisher(bus: &Bus) -> pai_bus::Publisher {
-        bus.publisher_declared(
-            MicrophonePrivacy::TOPIC,
-            &MicrophonePrivacy::declaration(),
-            "voice",
-        )
-        .unwrap()
+    fn lease_publisher(bus: &Bus, source: &str) -> pai_bus::Publisher {
+        let declared = MicrophonePrivacy::declaration();
+        bus.publisher_declared(MicrophonePrivacy::TOPIC, &declared, source)
+            .unwrap()
     }
 
-    /// One lease said at `at_us`, shaped as `MicrophonePrivacy` is where the
+    fn mute_publisher(bus: &Bus, source: &str) -> pai_bus::Publisher {
+        bus.publisher_declared(VoiceMute::TOPIC, &VoiceMute::declaration(), source)
+            .unwrap()
+    }
+
+    /// `voice/mute` said now.
+    fn say_mute(publisher: &mut pai_bus::Publisher, mute: &Value) {
+        publisher
+            .publish_json(pai_bus::monotonic_us(), mute)
+            .unwrap();
+    }
+
+    /// `voice/privacy` said now, shaped as `MicrophonePrivacy` is where the
     /// gate reads it.
-    fn say_lease(publisher: &mut pai_bus::Publisher, at_us: u64, permitted: bool) {
+    fn say_lease(publisher: &mut pai_bus::Publisher, open: bool) {
         publisher
             .publish_json(
-                at_us,
-                &json!({"permitted": permitted, "physical_muted": !permitted, "no_slide": false}),
+                pai_bus::monotonic_us(),
+                &json!({"permitted": open, "physical_muted": !open, "no_slide": false}),
             )
             .unwrap();
+    }
+
+    /// Nothing is opened and nothing sent for 300 ms, once a look under way
+    /// has ended and what it sent is taken.
+    fn shut(camera: &Camera, frames: &mut broadcast::Receiver<Arc<Frame>>, why: &str) {
+        thread::sleep(Duration::from_millis(250));
+        let reads = camera.reads();
+        while frames.try_recv().is_ok() {}
+        let sent = frame_within(frames, Duration::from_millis(300));
+        assert!(sent.is_none(), "sent: {why}");
+        assert_eq!(camera.reads(), reads, "opened: {why}");
+    }
+
+    fn flows(frames: &mut broadcast::Receiver<Arc<Frame>>, why: &str) {
+        while frames.try_recv().is_ok() {}
+        assert!(
+            frame_within(frames, Duration::from_secs(5)).is_some(),
+            "nothing: {why}"
+        );
     }
 
     /// The first frame given within `within`, if any.
@@ -1321,10 +1275,10 @@ mod tests {
     }
 
     /// Condition (a) of the PM's ruling (c7719145864, ruling 2): with the kit
-    /// off and the eyes saying frames, no frame's file is opened, no frame
-    /// goes and no mark is asked; turned on, frames flow.
+    /// off and the eyes saying frames, no frame's file is opened and no
+    /// frame goes; turned on, frames flow.
     #[test]
-    fn with_the_kit_off_no_frame_is_opened_or_sent_and_no_mark_asked_until_it_is_on() {
+    fn with_the_kit_off_no_frame_is_opened_or_sent_until_it_is_on() {
         let root = Root::new("kit");
         let bus = root.bus();
         let on = Arc::new(AtomicBool::new(false));
@@ -1335,17 +1289,15 @@ mod tests {
             }),
             ..camera_of(&root, &bus)
         };
-        let ring = Ring::start(&bus, true);
         let _eyes = Eyes::start(&bus, &camera.folder);
+        let _says = Says::open(&bus);
         let feeds = Feeds::default();
         let (_feed, mut frames) = subscribed(&feeds, &camera);
         assert!(frame_within(&mut frames, Duration::from_millis(600)).is_none());
         assert_eq!(camera.reads(), 0, "a frame's file was opened");
-        assert!(ring.marks().is_empty(), "the mark was asked");
         on.store(true, Ordering::Release);
         assert!(frame_within(&mut frames, Duration::from_secs(5)).is_some());
         assert!(camera.reads() > 0);
-        assert!(!ring.marks().is_empty());
         // Off again: nothing more is opened.
         on.store(false, Ordering::Release);
         thread::sleep(Duration::from_millis(50));
@@ -1379,164 +1331,146 @@ mod tests {
         assert!(!gate.on(), "unknown content");
     }
 
-    /// Condition (b): the not-private check, as pai-control's watch makes
-    /// it. A lease that says private, or one said more than a second ago,
-    /// opens nothing and sends nothing; no lease ever (no privacy worker)
-    /// is not private.
+    /// Condition (b): a slide that is closed, that the voice never said
+    /// anything of, or whose lease stopped coming, opens nothing and sends
+    /// nothing; nor does an open one while no mute was ever heard.
     #[test]
-    fn a_private_or_stale_lease_opens_and_sends_nothing_and_no_lease_is_not_private() {
-        // No lease ever: frames flow.
-        let root = Root::new("never");
+    fn an_unheard_closed_or_stale_slide_opens_and_sends_nothing() {
+        let root = Root::new("slide");
         let bus = root.bus();
         let camera = camera_of(&root, &bus);
-        let _ring = Ring::start(&bus, true);
-        let _eyes = Eyes::start(&bus, &camera.folder);
-        assert!(!private(&bus));
-        let feeds = Feeds::default();
-        let (_feed, mut frames) = subscribed(&feeds, &camera);
-        assert!(frame_within(&mut frames, Duration::from_secs(5)).is_some());
-
-        let root = Root::new("private");
-        let bus = root.bus();
-        let camera = camera_of(&root, &bus);
-        let ring = Ring::start(&bus, true);
-        let _eyes = Eyes::start(&bus, &camera.folder);
-        // Private, the lease renewed.
-        let lease = Lease::start(&bus, false);
-        thread::sleep(Duration::from_millis(50));
-        assert!(private(&bus));
-        let feeds = Feeds::default();
-        let (_feed, mut frames) = subscribed(&feeds, &camera);
-        assert!(frame_within(&mut frames, Duration::from_millis(500)).is_none());
-        assert_eq!(camera.reads(), 0, "opened while private");
-        assert!(ring.marks().is_empty(), "the mark asked while private");
-        // A lease that says not private, but was said 2 s ago: the voice
-        // stalled.
-        drop(lease);
-        say_lease(
-            &mut lease_publisher(&bus),
-            pai_bus::monotonic_us() - 2_000_000,
-            true,
-        );
-        assert!(private(&bus));
-        assert!(frame_within(&mut frames, Duration::from_millis(500)).is_none());
-        assert_eq!(camera.reads(), 0, "opened under a stale lease");
-        // Renewed and not private: frames flow.
-        let _lease = Lease::start(&bus, true);
-        assert!(frame_within(&mut frames, Duration::from_secs(5)).is_some());
-        assert!(camera.reads() > 0);
-    }
-
-    /// Condition (c): the ring shows the camera's mark while a client reads.
-    /// The mark is asked each second while the feed is held, as pai-control
-    /// asks it, and no more once the last client lets go.
-    #[test]
-    fn the_camera_mark_is_asked_each_second_while_subscribed_and_stops_after() {
-        let root = Root::new("mark");
-        let bus = root.bus();
-        let camera = camera_of(&root, &bus);
-        let ring = Ring::start(&bus, true);
-        let _eyes = Eyes::start(&bus, &camera.folder);
-        let feeds = Feeds::default();
-        let (feed, mut frames) = subscribed(&feeds, &camera);
-        assert!(frame_within(&mut frames, Duration::from_secs(5)).is_some());
-        thread::sleep(Duration::from_millis(2_300));
-        let marks = ring.marks();
-        assert!(marks.len() >= 3, "{} marks", marks.len());
-        for (_, header, mark) in &marks {
-            assert_eq!(header.source, NAME);
-            assert_eq!(header.type_name.as_deref(), Some(RingMark::TYPE));
-            assert_eq!(mark.kind, MarkKind::Camera);
-            assert!(!mark.blink);
-            assert_eq!(mark.claim.source, MARK_SOURCE);
-            assert_eq!(mark.claim.priority, Priority::Skill);
-            assert_eq!(mark.claim.clock_id, CLOCK);
-            assert_eq!(
-                mark.claim.until_us - header.at_us,
-                MARK_HOLDS.as_micros() as u64
-            );
-        }
-        // About a second apart.
-        for pair in marks.windows(2) {
-            let gap = pair[1].0 - pair[0].0;
-            assert!(gap >= Duration::from_millis(900), "{gap:?}");
-        }
-        // Declared as pai-control declares it.
-        assert_eq!(
-            bus.declaration(RingMark::TOPIC).unwrap(),
-            Some(RingMark::declaration())
-        );
-        drop(feed);
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while feeds.running() > 0 {
-            assert!(Instant::now() < deadline, "the feed never ended");
-            thread::sleep(Duration::from_millis(5));
-        }
-        let asked = ring.marks().len();
-        thread::sleep(Duration::from_millis(1_500));
-        assert_eq!(ring.marks().len(), asked, "asked after the last let go");
-    }
-
-    /// Condition (c), failing closed: a ring that never says it drew the
-    /// mark leaves the camera unopened and nothing sent while the mark is
-    /// still asked; once it says so, frames flow, none before its word.
-    #[test]
-    fn without_the_ring_s_word_nothing_is_opened_or_sent_and_with_it_frames_flow() {
-        let root = Root::new("drawn");
-        let bus = root.bus();
-        let camera = camera_of(&root, &bus);
-        let ring = Ring::start(&bus, false);
         let _eyes = Eyes::start(&bus, &camera.folder);
         let feeds = Feeds::default();
         let (_feed, mut frames) = subscribed(&feeds, &camera);
-        assert!(frame_within(&mut frames, Duration::from_millis(1_600)).is_none());
-        assert_eq!(camera.reads(), 0, "opened with no word from the ring");
-        assert!(ring.marks().len() >= 2, "it stopped asking");
-        ring.draws.store(true, Ordering::Release);
-        assert!(frame_within(&mut frames, Duration::from_secs(5)).is_some());
-        let received = Instant::now();
-        assert!(ring.first_said().is_some_and(|said| said <= received));
-        assert!(camera.reads() > 0);
+        shut(&camera, &mut frames, "a silent voice");
+        let says = Says::start(&bus, None, Some(json!({"muted": false})));
+        shut(&camera, &mut frames, "no lease");
+        says.slide(false);
+        shut(&camera, &mut frames, "closed");
+        assert_eq!(camera.reads(), 0);
+        says.slide(true);
+        flows(&mut frames, "open");
+        // The voice stalls: closed within a second.
+        drop(says);
+        thread::sleep(Duration::from_micros(PRIVACY_LAPSE_US));
+        shut(&camera, &mut frames, "a stale lease");
+        let _says = Says::open(&bus);
+        flows(&mut frames, "renewed");
+
+        let root = Root::new("no-mute");
+        let bus = root.bus();
+        let camera = camera_of(&root, &bus);
+        let _eyes = Eyes::start(&bus, &camera.folder);
+        let _says = Says::start(&bus, Some(true), None);
+        let feeds = Feeds::default();
+        let (_feed, mut frames) = subscribed(&feeds, &camera);
+        shut(&camera, &mut frames, "no mute heard");
+        assert_eq!(camera.reads(), 0);
     }
 
-    /// Only the ring's own word counts: one said by another publisher, for
-    /// another asker or on another boot's clock is none.
+    /// Condition (c), since c7962976286 item 4: a muted lamp opens nothing
+    /// and sends nothing, whatever muted it, though its slide is open.
+    /// Nothing is asked of the ring.
     #[test]
-    fn a_word_not_the_ring_s_or_not_this_mark_s_is_no_word() {
+    fn a_muted_lamp_opens_and_sends_nothing_whatever_muted_it_and_unmuted_frames_flow() {
+        let root = Root::new("muted");
+        let bus = root.bus();
+        let camera = camera_of(&root, &bus);
+        let _eyes = Eyes::start(&bus, &camera.folder);
+        let says = Says::open(&bus);
+        let feeds = Feeds::default();
+        let (_feed, mut frames) = subscribed(&feeds, &camera);
+        flows(&mut frames, "open");
+        for mute in [
+            json!({"muted": true}),
+            json!({"muted": true, "reason": "sleep", "muted_by": "sleep"}),
+            json!({"muted": true, "muted_by": "restart_guard"}),
+            json!({"muted": true, "control": true}),
+            json!({}),
+        ] {
+            says.mute(mute.clone());
+            shut(&camera, &mut frames, &mute.to_string());
+            says.mute(json!({"muted": false}));
+            flows(&mut frames, &format!("{mute} ended"));
+        }
+        assert_eq!(bus.declaration("light/mark").unwrap(), None);
+    }
+
+    #[test]
+    fn a_word_opens_only_while_it_is_fresh() {
+        let voice = Voice::default();
+        let at = 10_000_000;
+        assert!(!voice.open(at), "unheard");
+        voice.slide.said_us.store(at, Ordering::Release);
+        assert!(!voice.open(at), "no mute heard");
+        voice.mute.said_us.store(at, Ordering::Release);
+        assert!(voice.open(at));
+        assert!(voice.open(at + PRIVACY_LAPSE_US - 1));
+        assert!(!voice.open(at + PRIVACY_LAPSE_US));
+        assert!(voice.mute.open(at + MUTE_LAPSE_US - 1));
+        assert!(!voice.mute.open(at + MUTE_LAPSE_US));
+    }
+
+    /// On a lamp the kernel names the sender: only the voice's service
+    /// opens the camera, whatever a message's header says, and another's
+    /// word leaves the gate as it was. A simulator's goes by the header.
+    #[test]
+    fn only_the_voice_s_own_word_opens_the_camera() {
         let root = Root::new("words");
         let bus = root.bus();
-        let mut mark = Mark::on(&bus, CLOCK.to_owned()).unwrap();
-        let now_us = pai_bus::monotonic_us();
-        mark.ask(now_us);
-        let word = |source: &str, clock_id: &str| RingMarkDrawn {
-            source: source.to_owned(),
-            clock_id: clock_id.to_owned(),
-            at_us: now_us,
-        };
-        let mut stray = bus
-            .publisher_declared(RingMarkDrawn::TOPIC, &RingMarkDrawn::declaration(), "stray")
-            .unwrap();
-        let mut ring = bus
-            .publisher_declared(
-                RingMarkDrawn::TOPIC,
-                &RingMarkDrawn::declaration(),
-                RingMarkDrawn::SOURCE,
+        let sender = Arc::new(Mutex::new(("pai-skills.service", 0)));
+        let named = sender.clone();
+        let mut heard = bus
+            .subscribe_from_naming(
+                VoiceMute::TOPIC,
+                NAME,
+                VoiceMute::TYPE,
+                VOICE_SERVICE,
+                Box::new(move |_| {
+                    let (unit, uid) = *named.lock().unwrap();
+                    Some(pai_bus::caller::Caller {
+                        unit: Some(unit.to_owned()),
+                        uid,
+                        pid: std::process::id(),
+                    })
+                }),
             )
             .unwrap();
-        stray
-            .publish_json(now_us, &word(MARK_SOURCE, CLOCK))
+        let [_, mut real] = VoiceFrom::Service.subscribe(&bus).unwrap();
+        let mut says = mute_publisher(&bus, VOICE);
+        let mute = Voice::default().mute;
+        let mut say = |muted: bool| {
+            say_mute(&mut says, &json!({"muted": muted}));
+            while let Some(message) = heard.recv(Duration::from_millis(200)).unwrap() {
+                mute.take(&message, VoiceFrom::Service);
+            }
+            mute.open(pai_bus::monotonic_us())
+        };
+        assert!(!say(false), "another service's");
+        *sender.lock().unwrap() = ("pai-voice.service", 1_000);
+        assert!(!say(false), "another user's service of that name");
+        *sender.lock().unwrap() = ("pai-voice.service", 0);
+        assert!(say(false), "the voice's");
+        *sender.lock().unwrap() = ("pai-skills.service", 0);
+        assert!(say(true), "another's word closed it");
+        *sender.lock().unwrap() = ("pai-voice.service", 0);
+        assert!(!say(true));
+        // This process is not the voice's service.
+        assert!(real.recv(Duration::from_millis(200)).unwrap().is_none());
+
+        let mut heard = bus
+            .subscribe_typed(VoiceMute::TOPIC, "simulated", VoiceMute::TYPE)
             .unwrap();
-        ring.publish_json(now_us, &word("control:c_1", CLOCK))
-            .unwrap();
-        ring.publish_json(now_us, &word(MARK_SOURCE, "another-boot"))
-            .unwrap();
-        thread::sleep(Duration::from_millis(50));
-        assert!(!mark.shown(now_us));
-        ring.publish_json(now_us, &word(MARK_SOURCE, CLOCK))
-            .unwrap();
-        thread::sleep(Duration::from_millis(50));
-        assert!(mark.shown(now_us));
-        // Said over a second ago: the ring is not drawing it now.
-        assert!(!mark.shown(now_us + MARK_SHOWN_WITHIN.as_micros() as u64 + 1));
+        let mut simulated = |source: &str| {
+            say_mute(&mut mute_publisher(&bus, source), &json!({"muted": false}));
+            while let Some(message) = heard.recv(Duration::from_millis(200)).unwrap() {
+                if !message.json().unwrap()["muted"].as_bool().unwrap() {
+                    mute.take(&message, VoiceFrom::Simulator);
+                }
+            }
+            mute.open(pai_bus::monotonic_us())
+        };
+        assert!(!simulated(NAME));
+        assert!(simulated(VOICE));
     }
 }

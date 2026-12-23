@@ -36,10 +36,9 @@ simulator writes it (pai-sim's `DIR/kit-switch/on/developer.conf`, the one its
 pai-control reads with the same flag); without it the bridge reads the lamp's
 own, root's `/etc/systemd/system/pai-control.service.d/developer.conf`
 (`pai_msgs::kit::on`), and the product's unit never passes it. Either is read
-at every look of the camera ("The camera", below). `--boot-id` names the boot's
-clock the ring's camera mark is asked on, else
-`/proc/sys/kernel/random/boot_id` (macOS's boot session uuid); pai-sim passes
-its own.
+at every look of the camera ("The camera", below). `--boot-id` is taken
+and not used: it named the clock of the ring's camera mark, which the bridge
+no longer asks, and pai-sim still passes it.
 SIGTERM or SIGINT stops it: the apps calls under way first (up to 1 s), then
 its apps, each app's whole process group (SIGTERM, SIGKILL 2 s later to what is
 left), then its bus sockets, within a second. Run as user `pai` (bus group), as the
@@ -89,7 +88,7 @@ See the [lifecycle boundary](../../os/docs/developer-kit-product.md).
   Bridge-made (both `lamp_kind` `event`): `camera/jpeg`
   (`foxglove.CompressedImage` with Foxglove's own JSON schema, base64 JPEG: the
   eyes' newest `camera/image` frame, as the camera made it, only while the kit
-  is on, the lamp is not private and the ring shows the camera's mark) and
+  is on, the privacy slide is open and the lamp is not muted) and
   `think/slow/events` (JSON, from `slow::publish_event`). A bus topic with one of
   those two names is hidden.
 - **Subscribe**: one bus subscriber per topic (named `bridge`), shared by all
@@ -374,8 +373,7 @@ the first version of this test passed on the Mac and failed on the ARM64
 runner, the Reviewer's HOLD on #9431) failed within its deadline, three calls
 one after another and seventeen at once, while another call still answers;
 `camera/jpeg` from the eyes' `camera/image` frame (1280 by 960, sent as its
-own bytes with its capture time; the kit on, and a stand-in ring saying it drew
-the camera's mark, as the voice's ring worker does); none from another publisher's message, a file
+own bytes with its capture time; the kit on); none from another publisher's message, a file
 outside the eyes' folder, a link in the file's place, a frame of another size
 or a file written after its message, each watched for 300 ms (15 looks), with
 the run folder's `pai-eyes-image` a link to the eyes' folder, as a virtual
@@ -606,33 +604,28 @@ the run (57 files built in) and taken out again: not committed on this branch.
   - **The kit on**, asked before anything else (`KitGate`): the Connect SDK
     switch, validated as pai-control validates it (`pai_msgs::kit`), the
     lamp's own or the file `--kit-flag` names. Off, nothing is read
-    (`camera/image`'s message or its file), nothing sent and no mark asked.
-    Test: `with_the_kit_off_no_frame_is_opened_or_sent_and_no_mark_asked_until_it_is_on`
+    (`camera/image`'s message or its file) and nothing sent.
+    Test: `with_the_kit_off_no_frame_is_opened_or_sent_until_it_is_on`
     (files opened counted, as pai-control's `Topic::reads`).
-  - **Not private**, as pai-control's watch judges it (`feeds::private`,
-    from `watch.rs`'s `kept_of` and `lapse`): `voice/privacy`'s kept lease
-    says capture is not permitted or the switch is closed, or it was said 1 s
-    ago or more by its header's time (a voice that stalled), and the lamp is
-    private: nothing is read or sent and the mark is not renewed, so it lapses.
-    A lamp whose voice never said a lease (no privacy worker) is not private;
-    one that can't be read is. Test:
-    `a_private_or_stale_lease_opens_and_sends_nothing_and_no_lease_is_not_private`.
-  - **The ring's mark**, as pai-control asks it for a computer's camera
-    stream (`feeds::Mark`): `light/mark` (`pai_msgs::RingMark`, declared as
-    pai-control declares it, source `bridge`), kind `camera`, claim source
-    `bridge:camera`, priority skill, until 2 s on, each second while the feed
-    runs; and a frame is read and sent only within 1 s of the ring's
-    `light/mark_drawn` for `bridge:camera` (its own source,
-    `voice_ring_mark`, on this boot's clock, at or after the first ask). It
-    fails closed: the first second is held back while the ring starts
-    drawing, and a ring that never says it drew it leaves the camera unread
-    and nothing sent while the mark is still asked. Once the last client lets
-    go the feed's thread ends within its next look, the mark is asked no more
-    and lapses within 2 s. Tests:
-    `the_camera_mark_is_asked_each_second_while_subscribed_and_stops_after`,
-    `without_the_ring_s_word_nothing_is_opened_or_sent_and_with_it_frames_flow`
-    and `a_word_not_the_ring_s_or_not_this_mark_s_is_no_word`.
-  The kit and privacy are asked again once a frame is read, before it goes.
+  - **The slide open** (`feeds::Voice`), as pai-control's watch judges it:
+    `voice/privacy`'s newest lease says capture is permitted and the switch is
+    not closed, and was said under 1 s ago. Test:
+    `an_unheard_closed_or_stale_slide_opens_and_sends_nothing`.
+  - **Not muted**, in place of the ring's mark since the PM's c7962976286,
+    item 4: `voice/mute`'s newest word says `muted` false, and was said under
+    3 s ago. Whatever mutes it closes the camera (asleep, a button, the
+    restart guard, an app). Test:
+    `a_muted_lamp_opens_and_sends_nothing_whatever_muted_it_and_unmuted_frames_flow`.
+    One frame already read and handed to the subscribers when the mute comes
+    can still arrive; the next look sends nothing.
+  Both are closed until heard, so a first frame waits up to a second for the
+  voice's next mute, and when a word can't be read. Both are taken only from
+  `pai-voice.service`, as the kernel names each message's sender
+  (`Bus::subscribe_from`), so never from the topic's kept file. With
+  `--kit-flag`, a simulator's, no service runs the voice: its word is taken by
+  the name in its header (`VoiceFrom`). Test:
+  `only_the_voice_s_own_word_opens_the_camera`.
+  All three are asked again once a frame is read, before it goes.
 - A frame sent is the camera's own, as it made it: the file's bytes, 1280 by
   960 on the product, with no decode or encode. Scaling it to 320 across, as
   the eyes' still was, was the first design and is not done. libjpeg-turbo's
