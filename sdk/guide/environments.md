@@ -39,7 +39,12 @@ For rooms with a second scenario, select it with `pai env test --variation 1`.
 
 **Submit a scored run.** Check the files with `pai env submit --dry-run`.
 Remove private data. Run `pai login`, then `pai env submit`. Official runs
-play in real time. A room with local goals is practice only.
+play in real time. An environment that someone submitted is scored by its goals.
+
+**Submit an environment you made.** Run `pai env submit environments/my-room`. If it is valid,
+it is on the site at once for anyone to open, practise in and submit programs to. Submit it
+again to update it. `pai env submit my-room --remove` takes it off. Open somebody else's with
+`pai env open their-room --trust`, after you decide to trust its code.
 
 **Switch robots.** [Install Reachy Mini support](../python/README.md#local-practice-with-reachy-mini). Run `cd ..` and `pai robot new reachy-mini pip`. Reopen with
 `pai env open dj-club --robot pip` to test the same program on Pip.

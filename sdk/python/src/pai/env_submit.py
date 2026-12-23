@@ -41,17 +41,19 @@ def site_account():
 
 def register(subparsers):
     submit = subparsers.add_parser(
-        "submit", help="submit a program in a scored environment",
-        description="Environments you create or fork are practice only. Share the source folder containing "
-                    "environment.json. In a scored environment, run pai env submit --dry-run in the working "
-                    "folder to review the files and remove secrets. Run pai login and pai env submit. "
+        "submit", help="submit a program for a score, or an environment you made",
+        description="To submit a program, run pai env submit --dry-run in the working folder to review the files "
+                    "and remove secrets. Run pai login and pai env submit. To put an environment you made on the "
+                    "site for anyone to open, give its source folder: pai env submit environments/my-room. "
                     "The default is https://robot.autonomous.ai. For local testing only, set PAI_SITE_URL "
                     "to a loopback URL before signing in. "
-                    "The upload includes main.py and supporting files (up to 60 files and 5 MB). "
-                    "Only scored environments return a run link, score, reasons and rank.",
+                    "A program includes main.py and supporting files (up to 60 files and 5 MB) and returns a run "
+                    "link, score, reasons and rank. An environment is up to 60 files and 20 MB.",
     )
     submit.add_argument("--dry-run", action="store_true",
                         help="show the exact files and sizes without signing in or uploading")
+    submit.add_argument("folder", nargs="?", help="source folder of an environment you made (it contains environment.json)")
+    submit.add_argument("--remove", action="store_true", help="take an environment you submitted off the site, by its ID")
     submit.set_defaults(run=run)
 
 
@@ -75,6 +77,8 @@ def request(method, path, token, body=None):
     try:
         connection.request(method, path, body=body, headers=headers)
         response = connection.getresponse()
+        if response.status == 401 and path.startswith("/api/environments"):
+            raise LampError("Your sign-in expired. Run pai login, then retry.")
         if response.status == 401 and path.startswith("/api/submit"):
             raise LampError("Your sign-in expired. Run pai login, then retry pai env submit." if method == "POST"
                             else "Your sign-in expired. Run pai login and open the run link above.")
@@ -229,6 +233,15 @@ def raise_error(error):
 
 def run(args):
     root = Path.cwd()
+    folder = getattr(args, "folder", None)
+    if getattr(args, "remove", False):
+        from . import env_publish
+        if not folder:
+            raise ValueError("Name the environment to remove: pai env submit my-room --remove.")
+        return env_publish.remove(args, Path(folder).name)
+    if folder or ((root / "environment.json").is_file() and not (root / ".pai-env.json").is_file()):
+        from . import env_publish
+        return env_publish.submit(args, Path(folder or root))
     marker = root / ".pai-env.json"
     try:
         if marker.is_symlink():
@@ -247,14 +260,15 @@ def run(args):
     kind = project.get("kind", "lamp")
     from . import environments
     source = environments.created(environment)
-    if source is not None:
-        folder = f"{environment}/ containing environment.json"
-        if source == root.parent / "environments" / environment:
-            folder = f"../environments/{environment}/"
-        raise LampError(f"{environment} is practice only. To share it, send the source folder {folder}")
     entry = environments.catalog()["entries"].get(environment)
-    if not entry or not environments.listing(entry).get("scored"):
+    if not entry:
         raise LampError(f"{environment} is practice only and does not accept submissions.")
+    if not environments.listing(entry).get("scored"):
+        # Scored by its goals once it is on the site: an environment somebody made.
+        from . import env_publish
+        if env_publish.published(environment) is None:
+            raise LampError(f"{environment} is not on {site()} yet. Submit the environment first: pai env submit {source}"
+                            if source is not None else f"{environment} is practice only and does not accept submissions.")
     if kind not in ("lamp", "reachy-mini") or kind not in environments.listing(entry)["robots"]:
         raise LampError(f"Choose a supported robot with pai env open {environment} --robot NAME.")
     suffix = "&kind=reachy-mini" if kind == "reachy-mini" else ""

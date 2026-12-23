@@ -151,6 +151,8 @@ def test_practice_only_stops_before_login(folder, monkeypatch, capsys):
     (desk / "environment.json").write_text('{"name":"desk"}')
     (desk / "challenge.json").write_text('{"practice":[{"goals":[]}]}')
     monkeypatch.setattr(site, "credential", lambda: pytest.fail("must refuse before login"))
+    from pai import env_publish
+    monkeypatch.setattr(env_publish, "published", lambda name: None)
     (folder / ".pai-env.json").write_text('{"name":"desk"}')
     assert cli.main(["env", "submit"]) != 0
     assert capsys.readouterr().err.splitlines() == ["pai: desk is practice only and does not accept submissions."]
