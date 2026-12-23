@@ -672,6 +672,38 @@ fn difference(name: &str, actual: &[u8]) -> Option<String> {
                 "InaccessiblePaths=-/var/lib/pai-journal ",
                 "InaccessiblePaths=-/var/lib/lamp-journal -/var/lib/pai-journal ",
                 1,
+            )
+            // The camera's third condition is the mute, no longer the ring's mark.
+            .replacen(
+                concat!(
+                    "so off reads, sends and asks nothing (feeds test\n",
+                    "#      with_the_kit_off_no_frame_is_opened_or_sent_and_no_mark_asked_until_it_is_on);\n",
+                ),
+                concat!(
+                    "so off reads and sends nothing (feeds test\n",
+                    "#      with_the_kit_off_no_frame_is_opened_or_sent_until_it_is_on);\n",
+                ),
+                1,
+            )
+            .replacen(
+                concat!(
+                    "#  (b) it honours the not-private check as pai-control does: voice/privacy saying private, or its lease a second\n",
+                    "#      old, reads and sends nothing and lets the ring's mark lapse; no lease ever is not private (feeds test\n",
+                    "#      a_private_or_stale_lease_opens_and_sends_nothing_and_no_lease_is_not_private);\n",
+                    "#  (c) the ring shows the camera in use while any client reads: light/mark (camera, bridge:camera) each second while\n",
+                    "#      the feed runs, and a frame only within 1 s of the ring's light/mark_drawn for it, so a mark never drawn sends\n",
+                    "#      nothing (feeds tests the_camera_mark_is_asked_each_second_while_subscribed_and_stops_after and\n",
+                    "#      without_the_ring_s_word_nothing_is_opened_or_sent_and_with_it_frames_flow).\n",
+                ),
+                concat!(
+                    "#  (b) it honours the privacy slide as pai-control does: voice/privacy saying private, never heard, or its lease a second\n",
+                    "#      old, reads and sends nothing (feeds test an_unheard_closed_or_stale_slide_opens_and_sends_nothing);\n",
+                    "#  (c) the lamp is not muted (voice/mute), whatever muted it, in place of the ring's mark since the PM's c7962976286,\n",
+                    "#      item 4; no mute heard for 3 s is muted (feeds test\n",
+                    "#      a_muted_lamp_opens_and_sends_nothing_whatever_muted_it_and_unmuted_frames_flow).\n",
+                    "#  Both words are taken only from pai-voice.service, as the kernel names each message's sender.\n",
+                ),
+                1,
             ),
         // #11176 documents the new default.
         "product/pai-control.service" => text.replacen(

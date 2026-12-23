@@ -1,35 +1,49 @@
-"""Run against an installed Creator wheel. No simulator or site required."""
+"""A program for an environment you made: accepted once the environment is on the site, explained before that."""
 import json
-import subprocess
-import sys
 
 import pytest
-from pai import environments
+from pai import cli, env_publish, env_submit, environments
 
 
-@pytest.mark.parametrize("name", ["my-place", "my-club"])
-@pytest.mark.parametrize("custom", [False, True])
-@pytest.mark.parametrize("flags", [[], ["--dry-run"]])
-def test_share_source_instead_of_uploading(tmp_path, monkeypatch, name, custom, flags):
+@pytest.fixture
+def working(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("PAI_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("PAI_SITE_URL", raising=False)
-    source = tmp_path / ("custom" if custom else "environments") / name
+    monkeypatch.setenv("PAI_SITE_URL", "http://127.0.0.1:8800")
+    source = tmp_path / "environments" / "my-place"
     source.mkdir(parents=True)
     monkeypatch.setenv("PAI_ENVIRONMENTS", str(source.parent))
-    info = {"name": name, "scored_by": "goals"}
-    if name == "my-club":
-        info["remix_of"] = "dj-club"
-    (source / "environment.json").write_text(json.dumps(info))
+    (source / "environment.json").write_text(json.dumps({"name": "my-place", "scored_by": "goals"}))
     environments.remember(source)
-    working = tmp_path / name
-    working.mkdir()
-    (working / ".pai-env.json").write_text(json.dumps({"name": name}))
-    # No main.py or credentials. Refusal must precede packing and sign-in.
-    result = subprocess.run([sys.executable, "-m", "pai", "env", "submit", *flags],
-                            cwd=working, capture_output=True, text=True, timeout=30)
-    assert result.returncode != 0
-    assert not result.stdout
-    folder = f"{name}/ containing environment.json" if custom else f"../environments/{name}/"
-    assert result.stderr.splitlines() == [
-        f"pai: {name} is practice only. To share it, send the source folder {folder}"]
+    folder = tmp_path / "my-place"
+    folder.mkdir()
+    (folder / ".pai-env.json").write_text(json.dumps({"name": "my-place"}))
+    (folder / "main.py").write_text("pass")
+    monkeypatch.chdir(folder)
+    return source
+
+
+@pytest.mark.parametrize("flags", [[], ["--dry-run"]])
+def test_the_environment_goes_first(working, monkeypatch, capsys, flags):
+    monkeypatch.setattr(env_publish, "published", lambda name: None)
+    for function in ("credential", "pack", "request"):
+        monkeypatch.setattr(env_submit, function, lambda *args: pytest.fail("must refuse first"))
+    assert cli.main(["env", "submit", *flags]) != 0
+    out, err = capsys.readouterr()
+    assert not out and err.splitlines() == [
+        f"pai: my-place is not on http://127.0.0.1:8800 yet. Submit the environment first: pai env submit {working.resolve()}"]
+
+
+def test_then_its_programs_are_scored(working, monkeypatch, capsys):
+    monkeypatch.setattr(env_publish, "published", lambda name: {"id": name})
+    monkeypatch.setattr(env_submit, "credential", lambda: "t" * 43)
+    asked = []
+
+    def request(method, path, token, body=None):
+        asked.append((method, path))
+        return dict(status="done", run_id="abc", score=60, reasons=["Bedtime: 6 of 10 goals"], rank=1)
+
+    monkeypatch.setattr(env_submit, "request", request)
+    assert cli.main(["env", "submit"]) == 0
+    assert asked == [("POST", "/api/submit?environment=my-place")]
+    assert "Score 60" in capsys.readouterr().out

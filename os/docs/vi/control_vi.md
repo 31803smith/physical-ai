@@ -180,9 +180,8 @@ công tắc `PAI_EYES_FAST_STREAM` cũng đã bị bỏ.
   đa 100 ms (ở 25 khung một giây, lần đọc có thể rơi vào giữa lúc mắt đổi tên
   tệp và lúc nó báo), rồi mới bị từ chối "the frame was being written; ask
   again". Không có khung, khung đã hết hạn hoặc quá 1 s, hay không phải của
-  mắt: "the camera is closed". Trước khi vòng đèn nháy dấu, chỉ tin nhắn được
-  bus giữ được xem; tệp khung chỉ được mở sau khi vòng đèn báo đã
-  vẽ dấu, nên một snapshot bị từ chối vì dấu không đọc khung nào.
+  mắt: "the camera is closed". Đèn đang riêng tư hoặc đang tắt tiếng thì từ
+  chối trước khi mở tệp khung nào.
 - `camera.stream` chỉ đăng ký `camera/image` khi đang chạy. Với kênh nhị phân
   của server (sản phẩm luôn có), đó là luồng nhanh: mọi khung hình camera tạo
   ra, dưới dạng tin nhắn WebSocket nhị phân (câu trả lời có `fast: true`).
@@ -197,6 +196,23 @@ công tắc `PAI_EYES_FAST_STREAM` cũng đã bị bỏ.
   sản phẩm: pai-control không giải mã hay mã hoá lại ảnh nào. Phần đầu mỗi
   khung hình cho biết `width`, `height` thật và `age_ms` (từ lúc chụp đến
   lúc gửi).
+- **Công tắc riêng tư và tắt tiếng đều chặn camera.** Không thấy gì khi công
+  tắc riêng tư đang bật (`private`, theo `voice/privacy`, hoặc khi lease của
+  nó ngừng đến) hay khi đèn đang tắt tiếng (`refused: the lamp is muted`,
+  `voice/mute` vì bất kỳ lý do nào): được hỏi trước khi một luồng bắt đầu,
+  trước mỗi ảnh và hỏi lại sau khi đã đọc khung, nên luồng đang chạy kết thúc
+  ngay bằng `camera.ended`. **Chưa nghe được thì coi là đóng:** sau khi
+  `pai-control` khởi động, không thấy gì cho đến khi đã nghe cả hai, và tắt
+  tiếng không được nói lại trong 3 s, hay lease trong 1 s, thì đóng lại. Cả
+  hai chỉ được nhận từ service của voice, theo tên kernel gán cho từng bên
+  gửi (`server::watch_bus`, bus.md "Writers checked"; trình mô phỏng, truyền
+  `--kit-flag`, không có service đó và nhận theo tên trong phần đầu,
+  `voice`). Điều này đi kèm quyền `camera` của máy, vẫn cần có. Vòng đèn cũng
+  được xin dấu của nó, một chấm đỏ nhỏ cố định (`light/mark`,
+  ring-choreography.md, "A computer's mark"), nháy một lần cho snapshot;
+  **không ảnh nào chờ vòng đèn báo đã vẽ dấu**. Khung nhị phân chỉ được gửi
+  khi luồng của máy đó còn chạy và máy còn giữ `camera`. Nơi pai-control
+  không xin được dấu (không có bus) thì không có camera.
 - Camera mở khi được hỏi (`--camera-opens-on-demand`, đèn bàn ảo của
   pai-sim): khi chưa có khung nào, pai-control vẫn xin dấu trên vòng đèn để
   camera mở, ở cả hai kiểu luồng; snapshot chờ tối đa 3 s cho khung đầu tiên.

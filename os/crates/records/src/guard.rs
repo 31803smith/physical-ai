@@ -63,6 +63,14 @@ mod implementation {
     const MAX_SHOW_BYTES: usize = 65_536;
     const TOTAL_BUDGET: Duration = Duration::from_secs(10);
     const COMMAND_BUDGET: Duration = Duration::from_secs(2);
+    /// How many times the voice unit is looked at around the process scan
+    /// before a change refuses. A restart while the scan ran (a move's round
+    /// restarts the voice: R11a on #12192, `pai-records` exit 2 on lamp-9e5f's
+    /// 21233 to 24160 move) is looked at again once the unit has settled,
+    /// never trusted across the change.
+    const ATTEMPTS: usize = 4;
+    /// The wait before looking again, within [`TOTAL_BUDGET`].
+    const SETTLE: Duration = Duration::from_millis(750);
 
     fn refused(message: &'static str) -> io::Error {
         io::Error::other(message)
@@ -1029,24 +1037,40 @@ mod implementation {
     }
 
     // The closures make ordering, restart races, and query failures testable
-    // without systemctl, a Linux process tree, or a lamp.
+    // without systemctl, a Linux process tree, or a lamp. `settle` waits
+    // before the unit is looked at again, and says false when there is no
+    // time left to.
     fn guard_with(
         mut snapshot: impl FnMut() -> io::Result<Snapshot>,
         mut inspect: impl FnMut(&Snapshot) -> io::Result<BTreeSet<String>>,
+        mut settle: impl FnMut() -> bool,
     ) -> io::Result<BTreeSet<String>> {
-        let before = snapshot()?;
-        let mut sessions = inspect(&before)?;
-        // A finite diagnostic child can be born while /proc is enumerated and
-        // outlive its coordinator. A second pass catches a surviving child
-        // missed by the moving PID iterator. These trusted audio workers do
-        // not spawn further record-writing processes. Keep both passes' sets.
-        sessions.extend(inspect(&before)?);
-        let after = snapshot()?;
-        if before != after {
-            return Err(refused("voice unit changed during protection check"));
+        // Everything any attempt saw stays protected: a look that a change
+        // cut short adds protection, never removes it.
+        let mut sessions = BTreeSet::new();
+        for attempt in 1..=ATTEMPTS {
+            let before = snapshot()?;
+            sessions.insert(before.invocation.clone());
+            sessions.extend(inspect(&before)?);
+            // A finite diagnostic child can be born while /proc is enumerated
+            // and outlive its coordinator. A second pass catches a surviving
+            // child missed by the moving PID iterator. These trusted audio
+            // workers do not spawn further record-writing processes. Keep
+            // both passes' sets.
+            sessions.extend(inspect(&before)?);
+            let after = snapshot()?;
+            sessions.insert(after.invocation.clone());
+            if before == after {
+                return Ok(sessions);
+            }
+            // The unit changed under the scan (a restart, a move's switch):
+            // nothing it found is trusted as complete. Look again once it
+            // has settled, while there is time.
+            if attempt == ATTEMPTS || !settle() {
+                break;
+            }
         }
-        sessions.insert(before.invocation);
-        Ok(sessions)
+        Err(refused("voice unit changed during protection check"))
     }
 
     #[cfg(target_os = "linux")]
@@ -1081,6 +1105,16 @@ mod implementation {
                 Snapshot::parse(&bytes, unit, root)?.resolved(|path| fs::canonicalize(path))
             },
             |snapshot| scan_processes(Path::new("/proc"), snapshot, root, deadline, observations),
+            || {
+                // Time for the wait and one more look (two `show`s and the
+                // scans) before the run's budget ends.
+                let enough = Instant::now() + SETTLE + COMMAND_BUDGET * 2;
+                if enough >= deadline {
+                    return false;
+                }
+                std::thread::sleep(SETTLE);
+                true
+            },
         )
     }
 
@@ -1215,7 +1249,8 @@ mod implementation {
                     .replace("ActiveState=active", &format!("ActiveState={state}"))
                     .replace("MainPID=123", "MainPID=0");
                 let parsed = Snapshot::parse(text.as_bytes(), "pai-voice.service", root).unwrap();
-                let result = guard_with(|| Ok(parsed.clone()), |_| Ok(BTreeSet::new())).unwrap();
+                let result =
+                    guard_with(|| Ok(parsed.clone()), |_| Ok(BTreeSet::new()), || true).unwrap();
                 assert!(result.contains(CURRENT));
             }
         }
@@ -1226,6 +1261,7 @@ mod implementation {
             let mut next = first.clone();
             next.invocation = OLD.to_owned();
             let mut calls = 0;
+            // A change with no time left to look again refuses.
             assert!(
                 guard_with(
                     || {
@@ -1237,11 +1273,88 @@ mod implementation {
                         })
                     },
                     |_| Ok(BTreeSet::new()),
+                    || false,
                 )
                 .is_err()
             );
-            assert!(guard_with(|| Err(refused("unavailable")), |_| unreachable!()).is_err());
-            assert!(guard_with(|| Ok(first.clone()), |_| Err(refused("unreadable"))).is_err());
+            assert!(
+                guard_with(|| Err(refused("unavailable")), |_| unreachable!(), || true).is_err()
+            );
+            assert!(
+                guard_with(
+                    || Ok(first.clone()),
+                    |_| Err(refused("unreadable")),
+                    || true
+                )
+                .is_err()
+            );
+        }
+
+        /// R11a (#12192): a move's round restarts the voice while the scan
+        /// runs. The unit is looked at again once it has settled, and the
+        /// run protects both invocations and what each scan found, instead
+        /// of refusing the root (exit 2).
+        #[test]
+        fn a_restart_during_the_check_is_looked_at_again_and_protects_both() {
+            let first = snapshot(Path::new("/sessions"));
+            let mut restarted = first.clone();
+            restarted.invocation = OLD.to_owned();
+            restarted.main_pid = 456;
+            let mut shows = 0;
+            let mut scans = 0;
+            let mut settled = 0;
+            let got = guard_with(
+                || {
+                    shows += 1;
+                    // The restart lands between the first look's two shows.
+                    Ok(if shows == 1 {
+                        first.clone()
+                    } else {
+                        restarted.clone()
+                    })
+                },
+                |_| {
+                    scans += 1;
+                    Ok(BTreeSet::from([
+                        if scans <= 2 { MANUAL } else { OLD }.to_owned()
+                    ]))
+                },
+                || {
+                    settled += 1;
+                    true
+                },
+            )
+            .unwrap();
+            assert_eq!((shows, scans, settled), (4, 4, 1));
+            assert_eq!(
+                got,
+                BTreeSet::from([CURRENT.to_owned(), OLD.to_owned(), MANUAL.to_owned()])
+            );
+        }
+
+        /// A unit that keeps changing is refused after its looks, each one
+        /// waited for, and never trusted.
+        #[test]
+        fn a_unit_that_keeps_changing_is_refused_after_its_looks() {
+            let first = snapshot(Path::new("/sessions"));
+            let mut shows = 0u32;
+            let mut settled = 0;
+            let result = guard_with(
+                || {
+                    shows += 1;
+                    let mut next = first.clone();
+                    next.main_pid = 1000 + shows;
+                    Ok(next)
+                },
+                |_| Ok(BTreeSet::new()),
+                || {
+                    settled += 1;
+                    true
+                },
+            );
+            assert!(result.is_err());
+            assert_eq!(shows as usize, 2 * ATTEMPTS);
+            assert_eq!(settled, ATTEMPTS - 1);
         }
 
         #[test]
@@ -1256,6 +1369,7 @@ mod implementation {
                         if calls == 1 { OLD } else { MANUAL }.to_owned()
                     ]))
                 },
+                || true,
             )
             .unwrap();
             assert_eq!(calls, 2);

@@ -114,7 +114,7 @@ def plan(inputs, start, now, public):
     m = S["verified"](json.loads(envelope), public)
     require(m["sequence"] == seq and m["commit"] == commit
             and m["files_url"] == f"https://github.com/{REPO}/releases/download/{tag}/"
-            and m["min_updater"] == 17 and m["rollout_bps"] == 1000
+            and m["min_updater"] == 18 and m["rollout_bps"] == 1000
             and any(f["name"] == "lamp-update" for f in m["files"]), "wrong signed build policy")
     # No distinct CDN candidate is approved. Only these identical bytes can match either slot.
     fields = dict(channel=m["channel"], sequence=seq, github_envelope_sha256=digest,

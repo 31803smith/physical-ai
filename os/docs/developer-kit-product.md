@@ -92,22 +92,22 @@ conditions Bridge holds at every look of the camera, in this order
 - **The kit on.** Asked before anything else: the Connect SDK switch,
   checked by `pai_msgs::kit` exactly as in Control and Setup. Off, Bridge
   reads nothing (neither `camera/image`'s
-  message nor its file), sends nothing and asks no mark. A simulator names its
+  message nor its file) and sends nothing. A simulator names its
   own switch with `--kit-flag FILE` (a file of Bridge's own user, as pai-sim
   writes it for its pai-control); the product's unit never passes it.
-- **Not private**, as pai-control judges it: the kept `voice/privacy` lease
-  saying capture is not permitted or the switch is closed, or said 1 s ago or
-  more (a stalled voice), is private. Bridge then reads and sends nothing and
-  stops renewing the ring's mark. A lamp that never said a lease (no privacy
-  worker) is not private.
-- **The ring shows the camera in use** while any client reads, as for a
-  computer's camera stream: Bridge asks `light/mark` (kind `camera`, claim
-  source `bridge:camera`, priority skill, 2 s ahead) each second while a
-  client is subscribed to `camera/jpeg`, and reads and sends a frame only
-  within 1 s of the ring's `light/mark_drawn` for `bridge:camera`. It fails
-  closed: the first second is held back while the ring starts drawing, and a
-  ring that never says it drew the mark leaves the camera unread while Bridge
-  keeps asking. When the last client lets go the mark lapses within 2 s.
+- **The slide open**, as pai-control judges it: the voice's `voice/privacy`
+  lease says capture is permitted and the switch is not closed, and was said
+  under 1 s ago.
+- **Not muted** (PM, c7962976286 item 4, in place of the ring's camera mark):
+  the voice's `voice/mute` says it is not muted, and was said under 3 s ago.
+  Whatever mutes the lamp closes the camera: asleep, a button, the restart
+  guard or an app.
+
+A word never heard, too old or unreadable counts as closed, so a first frame
+can wait up to a second for the voice's next mute. Bridge takes both only from
+`pai-voice.service`, as the kernel names each message's sender; a simulator
+runs its voice in no service, so with `--kit-flag` it goes by the name the
+message gives. Bridge asks all three again before a frame goes.
 
 Bridge and its apps
 together share `MemoryMax=1G`, `TasksMax=512`, `CPUQuota=200%` and Unix

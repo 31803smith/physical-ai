@@ -94,22 +94,23 @@ mà Bridge giữ ở mỗi lần nhìn camera, theo thứ tự này
 - **Kit bật.** Được hỏi trước mọi thứ: công tắc Connect SDK, developer.conf,
   được kiểm như pai-control và bước kiểm của Setup kiểm (`pai_msgs::kit`).
   Khi tắt, Bridge không đọc gì (cả tin nhắn `camera/image` lẫn file của nó),
-  không gửi gì và không xin dấu nào. Một trình mô phỏng chỉ công tắc riêng
+  và không gửi gì. Một trình mô phỏng chỉ công tắc riêng
   bằng `--kit-flag FILE` (file của chính user chạy Bridge, như pai-sim ghi
   cho pai-control của nó); unit sản phẩm không bao giờ truyền cờ này.
-- **Không ở chế độ riêng tư**, như pai-control xét: lease `voice/privacy`
-  được giữ nói không cho thu hoặc công tắc đang đóng, hoặc đã được nói từ 1 s
-  trở lên (Voice bị treo), là riêng tư. Khi đó Bridge không đọc, không gửi và
-  ngừng gia hạn dấu trên vòng đèn. Một đèn chưa từng nói lease nào (không có
-  privacy worker) thì không riêng tư.
-- **Vòng đèn cho thấy camera đang được dùng** khi có bất kỳ client nào đọc,
-  như với luồng camera của một máy tính: Bridge xin `light/mark` (loại
-  `camera`, nguồn claim `bridge:camera`, ưu tiên skill, giữ 2 s) mỗi giây khi
-  có client đăng ký `camera/jpeg`, và chỉ đọc và gửi một khung trong vòng 1 s
-  kể từ `light/mark_drawn` của vòng đèn cho `bridge:camera`. Nó đóng khi lỗi:
-  giây đầu bị giữ lại trong lúc vòng đèn bắt đầu vẽ, và nếu vòng đèn không bao
-  giờ nói đã vẽ dấu thì camera không được đọc trong khi Bridge vẫn tiếp tục
-  xin. Khi client cuối cùng rời đi, dấu tắt trong vòng 2 s.
+- **Công tắc riêng tư đang mở**, như pai-control xét: lease `voice/privacy`
+  của Voice nói được phép thu và công tắc không đóng, và được nói cách đây
+  chưa đến 1 s.
+- **Không bị tắt tiếng** (PM, c7962976286 mục 4, thay cho dấu camera trên vòng
+  đèn): `voice/mute` của Voice nói không tắt tiếng, và được nói cách đây chưa
+  đến 3 s. Bất kể điều gì tắt tiếng đèn (đang ngủ, nút bấm, restart guard hay
+  một app), camera đều đóng.
+
+Lời chưa từng nghe thấy, quá cũ hoặc không đọc được đều tính là đóng, nên khung
+đầu tiên có thể chờ đến một giây cho lời `voice/mute` kế tiếp. Bridge chỉ nhận
+cả hai từ `pai-voice.service`, theo người gửi mà kernel nêu cho mỗi tin nhắn;
+trình mô phỏng không chạy Voice trong service nào, nên với `--kit-flag` Bridge
+dựa vào tên nguồn trong tin nhắn. Bridge hỏi lại cả ba điều kiện trước khi gửi
+một khung.
 
 Bridge cùng các app chia sẻ `MemoryMax=1G`, `TasksMax=512`,
 `CPUQuota=200%`, chỉ socket Unix và IP, với module, control group và đồng hồ

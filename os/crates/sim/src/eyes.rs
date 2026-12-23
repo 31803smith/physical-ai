@@ -136,8 +136,8 @@ pub fn voice_environment(dir: &Path) -> Vec<(String, String)> {
 }
 
 /// Which cameras are open: `(the simulated head, the host's webcam)`. The always switch or a client's mark opens both; the voice's permit (`voice/camera_permit`) opens
-/// only the simulated head, and only when `--camera` is on: the host's own webcam is never opened for the voice's listening. So does a developer kit's
-/// subscription to `camera/jpeg` (`kit`, [`kit_wants`]).
+/// only the simulated head, and only when `--camera` is on: the host's own webcam is never opened for the voice's listening. A developer kit's
+/// subscription to `camera/jpeg` (`kit`, [`kit_wants`]) opens both, as a mark does.
 pub fn camera_open(
     always: bool,
     on_mark: bool,
@@ -145,8 +145,10 @@ pub fn camera_open(
     permitted: bool,
     kit: bool,
 ) -> (bool, bool) {
-    let host = always || (on_mark && marked);
-    (host || (on_mark && (permitted || kit)), host)
+    // A kit program's `camera/jpeg` asks no mark of the ring: its asking is
+    // what opens the host's webcam.
+    let host = always || (on_mark && (marked || kit));
+    (host || (on_mark && permitted), host)
 }
 
 /// The container names the file the developer kit's bridge writes while a client is subscribed to `camera/jpeg` (`PAI_BRIDGE_CAMERA_WANTED`).
@@ -1020,11 +1022,11 @@ mod tests {
     }
 
     #[test]
-    fn a_kit_subscription_opens_only_the_simulated_head_and_only_while_it_writes() {
+    fn a_kit_subscription_opens_both_cameras_and_only_while_it_writes() {
         assert_eq!(
             camera_open(false, true, false, false, true),
-            (true, false),
-            "never the host's webcam"
+            (true, true),
+            "as a mark does"
         );
         assert_eq!(
             camera_open(false, false, false, false, true),

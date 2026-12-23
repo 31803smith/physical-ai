@@ -158,6 +158,15 @@ leftover and manually launched voice writers. PID identities and bounded
 manager/process observations are checked for change. Ambiguity, missing
 visibility, a changed unit, unknown output arguments or an unavailable manager
 refuses the entire root. No producer or service process is signaled or frozen.
+A unit that changes while its processes are scanned, as a move's round
+restarts the voice, is looked at again once it has settled: up to four looks,
+0.75 s apart, within the run's 10 s budget. Only a look whose unit was the same
+before and after its scan is complete. Every invocation and session any look
+saw stays protected, and a unit still changing after its last look refuses the
+root as before. Before this, one restart during the check failed the run with
+exit 2 ("voice unit changed during protection check", R11a on #12192:
+lamp-9e5f's 21233 to 24160 move); see
+`a_restart_during_the_check_is_looked_at_again_and_protects_both`.
 The loaded command's binary is resolved through its links before it is
 compared with each process's `exe`, which the kernel gives resolved. A
 product unit names `/opt/pai/voice/current/pai-voice`, and its main

@@ -46,7 +46,7 @@ class Stable(unittest.TestCase):
         self.tag = f"lampos-lamp-voice-{self.seq}"
         self.manifest = dict(channel="lamp-voice", sequence=self.seq, commit="a" * 40,
                              files_url=f"https://github.com/{P.REPO}/releases/download/{self.tag}/",
-                             min_updater=17, rollout_bps=1000, files=[{"name": "lamp-update"}],
+                             min_updater=18, rollout_bps=1000, files=[{"name": "lamp-update"}],
                              units=[{}], settings=[{}])
         self.github_envelope = self.seal(self.manifest)
         self.cdn_envelope = self.seal(dict(self.manifest, files_url=f"{CDN}{self.seq}/files/"))

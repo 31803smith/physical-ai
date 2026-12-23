@@ -26,11 +26,15 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 | `say` for think fast and think slow | 0.1.48 |
 | `pai program deploy` takes the library along to an older lamp | 0.1.46 |
 
-## 0.1.113rc14.dev0 · not released
+## 0.1.113rc15.dev0 · not released
 
 - Coach a home gym session with Lamp or Reachy Mini: `pai env open my-home-gym`.
   Variation 6 has two people lifting at once.
+
+## 0.1.113rc14 · not released
+
 - Tell a bedtime story with real shadows: `pai env open shadow-story`.
+- `pai env submit environments/my-room` sends an environment you made to the site, which checks that it is valid and draws. Only you can see it until the site's team approves it. Then anyone can open it with `pai env open my-room --trust` and submit a program, which is scored by the environment's goals.
 
 ## 0.1.113rc13 · not released
 

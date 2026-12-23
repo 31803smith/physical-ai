@@ -362,11 +362,11 @@ impl RingMark {
 
 /// The ring drew a computer's mark (`light/mark_drawn`): said by the ring
 /// for each asker whose mark ([`RingMark`]) was in a frame it showed, at
-/// most every [`RingMarkDrawn::EVERY_US`] each. pai-control sends a camera
-/// frame only within a second of one for that asker, so a mark asked but
-/// not drawn (the ring's authority lapsed, its ceiling at 0, the shutdown's
-/// warning, its marks never started) stops the pictures: it fails closed
-/// (Thirteen's P2 on #4521).
+/// most every [`RingMarkDrawn::EVERY_US`] each. `pai-seen` passes a frame only
+/// within a second of one for its mark, so a mark asked but not drawn (the
+/// ring's authority lapsed, its ceiling at 0, the shutdown's warning, its
+/// marks never started) stops its frames (Thirteen's P2 on #4521).
+/// `pai-control` does not wait for it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RingMarkDrawn {
     /// The asker, as its mark's claim named it (`control:<client>`).

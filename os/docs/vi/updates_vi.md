@@ -547,8 +547,15 @@ nhật đầu tiên của hệ điều hành mới cài những gì tác nhân c
 
 ## Cập nhật theo từng đợt có chữ ký
 
-Sản phẩm đổi tên yêu cầu trình cập nhật cấp 17, tệp `lamp-update` và
-`rollout_bps=1000` trong bản kê có chữ ký. Bản cũ có thể nhận riêng trình
+Sản phẩm đổi tên yêu cầu trình cập nhật cấp 18 (`rollout::LEVEL`), tệp
+`lamp-update` và `rollout_bps=1000` trong bản kê có chữ ký. **Cấp 18 từ
+R12e** (#12192): trình cập nhật của 23970 ở cấp 17, và bản #12550 sửa cũng ở
+cấp 17, nên đèn đã chạy cấp 17 của 23970 không bao giờ nhận bản sửa trước khi
+chuyển sản phẩm. Bản dựng yêu cầu 18 khiến đèn đó coi mình quá cũ và trước
+hết chuyển sang `lamp-update` mà bản dựng mang theo, không cần quyền, như
+đèn cấp 15 và 16 đã làm. Mức tối thiểu mà một bản phát hành theo đợt được
+yêu cầu vẫn là 17 (`rollout::ROLLOUT_LEVEL`, `check_policy`), nên trình cập
+nhật cấp 18 vẫn đọc được bản phát hành yêu cầu 17. Bản cũ có thể nhận riêng trình
 cập nhật. Bước kiểm tra chỉ đọc có thể xác nhận nó trước khi mở đợt cập nhật.
 Quyền cài sản phẩm nằm trong `lampos-rollout.json` có chữ ký riêng cho hai
 mã băm của cùng bản phát hành trên hai nguồn. Thiếu quyền, hết hạn, tạm dừng,
@@ -645,7 +652,7 @@ trên `main` **sau** khi đưa bản dựng lên Stable và sau khi CDN sao ché
 Quyền gắn với mã băm của cả hai bản kê, và đèn giữ quyền đầu tiên nó đọc cho
 một bản dựng: nó từ chối quyền sau mang mã băm khác. Quyền ký trước khi bản kê
 trên CDN tồn tại sẽ chặn mọi đèn đã đọc nó. Giữa lúc đưa lên Stable và lúc có
-quyền, đèn chỉ nhận trình cập nhật cấp 17 và chờ.
+quyền, đèn chỉ nhận trình cập nhật cấp 18 và chờ.
 
 Nhập số bản dựng, tỷ lệ (`1000` cho đợt đầu, `10000` cho mọi đèn, `0` để tạm
 dừng), SHA-256 của toàn bộ `lampos-manifest.json` trên GitHub Stable và trên
@@ -656,7 +663,9 @@ tỷ lệ 0, và mọi đèn nhận phiên bản sau thay cho quyền đang gi�
 tác vụ kiểm tra:
 
 - bản kê trên GitHub Stable giống từng byte bản kê của chính bản dựng cố định
-  (`lampos-lamp-voice-<seq>`), và mang cấp 17, `lamp-update` và 1.000 điểm cơ bản;
+  (`lampos-lamp-voice-<seq>`), và mang cấp 18, `lamp-update` và 1.000 điểm cơ bản
+  (bốn tập lệnh cấp quyền kiểm tra đúng 18 từ R12e: bản dựng trước lần nâng
+  cấp không còn được cấp quyền hay đưa lên nữa);
 - bản kê trên CDN xác minh được bằng cùng khóa và là bản sao của nó: cùng nội
   dung, chỉ khác địa chỉ tệp và mô hình, với tệp nằm dưới
   `lampos/stable/<seq>/files/`;
@@ -896,7 +905,23 @@ Trên máy kiểm thử, chạy trình cập nhật đã xác nhận bằng lệ
 Dùng thư mục đã ghim và SHA256 của phong bì có chữ ký đã duyệt. Lệnh
 giữ khóa cập nhật, dùng khóa công khai và tên máy đã cài, yêu cầu máy đã
 thiết lập xong, có cơ chế khôi phục độc lập, đúng trình cập nhật đã xác
-nhận và giấy phép kiểm thử còn hạn ghi đúng máy này. Máy có bộ công cụ nhà
+nhận và giấy phép kiểm thử còn hạn ghi đúng máy này. **Hiện tại mọi máy HAT
+v2 đều bị giữ lại** (Leo trên #12192, c7984578274): máy có bất kỳ dấu vết nào
+của bộ công cụ (dịch vụ thay thế nút reset, trình đọc riêng tư, các chân mà
+cách dev đã để riêng, hoặc drop-in dev dưới một trong hai unit Controls) bị từ
+chối "HAT v2 reset kit present; rename held for its handoff" trước các kiểm
+tra bên dưới, như trên 23970, cho đến khi các hàng nghe của HAT v2 (R11) đạt.
+Đó là `HATV2_MOVES` trong `migration/job.rs`, đang tắt; khi bật, các kiểm tra
+bên dưới quyết định. **Máy thử Gate là ngoại lệ** (Lead, #12192 c7991906886,
+để R11a, R11d và R11e2 thử lần chuyển thật): máy HAT v2 được một giấy phép Gate
+còn hạn ghi tên cho bản phát hành đang có thì không bị giữ, và các kiểm tra bên
+dưới quyết định nó có chuyển hay không (`hatv2_held`, cách đọc của bước kiểm
+tra Gate, không ghi lại gì). Máy khách hàng không bao giờ có tên trong giấy
+phép Gate, nên mọi máy HAT v2 của khách hàng vẫn bị giữ; không đọc được bản phát
+hành hay giấy phép cũng giữ máy lại. Cả tác vụ thủ công lẫn vòng tự động (Cập
+nhật ngay, bước lên 21233) đều đọc nó. `precheck` ngoại tuyến không đọc giấy
+phép nên vẫn báo mọi máy HAT v2 bị giữ; với máy Gate có tên, lệnh `check` thủ
+công cho câu trả lời. Máy có bộ công cụ nhà
 máy HAT v2 (#9865, #11461) chỉ được qua khi lần chuyển bàn giao nút reset,
 BT_3, cho Controls mới: unit ở
 `/etc/systemd/system/lamp-hatv2-reset.service` đúng là dịch vụ thay thế của
@@ -1505,7 +1530,7 @@ gắn lại đĩa bản phát hành có chữ ký và tạo lại dấu hiệu m
   hai nhóm tên, kiểm tra dữ liệu gốc, bản sao và tài khoản rồi khôi phục
   dịch vụ, danh tính, quy tắc khởi động và bản ghi phiên bản cũ. Dữ liệu
   thay đổi sẽ chặn khôi phục. Khởi động lại để thử bản cũ. Trình cập nhật
-  vẫn ở mức 17. Không cho phép tự hạ cấp hay đặt lại máy. Chương trình
+  vẫn ở mức của nó (18). Không cho phép tự hạ cấp hay đặt lại máy. Chương trình
   và cấu hình không hoạt động có thể còn trên đĩa máy thử.
 
 Khi bắt đầu từ bản cũ hơn, lưu bằng chứng bản có chữ ký, mức trình cập nhật,

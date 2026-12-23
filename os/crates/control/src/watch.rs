@@ -37,6 +37,9 @@ pub const SOUND_BAR: f64 = 0.5;
 /// runs every 250 ms, so that is 0.75 to 1.25 s after the last lease heard
 /// (the Reviewer-lead's P3 on #4041).
 pub const PRIVACY_LAPSE_US: u64 = 1_000_000;
+/// A `voice/mute` not handed on this long counts as muted: the voice says it
+/// every second, each good for 3 s (`pai_msgs::VoiceMute::declaration`).
+pub const MUTE_LAPSE_US: u64 = 3_000_000;
 /// The bus thread hands on a repeated state message at least this often, so
 /// [`Watch::lapse`] knows the privacy lease is still renewed.
 pub const REPEAT_EVERY_US: u64 = 250_000;
@@ -247,6 +250,13 @@ pub struct Watch {
     suspending: bool,
     paused: bool,
     private: bool,
+    /// Whether the voice has said, lately ([`MUTE_LAPSE_US`]), that its
+    /// software mute is off (`voice/mute`, `muted: false`). Until then, and
+    /// while it is on for any reason, no computer sees or hears through the
+    /// lamp, or plays.
+    unmuted: bool,
+    /// When `voice/mute` was last heard; none before the first.
+    mute_us: Option<u64>,
     /// When the privacy lease was last heard; none before the first.
     privacy_us: Option<u64>,
     asleep: bool,
@@ -378,11 +388,12 @@ impl Watch {
                 payload["permitted"] == false || payload["physical_muted"] == true
             )),
             "robot/pause" => Some(json!(payload["paused"] == true)),
-            // Two readings of one message, `[asleep, muted after a fault]`:
-            // a change in either is news.
+            // Three readings of one message, `[asleep, muted after a fault,
+            // unmuted]`: a change in any is news.
             "voice/mute" => Some(json!([
                 payload["muted"] == true && payload["reason"] == "sleep",
-                payload["muted"] == true && payload["muted_by"] == "restart_guard"
+                payload["muted"] == true && payload["muted_by"] == "restart_guard",
+                payload["muted"] == false
             ])),
             // `[talking, suspends]`: a listening and a thinking are different keys, so a thinking right after a
             // listening is never passed over for being "the same" (REPEAT_EVERY_US) and the leases are suspended on time.
@@ -585,6 +596,8 @@ impl Watch {
                 let kept = Self::kept_of(topic, payload).unwrap_or_default();
                 let asleep = kept[0] == json!(true);
                 let fault = kept[1] == json!(true);
+                self.unmuted = kept[2] == json!(true);
+                self.mute_us = Some(now_us);
                 let mut out = self.flag(asleep, |watch| &mut watch.asleep, LeaseWhy::Asleep);
                 // Told as a change of `lamp_state`, with no lease lost: the
                 // body's leases are the person's and the lamp's own to end.
@@ -663,6 +676,13 @@ impl Watch {
         }
         let mut out = self.hand_news(now_us);
         out.extend(self.air_news(now_us));
+        // A voice that stops saying its mute is taken as muted.
+        if self
+            .mute_us
+            .is_some_and(|heard| now_us.saturating_sub(heard) >= MUTE_LAPSE_US)
+        {
+            self.unmuted = false;
+        }
         let lapsed = self
             .privacy_us
             .is_some_and(|heard| now_us.saturating_sub(heard) >= PRIVACY_LAPSE_US);
@@ -759,6 +779,19 @@ impl Watch {
         }
         light.level = light.level.min(pai_msgs::Light::BRIGHTEST);
         Some(light)
+    }
+
+    /// Whether the lamp counts as muted for a computer: unless the voice has
+    /// lately said it is not (`voice/mute`).
+    pub fn voice_muted(&self) -> bool {
+        !self.unmuted
+    }
+
+    /// Whether the privacy slide counts as closed for a computer's camera,
+    /// microphone and speaker: the lamp private, or no privacy lease heard
+    /// yet.
+    pub fn slide_shut(&self) -> bool {
+        self.private || self.privacy_us.is_none()
     }
 
     /// Whether the person's volume mute is on (`speaker/volume`): false until
@@ -1199,8 +1232,8 @@ mod tests {
             (
                 "voice/mute",
                 json!({"muted": true, "reason": "button"}),
+                json!({"muted": true, "reason": "software"}),
                 json!({"muted": false, "reason": "sleep"}),
-                json!({"muted": true, "reason": "sleep"}),
             ),
             (
                 "voice/state",
@@ -1240,6 +1273,7 @@ mod tests {
                     watch.private,
                     watch.paused,
                     watch.asleep,
+                    watch.unmuted,
                     watch.talking,
                     watch.light.clone(),
                     watch.mood.clone(),
@@ -2130,5 +2164,32 @@ mod tests {
             json!({"score": 1.0})
         );
         assert_eq!(heard(&mut watch, json!({"ago_ms": 75})), json!({}));
+    }
+
+    /// Unheard counts as closed: a computer's camera, microphone and speaker
+    /// open only once both the mute and the lease were heard, and lately.
+    #[test]
+    fn an_unheard_or_stale_mute_or_slide_is_closed() {
+        const S: u64 = 1_000_000;
+        let open = json!({"permitted": true, "physical_muted": false});
+        let unmuted = json!({"muted": false});
+        let mut watch = Watch::new();
+        assert!(watch.voice_muted() && watch.slide_shut());
+        watch.take("voice/privacy", &open, S);
+        assert!(watch.voice_muted() && !watch.slide_shut());
+        let mut watch = Watch::new();
+        watch.take("voice/mute", &unmuted, S);
+        assert!(!watch.voice_muted() && watch.slide_shut());
+        watch.take("voice/privacy", &open, S);
+        assert!(!watch.voice_muted() && !watch.slide_shut());
+        watch.lapse(S + PRIVACY_LAPSE_US);
+        assert!(watch.slide_shut(), "a stale lease");
+        assert!(!watch.voice_muted(), "the mute is good for longer");
+        watch.lapse(S + MUTE_LAPSE_US);
+        assert!(watch.voice_muted(), "a stale mute");
+        watch.take("voice/mute", &unmuted, S + MUTE_LAPSE_US);
+        assert!(!watch.voice_muted());
+        watch.take("voice/mute", &json!({}), S + MUTE_LAPSE_US);
+        assert!(watch.voice_muted(), "a message that doesn't say");
     }
 }

@@ -247,7 +247,7 @@ fn restore(guest: &mut Guest, interrupt: bool) -> Result<(), String> {
         return Err("restored baseline differs".into());
     }
     eprintln!(
-        "restored product {:?}, unchanged per-person proof, units, rules and enablement; updater remains at level 17",
+        "restored product {:?}, unchanged per-person proof, units, rules and enablement; updater remains at its level",
         old.state.installed.as_ref().map(|b| b.sequence)
     );
     Ok(())

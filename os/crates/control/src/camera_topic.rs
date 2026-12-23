@@ -69,7 +69,7 @@ pub struct Topic {
     bus: Bus,
     file: PathBuf,
     /// The frames' files opened through this topic so far, by every
-    /// snapshot and stream: one for a snapshot whose blink the ring drew,
+    /// snapshot and stream: one for a snapshot that goes,
     /// none while no stream runs (the PM's condition on c7688637392).
     reads: Arc<AtomicU64>,
 }

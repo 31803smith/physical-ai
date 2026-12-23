@@ -30,7 +30,7 @@ class Gate(unittest.TestCase):
         self.commit = "a" * 40
         self.manifest = dict(channel="lamp-voice", sequence=90001, commit=self.commit,
                              files_url=f"https://github.com/{P.REPO}/releases/download/{self.tag}/",
-                             min_updater=17, rollout_bps=1000, files=[{"name": "lamp-update"}],
+                             min_updater=18, rollout_bps=1000, files=[{"name": "lamp-update"}],
                              units=[{}], settings=[{}])
         self.inputs = dict(sequence="90001", build_run="42", expires_at="1100",
                            gate_ids=P.R["gate_id"]("lamp-1234"))
@@ -334,7 +334,7 @@ class Gate(unittest.TestCase):
 
     def test_signed_wrong_policy_and_mismatched_key(self):
         for change in (dict(sequence=21525), dict(channel="stable"), dict(files=[]),
-                       dict(files_url="https://example.org/"), dict(min_updater=16), dict(rollout_bps=10000)):
+                       dict(files_url="https://example.org/"), dict(min_updater=17), dict(rollout_bps=10000)):
             with patch.dict(self.manifest, change), self.assertRaises(ValueError):
                 self.seal()
                 self.dispatch()
