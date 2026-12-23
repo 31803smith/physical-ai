@@ -48,7 +48,10 @@ pub(crate) fn preserve_boot_links(root: &Path) -> bool {
 /// hearing rows (R11) pass, Leo's word on #12192 (c7984578274): every lamp
 /// with a trace of the kit ([`hatv2_traces`]) keeps its product, as on
 /// 23970, whatever its handoff would allow. On, the checks below decide which
-/// HAT v2 lamps move (#11461, #12265, #12326, #12330).
+/// HAT v2 lamps move (#11461, #12265, #12326, #12330). Off, a lamp that a
+/// live gate grant names for the release is not held ([`hatv2_held`]), so
+/// the gate tests the real moves while customer lamps wait (Lead,
+/// c7991906886).
 const HATV2_MOVES: bool = false;
 
 /// Why a HAT v2 lamp the switch cannot hand BT_3 over on keeps its product.
@@ -100,7 +103,60 @@ fn own_pins_read_v2_slide(root: &Path) -> bool {
         && fs::read_to_string(&pins).is_ok_and(|text| crate::hatv2_buttons::reads_v2_slide(&text))
 }
 
+/// Whether this lamp is held as a HAT v2 lamp for this round: it has a
+/// trace of the kit ([`hatv2_traces`]) while [`HATV2_MOVES`] is off, and no
+/// live gate grant names it for the release on offer. A gate lamp the grant
+/// names goes on to the checks below, which decide whether it moves; a
+/// customer lamp is never named by a gate grant, so it keeps its product. A
+/// release or grant that can't be read holds it. Nothing is recorded: this
+/// is the gate check's reading (`rollout::Purpose::GateCheck`), and the
+/// round's own grant check still follows. `pin` is the manual job's
+/// reviewed release; the automatic round (`automatic::advance`) has none and
+/// reads the feed's release, which the grant names by its digest. The
+/// offline `precheck` reads no grant and holds every HAT v2 lamp.
+pub(super) fn hatv2_held(
+    config: &Config,
+    pin: Option<&str>,
+    channel: &mut dyn Channel,
+    records: &Records,
+) -> bool {
+    if HATV2_MOVES || !hatv2_traces(&config.root) {
+        return false;
+    }
+    let bytes = match pin {
+        Some(pin) => release(config, pin, channel),
+        None => {
+            let mut bytes = Vec::new();
+            channel
+                .fetch(
+                    &format!("{}{}", config.channel_url, manifest::ENVELOPE),
+                    manifest::MOST_ENVELOPE_BYTES,
+                    &mut bytes,
+                )
+                .map(|_| bytes)
+                .map_err(|_| String::new())
+        }
+    };
+    let Ok(bytes) = bytes else {
+        return true;
+    };
+    rollout::authorize_for(
+        config,
+        records.folder(),
+        channel,
+        &bytes,
+        rollout::Purpose::GateCheck,
+    )
+    .is_err()
+}
+
 fn ready(root: &Path, records: &Records) -> Result<State, String> {
+    ready_for(root, records, !HATV2_MOVES)
+}
+
+/// [`ready`], with `hold` saying whether a HAT v2 lamp is held
+/// ([`hatv2_held`]).
+pub(super) fn ready_for(root: &Path, records: &Records, hold: bool) -> Result<State, String> {
     admission::settled(root)?;
     let kept = root.join("var/lib/lamp-journal");
     if !absent(&root.join("var/lib/pai-journal"))
@@ -117,8 +173,9 @@ fn ready(root: &Path, records: &Records) -> Result<State, String> {
     {
         return Err("need a settled old product with completed setup".into());
     }
-    // HAT v2 lamps keep their product until R11 passes ([`HATV2_MOVES`]).
-    if !HATV2_MOVES && hatv2_traces(root) {
+    // HAT v2 lamps keep their product until R11 passes ([`HATV2_MOVES`]),
+    // but for the gate's named lamps ([`hatv2_held`]).
+    if hold && hatv2_traces(root) {
         return Err(HATV2_HELD.into());
     }
     // HAT v2 (#9865, #11461): the kit's older dev way, on the early lamps
@@ -279,7 +336,8 @@ fn review(
     records: &Records,
     purpose: rollout::Purpose,
 ) -> Result<(State, manifest::Manifest, Vec<u8>), String> {
-    let state = ready(&config.root, records)?;
+    let hold = hatv2_held(config, Some(pin), channel, records);
+    let state = ready_for(&config.root, records, hold)?;
     own::recovery_ready(&config.root, manager)?;
     let bytes = release(config, pin, channel)?;
     let (build, _) =
@@ -501,6 +559,12 @@ mod tests {
             if dev {
                 put(&format!("etc/systemd/system/{drop_in}"), b"[Service]\n");
             }
+            // A lamp a live gate grant names is not held: its case decides.
+            assert_eq!(
+                ready_for(&root, &records, false).is_ok(),
+                qualifies,
+                "{case}: named by a gate grant"
+            );
             // While HAT v2 lamps are held, none of these moves.
             let qualifies = qualifies && HATV2_MOVES;
             match ready(&root, &records) {
@@ -633,6 +697,12 @@ mod tests {
             }
             if link {
                 std::os::unix::fs::symlink("controls-pins.json", root.join(kept)).unwrap();
+            }
+            // A lamp a live gate grant names is not held: its case decides.
+            match (ready_for(&root, &records, false), held) {
+                (Ok(_), None) => {}
+                (Err(why), Some(held)) => assert_eq!(why, held, "{case}: named"),
+                (got, _) => panic!("{case}: named by a gate grant: {got:?}"),
             }
             // While HAT v2 lamps are held, each lamp with a trace is.
             let held = while_held(held, !files.is_empty() || link);
@@ -778,6 +848,12 @@ mod tests {
             }
             for (name, text) in &files {
                 put(name, text.as_bytes());
+            }
+            // A lamp a live gate grant names is not held: its case decides.
+            match (ready_for(&root, &records, false), held) {
+                (Ok(_), None) => {}
+                (Err(why), Some(held)) => assert_eq!(why, held, "{case}: named"),
+                (got, _) => panic!("{case}: named by a gate grant: {got:?}"),
             }
             // While HAT v2 lamps are held, each lamp with a trace is.
             let held = while_held(held, true);

@@ -1,6 +1,8 @@
 //! Only applying serve enters here. The installed product and the confirmed
 //! updater have separate sequences. Never pick the hop using the latter.
-use super::{Route, confirmed_bridge, guard, ready, runtime, switch, verify_running};
+use super::{
+    Route, confirmed_bridge, guard, hatv2_held, ready_for, runtime, switch, verify_running,
+};
 use crate::{
     cdn_feed,
     fetch::Channel,
@@ -220,7 +222,9 @@ fn advance_once(
     }
     // Auto update off: read on to the build that waits, nothing written.
     let off = held_policy(config, &records, None)?;
-    let state = ready(&config.root, &records)?;
+    // A HAT v2 lamp a live gate grant names is not held (`hatv2_held`).
+    let hold = hatv2_held(config, None, channel, &records);
+    let state = ready_for(&config.root, &records, hold)?;
     let product = state.installed.as_ref().ok_or("missing product")?;
     let hop = intermediate(product)?;
     if prior.as_ref().is_some_and(|old| {

@@ -912,7 +912,16 @@ cách dev đã để riêng, hoặc drop-in dev dưới một trong hai unit Con
 chối "HAT v2 reset kit present; rename held for its handoff" trước các kiểm
 tra bên dưới, như trên 23970, cho đến khi các hàng nghe của HAT v2 (R11) đạt.
 Đó là `HATV2_MOVES` trong `migration/job.rs`, đang tắt; khi bật, các kiểm tra
-bên dưới quyết định. Máy có bộ công cụ nhà
+bên dưới quyết định. **Máy thử Gate là ngoại lệ** (Lead, #12192 c7991906886,
+để R11a, R11d và R11e2 thử lần chuyển thật): máy HAT v2 được một giấy phép Gate
+còn hạn ghi tên cho bản phát hành đang có thì không bị giữ, và các kiểm tra bên
+dưới quyết định nó có chuyển hay không (`hatv2_held`, cách đọc của bước kiểm
+tra Gate, không ghi lại gì). Máy khách hàng không bao giờ có tên trong giấy
+phép Gate, nên mọi máy HAT v2 của khách hàng vẫn bị giữ; không đọc được bản phát
+hành hay giấy phép cũng giữ máy lại. Cả tác vụ thủ công lẫn vòng tự động (Cập
+nhật ngay, bước lên 21233) đều đọc nó. `precheck` ngoại tuyến không đọc giấy
+phép nên vẫn báo mọi máy HAT v2 bị giữ; với máy Gate có tên, lệnh `check` thủ
+công cho câu trả lời. Máy có bộ công cụ nhà
 máy HAT v2 (#9865, #11461) chỉ được qua khi lần chuyển bàn giao nút reset,
 BT_3, cho Controls mới: unit ở
 `/etc/systemd/system/lamp-hatv2-reset.service` đúng là dịch vụ thay thế của

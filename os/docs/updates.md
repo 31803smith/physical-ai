@@ -5472,7 +5472,16 @@ reset stand-in, its privacy reader, the pins its dev way kept aside, or the
 dev drop-in under either Controls unit) is refused "HAT v2 reset kit present;
 rename held for its handoff" before the checks below, as on 23970, until the
 HAT v2 hearing rows (R11) pass. That is `HATV2_MOVES` in
-`migration/job.rs`, off; on, the checks below decide. A lamp with the HAT v2
+`migration/job.rs`, off; on, the checks below decide. **Gate lamps are the
+exception** (Lead, #12192 c7991906886, so R11a, R11d and R11e2 test the real
+moves): a HAT v2 lamp that a live gate grant names for the release on offer
+is not held, and the checks below decide whether it moves (`hatv2_held`, the
+gate check's reading, which records nothing). A customer lamp is never named
+by a gate grant, so every customer HAT v2 lamp stays held, and a release or
+grant that can't be read holds the lamp too. Both the manual job and the
+automatic round (Update now, the 21233 step-up) read it. The offline
+`precheck` reads no grant, so it still says every HAT v2 lamp is held; for a
+named gate lamp, the manual `check` gives the answer. A lamp with the HAT v2
 factory kit (#9865, #11461) passes only when the switch hands its reset,
 BT_3, to the renamed Controls: the unit at
 `/etc/systemd/system/lamp-hatv2-reset.service` is the kit's own stand-in,
