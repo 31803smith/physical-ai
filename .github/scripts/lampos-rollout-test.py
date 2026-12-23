@@ -34,7 +34,7 @@ class Grant(unittest.TestCase):
 
     def test_reject_invalid(self):
         fields = json.loads(base64.b64decode(CASES["stable"]["authorization"]))
-        for change in (dict(channel="main"), dict(share_bps=1001), dict(share_bps=False), dict(revision=0),
+        for change in (dict(channel="main"), dict(share_bps=10001), dict(share_bps=-1), dict(share_bps=False), dict(share_bps=500.0), dict(revision=0),
                        dict(expires_at=fields["not_before"]), dict(cdn_envelope_sha256="short"),
                        dict(gate_ids=["a"*64]), dict(audience="gate"), dict(audience="unknown"),
                        dict(audience="gate", gate_ids=["b"*64]*2),

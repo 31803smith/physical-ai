@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import sys
 import tempfile
@@ -27,7 +28,9 @@ R, S, require, number = G["R"], G["S"], G["require"], G["number"]
 REPO, ASSET, MANIFEST = G["REPO"], G["ASSET"], G["MANIFEST"]
 STABLE = "lampos-stable"
 CDN_FOLDER = M.STABLE
-SHARES = ("0", "1000", "10000")
+# Any share from 0 (a pause) to 10000 (every lamp), in basis points: the product owner's
+# steps are 5%, 30%, 75% and 100% (#12192). The lamp's updater takes the same range.
+SHARE = re.compile(r"0|[1-9][0-9]{0,4}")
 # Read back from the CDN after a pause while it still serves the old grant (a cache).
 CDN_PAUSES = M.CDN_PAUSES
 # A stable lamp may be offline for months and still find its move, so the lease is a year (the
@@ -107,7 +110,8 @@ def live(public, work):
 def plan(inputs, start, now, public, work):
     seq = number(inputs["sequence"])
     require(seq > 21525, "21525 and earlier builds are closed")
-    require(inputs["share_bps"] in SHARES, "share is 0 (pause), 1000 or 10000")
+    require(isinstance(inputs["share_bps"], str) and SHARE.fullmatch(inputs["share_bps"])
+            and int(inputs["share_bps"]) <= 10000, "share is 0 (pause) to 10000 basis points")
     share = int(inputs["share_bps"])
     end = number(inputs["expires_at"])
     require(start <= now < end <= start + LONGEST, "expired or oversized stable lease")

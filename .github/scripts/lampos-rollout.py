@@ -32,7 +32,7 @@ def payload(*, channel, sequence, github_envelope_sha256, cdn_envelope_sha256, a
     for number in (sequence, revision, not_before, expires_at):
         require(type(number) is int and 0 < number < 2**64, "invalid number")
     require(expires_at > not_before, "empty lease")
-    require(type(share_bps) is int and share_bps in (0, 1000, 10000), "invalid share")
+    require(type(share_bps) is int and 0 <= share_bps <= 10000, "invalid share")
     require(isinstance(gate_ids, list) and all(isinstance(v, str) and re.fullmatch("[a-f0-9]{64}", v)
                                              for v in gate_ids), "invalid gate id")
     if audience == "stable":

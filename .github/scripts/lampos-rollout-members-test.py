@@ -25,6 +25,13 @@ class Members(unittest.TestCase):
         self.assertTrue(all(R["member"](h, ENVELOPE, 10000) for h in HOSTS))
         self.assertFalse(any(R["member"](h, ENVELOPE, 0) for h in HOSTS))
 
+    def test_any_share_is_a_wave_and_a_larger_one_keeps_the_smaller(self):
+        # 5%, 30% and 75% (#12192): each lamp a share takes, every larger share takes too.
+        steps = [[h for h in HOSTS if R["member"](h, ENVELOPE, share)] for share in (500, 3000, 7500)]
+        for small, large in zip(steps, steps[1:]):
+            self.assertTrue(set(small) < set(large))
+        self.assertTrue(set(steps[0]) < set(TAKEN) < set(steps[1]))
+
     def test_the_command_prints_members_and_their_count(self):
         out, err = io.StringIO(), io.StringIO()
         stdin = sys.stdin
@@ -54,7 +61,9 @@ class Members(unittest.TestCase):
             ("lamp-ABCD", ENVELOPE, 1000),
             ("kai", ENVELOPE, 1000),
             ("lamp-0001", "AB" * 32, 1000),
-            ("lamp-0001", ENVELOPE, 500),
+            ("lamp-0001", ENVELOPE, 10001),
+            ("lamp-0001", ENVELOPE, -1),
+            ("lamp-0001", ENVELOPE, True),
         ]:
             with self.assertRaises(ValueError):
                 R["member"](host, envelope, share)
