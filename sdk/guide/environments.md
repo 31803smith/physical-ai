@@ -1,11 +1,11 @@
 # Practice in a local environment
 
-`pai env` has existed since 0.1.113rc9; the hackathon SDK is 0.1.113rc12.
+`pai env` has existed since 0.1.113rc9; the hackathon SDK is 0.1.113rc13.
 In a virtual environment with zsh or bash, refresh the shell’s command
 cache after installation.
 
 ```sh
-python -m pip install -U "physical-ai-sdk>=0.1.113rc12"
+python -m pip install -U "physical-ai-sdk>=0.1.113rc13"
 hash -r
 pai --version
 pai env ls
@@ -13,10 +13,10 @@ pai env ls
 
 If `pai env` says `invalid choice: env`, run `type pai` to see which
 executable comes first on your PATH. Run `hash -r`, then check that
-`pai --version` reports 0.1.113rc12 or later. If it still points to an
+`pai --version` reports 0.1.113rc13 or later. If it still points to an
 older installation you want to use, repeat the install command in that
 environment. If pip cannot find a matching release, check whether your
-package index offers 0.1.113rc12 or later.
+package index offers 0.1.113rc13 or later.
 
 From a fresh project directory, pick a name from `pai robot ls` or create a
 virtual lamp named `my-lamp`. Run the first line only once. Opening an environment
