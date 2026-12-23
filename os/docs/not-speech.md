@@ -937,3 +937,12 @@ While the lamp is silent, six 10 ms speech blocks anywhere in the last
 300 ms can start a turn. Each uses the active speech threshold of 0.35.
 Continuous speech can still start in 60 ms. Playback clears this history
 and keeps the stricter echo check. Stops and discarded prefixes clear it too.
+
+In a loud room those six blocks must also be 12 dB over the room's own level,
+the quietest tenth of the last 5 s heard with the lamp silent
+(`room_level.rs`). A room under -45 dBFS is not loud, and nothing changes
+there. The ReSpeaker Lite's chip lifts an empty room to about -25 dBFS, so
+without this the room's noise could open lines. Replayed on a 300 s recording
+from that chip, 12 dB took the lines with nothing surely said from 58 to 15
+and missed none of the 21 asks; 6 dB left 43 (#12192). Clear speech, six blocks in
+a row at 0.80, starts a turn at any level.
