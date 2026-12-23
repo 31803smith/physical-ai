@@ -63,3 +63,30 @@ def test_audience_guard():
     assert bridge.refused_publish(client, "sim/stage") == "reserved"
     player.file = {}
     assert not bridge.refused_publish(client, "crowd/mood")
+
+
+def test_official_runs_keep_the_practice_goals(tmp_path):
+    from pai import env_agent, env_output
+    folder = source("comedy-club")
+    info = environments.listing(dict(info=environments.read(folder / "environment.json"), folder=folder))
+    assert info["scored"] and info["robots"] == ["lamp", "reachy-mini"]
+    items = environments.read(folder / "challenge.json")["practice"]
+    assert all(item["goals"] and not item.get("rubric") for item in items)
+    marker = tmp_path / ".pai-env.json"
+    env_output.write_guide(folder, marker, info["title"], items, scored=info["scored"])
+    env_agent.write_guides(folder, marker, items, {}, scored=info["scored"])
+    problem = (tmp_path / "PROBLEM.md").read_text()
+    assert "### Practice goals" in problem and "What the judge looks for" in problem
+    for text in (problem, (tmp_path / "AGENTS.md").read_text()):
+        assert "pai env submit" in text and "practice only" not in text.lower()
+
+
+def test_a_comedy_set_can_be_submitted(tmp_path, monkeypatch, capsys):
+    from pai import env_submit
+    monkeypatch.setenv("PAI_ENVIRONMENTS", str(source("comedy-club").parent))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "main.py").write_text("import pai\n")
+    for kind in ("lamp", "reachy-mini"):
+        (tmp_path / ".pai-env.json").write_text(json.dumps(dict(name="comedy-club", kind=kind)))
+        assert env_submit.run(SimpleNamespace(dry_run=True, json=False)) == 0
+        assert "main.py" in capsys.readouterr().out
