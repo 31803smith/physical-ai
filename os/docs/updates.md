@@ -5466,7 +5466,13 @@ On a gate lamp, run the confirmed updater through
 Use the pinned folder and the SHA256 of its reviewed signed envelope. The
 check takes the update lock, uses the installed public key and hostname,
 and requires a completed setup, independent recovery, the exact confirmed
-updater and a live gate grant naming this lamp. A lamp with the HAT v2
+updater and a live gate grant naming this lamp. **For now every HAT v2 lamp
+is held** (Leo on #12192, c7984578274): a lamp with any trace of the kit (its
+reset stand-in, its privacy reader, the pins its dev way kept aside, or the
+dev drop-in under either Controls unit) is refused "HAT v2 reset kit present;
+rename held for its handoff" before the checks below, as on 23970, until the
+HAT v2 hearing rows (R11) pass. That is `HATV2_MOVES` in
+`migration/job.rs`, off; on, the checks below decide. A lamp with the HAT v2
 factory kit (#9865, #11461) passes only when the switch hands its reset,
 BT_3, to the renamed Controls: the unit at
 `/etc/systemd/system/lamp-hatv2-reset.service` is the kit's own stand-in,

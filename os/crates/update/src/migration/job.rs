@@ -44,6 +44,13 @@ pub(crate) fn preserve_boot_links(root: &Path) -> bool {
     !absent(&folder.join(switch::KEPT))
 }
 
+/// Whether the rename may move a HAT v2 lamp at all. Off until the HAT v2
+/// hearing rows (R11) pass, Leo's word on #12192 (c7984578274): every lamp
+/// with a trace of the kit ([`hatv2_traces`]) keeps its product, as on
+/// 23970, whatever its handoff would allow. On, the checks below decide which
+/// HAT v2 lamps move (#11461, #12265, #12326, #12330).
+const HATV2_MOVES: bool = false;
+
 /// Why a HAT v2 lamp the switch cannot hand BT_3 over on keeps its product.
 const HATV2_HELD: &str = "HAT v2 reset kit present; rename held for its handoff";
 /// Why a HAT v2 lamp whose pins would read its slide backwards keeps its
@@ -75,6 +82,15 @@ fn v2_board(root: &Path) -> bool {
         .any(|path| fs::symlink_metadata(root.join(&path[1..])).is_ok())
 }
 
+/// Whether the lamp under `root` has any trace of the HAT v2 kit: one of
+/// [`V2_TRACES`], or the kit's dev drop-in under either Controls unit.
+fn hatv2_traces(root: &Path) -> bool {
+    let dir = root.join("etc/systemd/system");
+    v2_board(root)
+        || !absent(&dir.join("lamp-controls.service.d/zz-hatv2-dev.conf"))
+        || !absent(&dir.join("pai-controls.service.d/zz-hatv2-dev.conf"))
+}
+
 /// Whether the lamp's own pins, a regular file, read v2's slide
 /// (`hatv2_buttons::reads_v2_slide`). With none, the renamed Controls takes
 /// the build's pins, which are v1's.
@@ -100,6 +116,10 @@ fn ready(root: &Path, records: &Records) -> Result<State, String> {
         || !fs::symlink_metadata(root.join("var/lib/lampos-setup/done")).is_ok_and(|m| m.is_file())
     {
         return Err("need a settled old product with completed setup".into());
+    }
+    // HAT v2 lamps keep their product until R11 passes ([`HATV2_MOVES`]).
+    if !HATV2_MOVES && hatv2_traces(root) {
+        return Err(HATV2_HELD.into());
     }
     // HAT v2 (#9865, #11461): the kit's older dev way, on the early lamps
     // (the factory kit's first way, 9-11 Dec), copies its own pins over Controls' at each start through a
@@ -334,6 +354,75 @@ mod tests {
         }
     }
 
+    /// Why a case is held while HAT v2 lamps are ([`HATV2_MOVES`] off): a
+    /// lamp with a trace of the kit is held for that alone, any other as its
+    /// case says.
+    fn while_held(held: Option<&'static str>, traced: bool) -> Option<&'static str> {
+        if !HATV2_MOVES && traced {
+            Some(HATV2_HELD)
+        } else {
+            held
+        }
+    }
+
+    /// While HAT v2 lamps are held (Leo on #12192), a lamp with any one
+    /// trace of the kit keeps its product, whatever its handoff would allow,
+    /// and the check changes nothing; a v1 lamp moves.
+    #[test]
+    fn every_hat_v2_lamp_keeps_its_product_while_they_are_held() {
+        use crate::hatv2_buttons as v2;
+        use std::os::unix::fs::PermissionsExt;
+        if HATV2_MOVES {
+            return;
+        }
+        for trace in [
+            &v2::STAND_IN_PATH[1..],
+            &v2::DEV_PRIVACY_PATH[1..],
+            "etc/lampOS/controls/controls-pins.before-hatv2-dev.json",
+            "etc/systemd/system/lamp-controls.service.d/zz-hatv2-dev.conf",
+            "etc/systemd/system/pai-controls.service.d/zz-hatv2-dev.conf",
+        ] {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().canonicalize().unwrap();
+            let put = |name: &str, text: &[u8]| {
+                let file = root.join(name);
+                fs::create_dir_all(file.parent().unwrap()).unwrap();
+                fs::set_permissions(file.parent().unwrap(), fs::Permissions::from_mode(0o755))
+                    .unwrap();
+                crate::records::write_whole(&file, text, 0o644).unwrap();
+            };
+            let records = Records::new(root.join("var/lib/lampos-update"));
+            fs::create_dir_all(records.folder()).unwrap();
+            put("etc/systemd/system/lampos.target", b"old");
+            put("var/lib/lampos-setup/done", b"");
+            records
+                .save_state(&State {
+                    installed: Some(Build {
+                        sequence: 21233,
+                        commit: "a".repeat(40),
+                    }),
+                    ..State::default()
+                })
+                .unwrap();
+            put(
+                "etc/lampOS/controls/controls-pins.json",
+                include_bytes!("../../../controls/fixtures/privacy-pins-hat-v2.json"),
+            );
+            assert!(ready(&root, &records).is_ok(), "{trace}: no trace yet");
+            put(trace, b"[Service]\n");
+            assert_eq!(
+                ready(&root, &records).err().as_deref(),
+                Some(HATV2_HELD),
+                "{trace}"
+            );
+            assert_eq!(
+                fs::read(root.join(trace)).unwrap(),
+                b"[Service]\n",
+                "{trace}"
+            );
+        }
+    }
+
     /// A HAT v2 lamp moves only when the switch hands its reset, BT_3, to
     /// the renamed Controls: the kit's own stand-in, and carried pins that
     /// then read BT_3 (#11461). Any other unit there, pins that would not
@@ -412,6 +501,8 @@ mod tests {
             if dev {
                 put(&format!("etc/systemd/system/{drop_in}"), b"[Service]\n");
             }
+            // While HAT v2 lamps are held, none of these moves.
+            let qualifies = qualifies && HATV2_MOVES;
             match ready(&root, &records) {
                 Ok(_) => assert!(qualifies, "{case}: qualified"),
                 Err(why) => {
@@ -543,6 +634,8 @@ mod tests {
             if link {
                 std::os::unix::fs::symlink("controls-pins.json", root.join(kept)).unwrap();
             }
+            // While HAT v2 lamps are held, each lamp with a trace is.
+            let held = while_held(held, !files.is_empty() || link);
             match (ready(&root, &records), held) {
                 (Ok(_), None) => {}
                 (Err(why), Some(held)) => assert_eq!(why, held, "{case}"),
@@ -686,6 +779,8 @@ mod tests {
             for (name, text) in &files {
                 put(name, text.as_bytes());
             }
+            // While HAT v2 lamps are held, each lamp with a trace is.
+            let held = while_held(held, true);
             match (ready(&root, &records), held) {
                 (Ok(_), None) => {}
                 (Err(why), Some(held)) => assert_eq!(why, held, "{case}"),

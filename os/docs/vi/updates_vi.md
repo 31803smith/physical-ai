@@ -896,7 +896,14 @@ Trên máy kiểm thử, chạy trình cập nhật đã xác nhận bằng lệ
 Dùng thư mục đã ghim và SHA256 của phong bì có chữ ký đã duyệt. Lệnh
 giữ khóa cập nhật, dùng khóa công khai và tên máy đã cài, yêu cầu máy đã
 thiết lập xong, có cơ chế khôi phục độc lập, đúng trình cập nhật đã xác
-nhận và giấy phép kiểm thử còn hạn ghi đúng máy này. Máy có bộ công cụ nhà
+nhận và giấy phép kiểm thử còn hạn ghi đúng máy này. **Hiện tại mọi máy HAT
+v2 đều bị giữ lại** (Leo trên #12192, c7984578274): máy có bất kỳ dấu vết nào
+của bộ công cụ (dịch vụ thay thế nút reset, trình đọc riêng tư, các chân mà
+cách dev đã để riêng, hoặc drop-in dev dưới một trong hai unit Controls) bị từ
+chối "HAT v2 reset kit present; rename held for its handoff" trước các kiểm
+tra bên dưới, như trên 23970, cho đến khi các hàng nghe của HAT v2 (R11) đạt.
+Đó là `HATV2_MOVES` trong `migration/job.rs`, đang tắt; khi bật, các kiểm tra
+bên dưới quyết định. Máy có bộ công cụ nhà
 máy HAT v2 (#9865, #11461) chỉ được qua khi lần chuyển bàn giao nút reset,
 BT_3, cho Controls mới: unit ở
 `/etc/systemd/system/lamp-hatv2-reset.service` đúng là dịch vụ thay thế của
