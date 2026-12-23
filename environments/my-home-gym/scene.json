@@ -1,0 +1,107 @@
+{
+  "scene": 1,
+  "name": "my-home-gym",
+  "title": "Home Gym",
+  "place": {
+    "spots": {
+      "chair": [
+        0.028,
+        1.265,
+        198.4
+      ],
+      "away": [
+        -9,
+        9,
+        90
+      ],
+      "side": [
+        0.332,
+        1.593,
+        204.4
+      ],
+      "door": [
+        -1.401,
+        1.37,
+        172.4
+      ],
+      "mat": [
+        0.032,
+        -2.152,
+        347.4
+      ],
+      "platform": [
+        4.054,
+        1.498,
+        249.4
+      ],
+      "rack": [
+        3.161,
+        3.727,
+        249.4
+      ],
+      "bag": [
+        4.957,
+        -0.758,
+        339.4
+      ]
+    },
+    "people": [
+      {
+        "id": "you",
+        "name": "You",
+        "role": "owner",
+        "known": "close",
+        "colour": "#d0603c",
+        "at": "rack",
+        "pose": "stand",
+        "appearance": "kim"
+      },
+      {
+        "id": "nam",
+        "name": "Jo",
+        "role": "friend",
+        "known": "close",
+        "colour": "#5b8c5a",
+        "at": "platform",
+        "pose": "stand"
+      },
+      {
+        "id": "trang",
+        "name": "Trang",
+        "role": "friend",
+        "known": "close",
+        "colour": "#148f8a",
+        "at": "bag",
+        "pose": "stand"
+      }
+    ],
+    "props": [],
+    "desk": "shelf",
+    "floor": -0.75,
+    "room": {
+      "size": [
+        12,
+        6,
+        12
+      ],
+      "wall": "#efe6d6",
+      "floor": "#b98a58",
+      "accent": "#c2372b"
+    },
+    "light": {
+      "luma": 190
+    },
+    "sound": {
+      "floor_db": -52,
+      "classes": {}
+    },
+    "air": {
+      "room_m3": 9000,
+      "co2_ppm": 420,
+      "temperature": 25,
+      "humidity": 60
+    },
+    "time": "07:30"
+  },
+  "moments": []
+}

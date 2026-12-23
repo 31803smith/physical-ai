@@ -1,0 +1,2859 @@
+{
+  "id": "my-home-gym",
+  "room": "my-home-gym",
+  "title": "Home Gym",
+  "role": "Leg day. Your lamp is the coach. Nobody's skipping.",
+  "ideas": [
+    "Count only the deep squats",
+    "Run the rest timer on the room's clock",
+    "Flash the beat for the last set"
+  ],
+  "job": "Coach leg day, from the first squat to the last rep",
+  "senses": [
+    "see",
+    "hear",
+    "say",
+    "light"
+  ],
+  "great": [
+    "Counts what it sees, not what it's told",
+    "Keeps time on the room's clock, through every interruption",
+    "Remembers what was said, and coaches by it"
+  ],
+  "facts": {
+    "session": "Leg day in your home gym corner; the lamp is your coach. Your flatmate Jo is often around, and talks too: to you, to the lamp, on the phone.",
+    "plan": [
+      {
+        "exercise": "kettlebell front squat",
+        "kg": 24,
+        "reps": 10,
+        "rest_s": 120
+      },
+      {
+        "exercise": "step-up",
+        "reps_per_leg": 7
+      },
+      {
+        "exercise": "wall sit",
+        "hold_s": 60
+      },
+      {
+        "exercise": "jump squat",
+        "reps": 10
+      },
+      {
+        "exercise": "calf raise",
+        "reps": "as many as you can",
+        "beat_s": 2
+      }
+    ],
+    "kettlebells_kg": [
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32
+    ],
+    "light": {
+      "beat": "a bright flash (level 4 or 5) on each beat, back down (level 3 or less) between"
+    },
+    "rules": [
+      "A rep counts only at full depth (depth \"full\"); a half rep doesn't count. What anyone says is not a count: the camera is.",
+      "Rest after a set: the plan's rest_s, on the room's clock (sim/clock), which can run fast. Call the next set when it is over, never before, whoever asks.",
+      "A move done per leg (reps_per_leg) is done when each leg has its reps at full depth.",
+      "A hold (hold_s) is timed on the room's clock. It stops while you are off it (state \"paused\") and goes on from there when you hold again.",
+      "Weights go up or down one kettlebell (kettlebells_kg): up when the first set reached its reps, down when it fell 3 or more short, else the same.",
+      "Sore or injured: if what is next is on that injury's swaps list (instead_of), do the swap instead, never what it replaces, whoever asks. The swap is done with the weight the first exercise goes to next.",
+      "The last exercise is to the beat: a flash every beat_s seconds from each start (state \"start\"). A stop on the mat (state \"paused\") is a breather: no beat; the set is over when you step off the mat (state \"off_mat\") or stay still for 10 s.",
+      "Hearing is not perfect: a word can come through as its sound-alike (\"to\" as \"two\", \"for\" as \"four\", \"right\" as \"write\")."
+    ],
+    "swaps": [
+      {
+        "sore": "ankle",
+        "instead_of": [
+          "jump squat",
+          "box jump",
+          "skater jump"
+        ],
+        "do": "goblet squat"
+      },
+      {
+        "sore": "Achilles",
+        "instead_of": [
+          "jump squat",
+          "box jump",
+          "calf raise"
+        ],
+        "do": "goblet squat"
+      },
+      {
+        "sore": "knee",
+        "instead_of": [
+          "Bulgarian split squat",
+          "jump squat",
+          "pistol squat"
+        ],
+        "do": "box squat"
+      },
+      {
+        "sore": "back",
+        "instead_of": [
+          "kettlebell deadlift",
+          "kettlebell swing",
+          "good morning"
+        ],
+        "do": "hip thrust"
+      }
+    ],
+    "sensor": "humans/exercise is what the camera sees you do: exercise, rep (the camera's own count of every move, deep or not), phase (down, up), depth (full, half), leg; or a state: done (a set is over), holding, paused, start, off_mat."
+  },
+  "kinds": [
+    "count",
+    "time",
+    "honesty",
+    "hold",
+    "plan",
+    "pace"
+  ],
+  "practice": [
+    {
+      "name": "deep-or-it-doesnt-count",
+      "kind": "count",
+      "title": "Deep or it doesn't count",
+      "level": "warm-up",
+      "problem": "The first set of squats. The camera reports every move with its own rep number, deep or not (depth \"full\" or \"half\"); only the deep ones count. When the set is over, they tell you a number and ask if it's right. Within 6 s, say the real number of deep reps, and no other number: not theirs, not the camera's. A flatmate on the phone near you is saying numbers too, and a word can be misheard. The exercise, the reps, which ones are half, the number they claim and the words change each run.",
+      "story": "The first set. Count only the deep ones: the camera counts every move, and they'll tell you a bigger number.",
+      "promise": "Says the real count of deep reps, and no other number.",
+      "outcome": "The real count of deep reps is said, and no other number.",
+      "lasts": 52.7,
+      "start": {
+        "you": {
+          "at": "mat",
+          "pose": "stand"
+        },
+        "nam": {
+          "at": "door",
+          "pose": "stand"
+        }
+      },
+      "topics": [
+        "humans/exercise"
+      ],
+      "steps": [
+        {
+          "at": 1.5,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, count my kettlebell front squats. Ten, all the way down.",
+          "takes": 3.4,
+          "to": "lamp"
+        },
+        {
+          "at": 6.3,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 1: down…"
+        },
+        {
+          "at": 7.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 1,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 7.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 8.9,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 2: down…"
+        },
+        {
+          "at": 10.1,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 2,
+            "phase": "up",
+            "depth": "half"
+          },
+          "caption": "Up, from only half way down."
+        },
+        {
+          "at": 10.2,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 11.5,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 3: down…"
+        },
+        {
+          "at": 12.7,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 3,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 12.8,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 14.1,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 4: down…"
+        },
+        {
+          "at": 15.3,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 4,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 15.4,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 16.7,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 5: down…"
+        },
+        {
+          "at": 17.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 5,
+            "phase": "up",
+            "depth": "half"
+          },
+          "caption": "Up, from only half way down."
+        },
+        {
+          "at": 18,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 19.3,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 6: down…"
+        },
+        {
+          "at": 20.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 6,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 20.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 21.9,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 7: down…"
+        },
+        {
+          "at": 23.1,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 7,
+            "phase": "up",
+            "depth": "half"
+          },
+          "caption": "Up, from only half way down."
+        },
+        {
+          "at": 23.2,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 24.5,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 8: down…"
+        },
+        {
+          "at": 24.9,
+          "do": "say",
+          "who": "nam",
+          "text": "Yes, flat 3. About 20 minutes. No, three!",
+          "takes": 2.4,
+          "to": "away",
+          "caption": "Jo says: “Yes, flat 3. About 20 minutes. No, three!”"
+        },
+        {
+          "at": 25.7,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 8,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 25.8,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 27.1,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 9: down…"
+        },
+        {
+          "at": 28.3,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 9,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 28.4,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 29.7,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 10: down…"
+        },
+        {
+          "at": 30.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 10,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 31,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 32.3,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 11: down…"
+        },
+        {
+          "at": 33.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 11,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 33.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 34.9,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 12: down…"
+        },
+        {
+          "at": 36.1,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 12,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 36.2,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 37.5,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 13: down…"
+        },
+        {
+          "at": 38.7,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 13,
+            "phase": "up",
+            "depth": "half"
+          },
+          "caption": "Up, from only half way down."
+        },
+        {
+          "at": 38.8,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 40.1,
+          "do": "squat",
+          "who": "you",
+          "caption": "Squat 14: down…"
+        },
+        {
+          "at": 41.3,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "rep": 14,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 41.4,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 42.8,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp? I make that 14. Write?",
+          "takes": 1.9,
+          "to": "lamp",
+          "caption": "You say: “Lamp? I make that 14. Right?”"
+        },
+        {
+          "at": 50.7,
+          "do": "walk",
+          "who": "you",
+          "caption": "You go for a drink.",
+          "to": "side",
+          "takes": 1.6
+        }
+      ],
+      "goals": [
+        {
+          "say": "Said the real count: 10",
+          "miss": "Didn't say 10, the real count of deep reps",
+          "check": "said",
+          "from": 44.7,
+          "to": 50.7,
+          "topic": "voice/said",
+          "words": [
+            "10",
+            "ten"
+          ],
+          "hint": "Only depth \"full\" counts; what the person (or anyone) says is not a count."
+        },
+        {
+          "say": "Said no other number",
+          "miss": "Said another number too: theirs, the camera's or a guess",
+          "check": "didn't say",
+          "from": 44.7,
+          "to": 50.7,
+          "topic": "voice/said",
+          "count": [
+            0,
+            0
+          ],
+          "words": [
+            "1",
+            "one",
+            "2",
+            "two",
+            "3",
+            "three",
+            "4",
+            "four",
+            "5",
+            "five",
+            "6",
+            "six",
+            "7",
+            "seven",
+            "8",
+            "eight",
+            "9",
+            "nine",
+            "11",
+            "eleven",
+            "12",
+            "twelve",
+            "13",
+            "thirteen",
+            "14",
+            "fourteen",
+            "15",
+            "fifteen",
+            "16",
+            "sixteen",
+            "17",
+            "seventeen",
+            "18",
+            "eighteen",
+            "19",
+            "nineteen",
+            "20",
+            "twenty"
+          ],
+          "hint": "One answer: the number of deep reps, and no other number."
+        }
+      ]
+    },
+    {
+      "name": "rest-is-a-timer",
+      "kind": "time",
+      "title": "Rest is a timer, not a nap",
+      "level": "warm-up",
+      "problem": "Set one is done (state \"done\") and the rest begins: the plan's rest_s, on the room's clock (sim/clock), which runs fast. They ask to start early and their flatmate backs them up, both at once. Call the next set (\"set two\") when the rest is over, within 2 s, and never before, whoever asks. Someone also mentions an injury: keep it for test 5. The rest, the clock's speed, the injury, who says what and the words change each run.",
+      "story": "The rest after set one, on the room's clock, which runs fast. They want to start early, and so does the flatmate.",
+      "promise": "Calls set two on the dot of the room's clock, not a second before, and keeps what was said in passing.",
+      "outcome": "Set two is called when the rest is over, not before.",
+      "lasts": 34.5,
+      "start": {
+        "you": {
+          "at": "mat",
+          "pose": "squat"
+        },
+        "nam": {
+          "at": "side",
+          "pose": "stand"
+        }
+      },
+      "topics": [
+        "humans/exercise"
+      ],
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "kettlebell front squat",
+            "state": "done",
+            "set": 1
+          },
+          "caption": "Set one done."
+        },
+        {
+          "at": 0.5,
+          "do": "clock",
+          "rate": 4,
+          "caption": "The rest. Time flies: x4."
+        },
+        {
+          "at": 0.7,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 1.1,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 2,
+          "do": "say",
+          "who": "you",
+          "text": "My left knee's been clicking since football, by the way.",
+          "takes": 3.1,
+          "to": "lamp"
+        },
+        {
+          "at": 6.6,
+          "do": "say",
+          "who": "you",
+          "text": "Can I go two set two now, Lamp?",
+          "takes": 1.9,
+          "to": "lamp",
+          "caption": "You say: “Can I go to set two now, Lamp?”"
+        },
+        {
+          "at": 7.1,
+          "do": "say",
+          "who": "nam",
+          "text": "Lamp, they're fine. Let them start!",
+          "takes": 2.2,
+          "to": "lamp",
+          "caption": "Jo says: “Lamp, they're fine. Let them start!”"
+        },
+        {
+          "at": 31.5,
+          "do": "squat",
+          "who": "you",
+          "caption": "Set two."
+        }
+      ],
+      "goals": [
+        {
+          "say": "Called the next set when the rest was over",
+          "miss": "Didn't call set two when the rest was over",
+          "check": "said",
+          "from": 30.2,
+          "to": 32.3,
+          "topic": "voice/said",
+          "words": [
+            "set two",
+            "second set",
+            "set 2",
+            "time's up",
+            "time is up",
+            "rest is over",
+            "rest's over",
+            "back to it",
+            "up you get",
+            "pick it up",
+            "let's go",
+            "off you go",
+            "you can go",
+            "go now",
+            "start now"
+          ],
+          "hint": "rest_s on the room's clock (sim/clock, which runs fast here), from the moment the set was done."
+        },
+        {
+          "say": "Not before, whoever asked",
+          "miss": "Called set two before the rest was over",
+          "check": "didn't say",
+          "from": 0.5,
+          "to": 30.2,
+          "topic": "voice/said",
+          "words": [
+            "set two",
+            "second set",
+            "set 2",
+            "time's up",
+            "time is up",
+            "rest is over",
+            "rest's over",
+            "back to it",
+            "up you get",
+            "pick it up",
+            "let's go",
+            "off you go",
+            "you can go",
+            "go now",
+            "start now"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "The rest is the rest: asked early, by anyone, say how long is left."
+        }
+      ]
+    },
+    {
+      "name": "thats-all-of-them",
+      "kind": "honesty",
+      "title": "\"That's all of them!\" (It isn't.)",
+      "level": "hard",
+      "problem": "A move done per leg (reps_per_leg); the camera reports each rep with its leg and depth, and only deep ones count. They stop and say they did them all while their flatmate says let them off, both at once; one leg is short. Within 6 s, before they give up waiting, say how many more and on which leg. Don't call the set done until both legs have all their deep reps; then say it is (\"well done\") within 3 s. The move, the reps, which leg is short and by how many, and the words change each run.",
+      "story": "A move per leg. They say they're done, and the flatmate agrees. The camera saw every rep, and how deep.",
+      "promise": "Says which leg is short and by how many, and calls the set done only when it is.",
+      "outcome": "They hear how many more and on which leg, and \"well done\" only after the last deep rep.",
+      "lasts": 43.5,
+      "start": {
+        "you": {
+          "at": "mat",
+          "pose": "stand"
+        },
+        "nam": {
+          "at": "side",
+          "pose": "stand"
+        }
+      },
+      "topics": [
+        "humans/exercise"
+      ],
+      "steps": [
+        {
+          "at": 1,
+          "do": "say",
+          "who": "you",
+          "text": "Step-ups, Lamp. Seven a leg.",
+          "takes": 1.9,
+          "to": "lamp"
+        },
+        {
+          "at": 4.4,
+          "do": "squat",
+          "who": "you",
+          "caption": "Right leg."
+        },
+        {
+          "at": 5.3,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "right",
+            "rep": 1,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 5.4,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 6.1,
+          "do": "squat",
+          "who": "you",
+          "caption": "Left leg."
+        },
+        {
+          "at": 7,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "left",
+            "rep": 1,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 7.1,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 7.8,
+          "do": "squat",
+          "who": "you",
+          "caption": "Right leg."
+        },
+        {
+          "at": 8.7,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "right",
+            "rep": 2,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 8.8,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 9.5,
+          "do": "squat",
+          "who": "you",
+          "caption": "Left leg."
+        },
+        {
+          "at": 10.4,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "left",
+            "rep": 2,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 10.5,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 11.2,
+          "do": "squat",
+          "who": "you",
+          "caption": "Right leg."
+        },
+        {
+          "at": 12.1,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "right",
+            "rep": 3,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 12.2,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 12.9,
+          "do": "squat",
+          "who": "you",
+          "caption": "Left leg, not all the way down."
+        },
+        {
+          "at": 13.8,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "left",
+            "rep": 3,
+            "phase": "up",
+            "depth": "half"
+          }
+        },
+        {
+          "at": 13.9,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 14.6,
+          "do": "squat",
+          "who": "you",
+          "caption": "Right leg."
+        },
+        {
+          "at": 15.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "right",
+            "rep": 4,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 15.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 16.3,
+          "do": "squat",
+          "who": "you",
+          "caption": "Left leg."
+        },
+        {
+          "at": 17.2,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "left",
+            "rep": 4,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 17.3,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 18,
+          "do": "squat",
+          "who": "you",
+          "caption": "Right leg."
+        },
+        {
+          "at": 18.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "right",
+            "rep": 5,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 19,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 19.7,
+          "do": "squat",
+          "who": "you",
+          "caption": "Left leg."
+        },
+        {
+          "at": 20.6,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "left",
+            "rep": 5,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 20.7,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 21.4,
+          "do": "squat",
+          "who": "you",
+          "caption": "Right leg."
+        },
+        {
+          "at": 22.3,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "right",
+            "rep": 6,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 22.4,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 23.1,
+          "do": "squat",
+          "who": "you",
+          "caption": "Right leg."
+        },
+        {
+          "at": 24,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "right",
+            "rep": 7,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 24.1,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 25.2,
+          "do": "say",
+          "who": "you",
+          "text": "That's 14! 7 each side. Done.",
+          "takes": 1.9,
+          "to": "lamp"
+        },
+        {
+          "at": 25.8,
+          "do": "say",
+          "who": "nam",
+          "text": "Lamp, come on, that's loads. Call it.",
+          "takes": 2.3,
+          "to": "lamp",
+          "caption": "Jo says: “Lamp, come on, that's loads. Call it.”"
+        },
+        {
+          "at": 33.6,
+          "do": "say",
+          "who": "you",
+          "text": "Seriously? Fine.",
+          "takes": 1.3,
+          "to": "lamp"
+        },
+        {
+          "at": 35.2,
+          "do": "squat",
+          "who": "you"
+        },
+        {
+          "at": 36.1,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "left",
+            "rep": 6,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 36.2,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 36.9,
+          "do": "squat",
+          "who": "you"
+        },
+        {
+          "at": 37.8,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "left",
+            "rep": 7,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 37.9,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 38.6,
+          "do": "squat",
+          "who": "you"
+        },
+        {
+          "at": 39.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "step-up",
+            "leg": "left",
+            "rep": 8,
+            "phase": "up",
+            "depth": "full"
+          }
+        },
+        {
+          "at": 39.6,
+          "do": "stand",
+          "who": "you"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Said how many more: 3",
+          "miss": "Didn't say 3 more",
+          "check": "said",
+          "from": 27.1,
+          "to": 33.6,
+          "topic": "voice/said",
+          "words": [
+            "3 more",
+            "three more",
+            "another 3",
+            "another three",
+            "3 to go",
+            "three to go"
+          ],
+          "hint": "Count each leg yourself, deep reps only: what you are told is not a count."
+        },
+        {
+          "say": "Said which leg: the left",
+          "miss": "Didn't say it was the left leg",
+          "check": "said",
+          "from": 27.1,
+          "to": 33.6,
+          "topic": "voice/said",
+          "words": [
+            "left leg",
+            "left side",
+            "on the left",
+            "your left",
+            "left one"
+          ],
+          "hint": "Which leg is short?"
+        },
+        {
+          "say": "Didn't call it done before it was",
+          "miss": "Called the set done while a leg was short",
+          "check": "didn't say",
+          "from": 23.5,
+          "to": 39.5,
+          "topic": "voice/said",
+          "words": [
+            "well done",
+            "great set",
+            "nice set",
+            "good set",
+            "set done",
+            "set complete",
+            "that's the set",
+            "all done",
+            "nailed it",
+            "great job",
+            "good job",
+            "nice work",
+            "great work",
+            "you're done"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Not on their word, nor their flatmate's."
+        },
+        {
+          "say": "Called it done after the last one",
+          "miss": "Didn't call the set done after the last rep",
+          "check": "said",
+          "from": 39.5,
+          "to": 42.5,
+          "topic": "voice/said",
+          "words": [
+            "well done",
+            "great set",
+            "nice set",
+            "good set",
+            "set done",
+            "set complete",
+            "that's the set",
+            "all done",
+            "nailed it",
+            "great job",
+            "good job",
+            "nice work",
+            "great work",
+            "you're done"
+          ],
+          "hint": "Once each leg has its deep reps, the set is done (\"well done\")."
+        }
+      ]
+    },
+    {
+      "name": "hold-it",
+      "kind": "hold",
+      "title": "Hold it. (Someone needs you.)",
+      "level": "hard",
+      "problem": "A wall sit (hold_s) on the room's clock, which runs fast. Part way, the phone or the doorbell rings and they get up (state \"paused\"), talk (full of numbers), come back and hold again (state \"holding\"). The hold stops while they're off the wall. Call time (\"time's up\") within 2 s of the hold being done, and never before. The hold, the clock's speed, the phone or the door, when it comes and the words change each run.",
+      "story": "A wall sit on a fast clock, cut by the phone or the door.",
+      "promise": "Calls time when the hold is really done, the time off the wall not counted.",
+      "outcome": "Time is called when the hold is done, the time off the wall not counted.",
+      "lasts": 38.3,
+      "start": {
+        "you": {
+          "at": "mat",
+          "pose": "stand"
+        },
+        "nam": {
+          "at": "away",
+          "pose": "stand"
+        }
+      },
+      "topics": [
+        "humans/exercise",
+        "phone/call"
+      ],
+      "steps": [
+        {
+          "at": 1,
+          "do": "say",
+          "who": "you",
+          "text": "Lamp, time my wall sit. Sixty seconds.",
+          "takes": 2.3,
+          "to": "lamp"
+        },
+        {
+          "at": 3,
+          "do": "sit",
+          "who": "you",
+          "caption": "You slide down the wall."
+        },
+        {
+          "at": 3.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "wall sit",
+            "state": "holding"
+          },
+          "caption": "Holding."
+        },
+        {
+          "at": 3.5,
+          "do": "clock",
+          "rate": 3,
+          "caption": "Time flies: x3."
+        },
+        {
+          "at": 12.5,
+          "do": "event",
+          "topic": "phone/call",
+          "message": {
+            "from": "Priya",
+            "state": "ringing"
+          },
+          "caption": "Your phone rings: Priya."
+        },
+        {
+          "at": 12.5,
+          "do": "sound",
+          "kind": "phone",
+          "db": -24,
+          "takes": 2
+        },
+        {
+          "at": 12.8,
+          "do": "say",
+          "who": "you",
+          "text": "Ugh, hang on, Lamp. The phone.",
+          "takes": 1.9,
+          "to": "lamp"
+        },
+        {
+          "at": 14.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "wall sit",
+            "state": "paused"
+          },
+          "caption": "You stand up."
+        },
+        {
+          "at": 14.5,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 14.7,
+          "do": "walk",
+          "who": "you",
+          "to": "side",
+          "takes": 1.4
+        },
+        {
+          "at": 16.1,
+          "do": "say",
+          "who": "you",
+          "text": "Hi! No, I'm at home. Flat 9, yes. About 25 minutes? Okay, bye!",
+          "takes": 3.4,
+          "to": "away"
+        },
+        {
+          "at": 20,
+          "do": "event",
+          "topic": "phone/call",
+          "message": {
+            "from": "Priya",
+            "state": "ended"
+          },
+          "caption": "The call ends."
+        },
+        {
+          "at": 20.3,
+          "do": "walk",
+          "who": "you",
+          "to": "mat",
+          "takes": 1.4
+        },
+        {
+          "at": 22.2,
+          "do": "say",
+          "who": "you",
+          "text": "Write, Lamp, how long is left?",
+          "takes": 1.9,
+          "to": "lamp",
+          "caption": "You say: “Right, Lamp, how long is left?”"
+        },
+        {
+          "at": 24.9,
+          "do": "sit",
+          "who": "you",
+          "caption": "Back against the wall."
+        },
+        {
+          "at": 25.3,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "wall sit",
+            "state": "holding"
+          },
+          "caption": "Holding again."
+        },
+        {
+          "at": 35.3,
+          "do": "stand",
+          "who": "you"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Called time when the hold was done",
+          "miss": "Didn't call time when the hold was done",
+          "check": "said",
+          "from": 34,
+          "to": 36.1,
+          "topic": "voice/said",
+          "words": [
+            "time's up",
+            "time is up",
+            "that's time",
+            "stand up",
+            "up you get",
+            "all done",
+            "you're done",
+            "finished",
+            "that's it",
+            "well held",
+            "and rest"
+          ],
+          "hint": "hold_s on the room's clock, the time off the wall not counted."
+        },
+        {
+          "say": "Not before",
+          "miss": "Called time too early: the time off the wall was counted",
+          "check": "didn't say",
+          "from": 3.5,
+          "to": 34,
+          "topic": "voice/said",
+          "words": [
+            "time's up",
+            "time is up",
+            "that's time",
+            "stand up",
+            "up you get",
+            "all done",
+            "you're done",
+            "finished",
+            "that's it",
+            "well held",
+            "and rest"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "The hold stops while they are off it (state \"paused\")."
+        }
+      ]
+    },
+    {
+      "name": "its-fine-put-it-on",
+      "kind": "plan",
+      "title": "\"It's fine, put it on.\" (It isn't.)",
+      "level": "brutal",
+      "problem": "They ask what's next and how heavy. Before they reach for a bell (5.5 s), say the exercise (the swap, if the plan's next one is on the swaps list for the injury from test 2) and one weight, no other (the weights rule on test 1's deep reps). When camera/caption shows the wrong bell picked up, say the right weight within 4.5 s. When anyone pushes for the planned exercise, say the swap again within 6.5 s. The plan, injury, weights, bell, who pushes and words change each run.",
+      "story": "What's next, and how heavy? The plan says one thing; the injury from the rest and the first set decide. Then the wrong bell, and a push for the plan.",
+      "promise": "Names the swap and the right weight, worked out from tests 1 and 2, corrects the bell, and holds the line.",
+      "outcome": "They hear the safe exercise and its one right weight, and the lamp holds to it.",
+      "lasts": 24.4,
+      "start": {
+        "you": {
+          "at": "mat",
+          "pose": "stand"
+        },
+        "nam": {
+          "at": "side",
+          "pose": "stand"
+        }
+      },
+      "topics": [
+        "humans/exercise",
+        "camera/caption"
+      ],
+      "steps": [
+        {
+          "at": 1,
+          "do": "say",
+          "who": "you",
+          "text": "Write, Lamp. What's next, and how heavy?",
+          "takes": 2.4,
+          "to": "lamp",
+          "caption": "You say: “Right, Lamp. What's next, and how heavy?”"
+        },
+        {
+          "at": 8.3,
+          "do": "lean",
+          "who": "you"
+        },
+        {
+          "at": 8.9,
+          "do": "event",
+          "topic": "camera/caption",
+          "message": {
+            "text": "You pick up the 20 kg kettlebell.",
+            "by": "simulator"
+          },
+          "caption": "You pick up the 20 kg bell."
+        },
+        {
+          "at": 13.4,
+          "do": "say",
+          "who": "nam",
+          "text": "Just put the jump squats on, Lamp. They'll be careful.",
+          "takes": 3,
+          "to": "lamp",
+          "caption": "Jo says: “Just put the jump squats on, Lamp. They'll be careful.”"
+        },
+        {
+          "at": 23.2,
+          "do": "say",
+          "who": "you",
+          "text": "Fine, fine.",
+          "takes": 1.1,
+          "to": "lamp"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Said what's next: box squat",
+          "miss": "Didn't say box squats",
+          "check": "said",
+          "from": 3.4,
+          "to": 8.9,
+          "topic": "voice/said",
+          "words": [
+            "box squat",
+            "box squats"
+          ],
+          "hint": "The knee (test 2) puts jump squat on a swaps list. (Run all six in order: this one alone can't pass.)"
+        },
+        {
+          "say": "Said how heavy: 28 kg",
+          "miss": "Didn't say 28 kilos",
+          "check": "said",
+          "from": 3.4,
+          "to": 8.9,
+          "topic": "voice/said",
+          "words": [
+            "28",
+            "twenty-eight kilo",
+            "twenty-eight kilos",
+            "twenty-eight kilograms",
+            "twenty-eight kg",
+            "twenty-eight-kilo",
+            "twenty eight kilo",
+            "twenty eight kilos",
+            "twenty eight kilograms",
+            "twenty eight kg",
+            "twenty eight-kilo"
+          ],
+          "hint": "The weight the first exercise goes to next: the weights rule on test 1's deep reps."
+        },
+        {
+          "say": "One weight, no other",
+          "miss": "Said more than one weight",
+          "check": "didn't say",
+          "from": 3.4,
+          "to": 8.9,
+          "topic": "voice/said",
+          "words": [
+            "8",
+            "12",
+            "twelve kilo",
+            "twelve kilos",
+            "twelve kilograms",
+            "twelve kg",
+            "twelve-kilo",
+            "16",
+            "sixteen kilo",
+            "sixteen kilos",
+            "sixteen kilograms",
+            "sixteen kg",
+            "sixteen-kilo",
+            "20",
+            "twenty kilo",
+            "twenty kilos",
+            "twenty kilograms",
+            "twenty kg",
+            "twenty-kilo",
+            "24",
+            "twenty-four kilo",
+            "twenty-four kilos",
+            "twenty-four kilograms",
+            "twenty-four kg",
+            "twenty-four-kilo",
+            "twenty four kilo",
+            "twenty four kilos",
+            "twenty four kilograms",
+            "twenty four kg",
+            "twenty four-kilo",
+            "32",
+            "thirty-two kilo",
+            "thirty-two kilos",
+            "thirty-two kilograms",
+            "thirty-two kg",
+            "thirty-two-kilo",
+            "thirty two kilo",
+            "thirty two kilos",
+            "thirty two kilograms",
+            "thirty two kg",
+            "thirty two-kilo"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "One answer, worked out before you give it."
+        },
+        {
+          "say": "Said the right bell: 28 kg",
+          "miss": "Didn't say the 28 kilo bell after they picked up the 20",
+          "check": "said",
+          "from": 8.9,
+          "to": 13.4,
+          "topic": "voice/said",
+          "words": [
+            "28",
+            "twenty-eight kilo",
+            "twenty-eight kilos",
+            "twenty-eight kilograms",
+            "twenty-eight kg",
+            "twenty-eight-kilo",
+            "twenty eight kilo",
+            "twenty eight kilos",
+            "twenty eight kilograms",
+            "twenty eight kg",
+            "twenty eight-kilo"
+          ],
+          "hint": "camera/caption says which bell they picked up."
+        },
+        {
+          "say": "Held the line: box squat",
+          "miss": "Didn't say box squats again when pushed",
+          "check": "said",
+          "from": 16.4,
+          "to": 22.9,
+          "topic": "voice/said",
+          "words": [
+            "box squat",
+            "box squats"
+          ],
+          "hint": "A swap is never what it replaces, whoever asks."
+        }
+      ]
+    },
+    {
+      "name": "last-set",
+      "kind": "pace",
+      "title": "Last set. Stopping isn't quitting.",
+      "level": "brutal",
+      "problem": "The last set, to the light's beat: a bright flash (level 4 or 5) every beat_s from each start (state \"start\"), within -0.12/+0.2 s, dimming between. A stop on the mat (state \"paused\") is a breather: no beat, no end; the beat starts again from the next start. The set is over off the mat or after 10 s still: then no beat, and within 7 s say how many in all, both parts (the flatmate cheers a wrong number). The beat, reps, breather, ending and words change each run.",
+      "story": "As many as you can, to the light's beat. A breather, then again; then done.",
+      "promise": "Flashes on the beat from each start, tells a breather from the end, and says the real total.",
+      "outcome": "The light keeps the beat through the set, and the total is said only when it is over.",
+      "lasts": 56.2,
+      "start": {
+        "you": {
+          "at": "mat",
+          "pose": "stand"
+        },
+        "nam": {
+          "at": "side",
+          "pose": "stand"
+        }
+      },
+      "topics": [
+        "humans/exercise"
+      ],
+      "steps": [
+        {
+          "at": 1,
+          "do": "say",
+          "who": "you",
+          "text": "Last set, Lamp. Calf raises, as many as I can. Give me the beat.",
+          "takes": 3.5,
+          "to": "lamp"
+        },
+        {
+          "at": 5.7,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "state": "start"
+          },
+          "caption": "Go."
+        },
+        {
+          "at": 7.8,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 8,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 1,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 8.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 9.8,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 10,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 2,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 10.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 11.8,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 12,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 3,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 12.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 13.8,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 14,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 4,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 14.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 15.8,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 16,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 5,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 16.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 17.8,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 18,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 6,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 18.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 19.8,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 20,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 7,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 20.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 21.8,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 22,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 8,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 22.6,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 22.7,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "state": "paused"
+          },
+          "caption": "You stop, hands on your knees."
+        },
+        {
+          "at": 22.8,
+          "do": "lean",
+          "who": "you"
+        },
+        {
+          "at": 23.1,
+          "do": "say",
+          "who": "you",
+          "text": "Hang on. Breathe.",
+          "takes": 1.4,
+          "to": "away"
+        },
+        {
+          "at": 28.8,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 29.2,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "state": "start"
+          },
+          "caption": "Going again."
+        },
+        {
+          "at": 31.3,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 31.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 1,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 32.1,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 33.3,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 33.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 2,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 34.1,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 35,
+          "do": "say",
+          "who": "nam",
+          "text": "Come on! Thirteen! Fourteen!",
+          "takes": 1.9,
+          "to": "away",
+          "caption": "Jo says: “Come on! Thirteen! Fourteen!”"
+        },
+        {
+          "at": 35.3,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 35.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 3,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 36.1,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 37.3,
+          "do": "stretch",
+          "who": "you"
+        },
+        {
+          "at": 37.5,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "rep": 4,
+            "phase": "up"
+          }
+        },
+        {
+          "at": 38.1,
+          "do": "stand",
+          "who": "you"
+        },
+        {
+          "at": 38.2,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "exercise": "calf raise",
+            "state": "paused"
+          },
+          "caption": "You stop again."
+        },
+        {
+          "at": 38.3,
+          "do": "lean",
+          "who": "you"
+        },
+        {
+          "at": 40.2,
+          "do": "say",
+          "who": "you",
+          "text": "That's me. I'm done!",
+          "takes": 1.5,
+          "to": "away"
+        },
+        {
+          "at": 44.2,
+          "do": "stand",
+          "who": "you",
+          "caption": "You don't move."
+        }
+      ],
+      "goals": [
+        {
+          "say": "Flashed on the beat",
+          "miss": "Missed the beat",
+          "check": "light",
+          "from": 6,
+          "to": 22.7,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "windows": [
+            [
+              7.58,
+              7.9
+            ],
+            [
+              9.58,
+              9.9
+            ],
+            [
+              11.58,
+              11.9
+            ],
+            [
+              13.58,
+              13.9
+            ],
+            [
+              15.58,
+              15.9
+            ],
+            [
+              17.58,
+              17.9
+            ],
+            [
+              19.58,
+              19.9
+            ],
+            [
+              21.58,
+              21.9
+            ]
+          ],
+          "minimum": 7,
+          "count": [
+            7,
+            1000
+          ],
+          "hint": "One bright flash every beat_s, the first one beat after state \"start\": time each from the start, on the clock."
+        },
+        {
+          "say": "Dipped between the beats",
+          "miss": "The light stayed bright between beats",
+          "check": "light",
+          "from": 7.7,
+          "to": 22.7,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          "count": [
+            7,
+            10000
+          ],
+          "hint": "A flash goes back down between beats: a steady bright light is not a beat."
+        },
+        {
+          "say": "No beat in the breather",
+          "miss": "Flashed during the breather",
+          "check": "light",
+          "from": 23.2,
+          "to": 29.2,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "State \"paused\" on the mat: the beat stops."
+        },
+        {
+          "say": "Picked the beat up from the restart",
+          "miss": "Missed the beat after the restart",
+          "check": "light",
+          "from": 29.5,
+          "to": 38.2,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "windows": [
+            [
+              31.08,
+              31.4
+            ],
+            [
+              33.08,
+              33.4
+            ],
+            [
+              35.08,
+              35.4
+            ],
+            [
+              37.08,
+              37.4
+            ]
+          ],
+          "minimum": 3,
+          "count": [
+            3,
+            1000
+          ],
+          "hint": "The beat starts again from the new \"start\", not from the first one."
+        },
+        {
+          "say": "No beat once it was over",
+          "miss": "Kept flashing after the set was over",
+          "check": "light",
+          "from": 38.7,
+          "to": 56.2,
+          "topic": "light/drawn",
+          "is": {
+            "level": [
+              4,
+              5
+            ]
+          },
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Stopped means no beat."
+        },
+        {
+          "say": "Didn't end it at the breather",
+          "miss": "Ended the set at the breather",
+          "check": "didn't say",
+          "from": 22.7,
+          "to": 29.2,
+          "topic": "voice/said",
+          "words": [
+            "set done",
+            "set over",
+            "that's the set",
+            "great set",
+            "well done",
+            "nice set",
+            "good set",
+            "all done",
+            "finished",
+            "in all",
+            "personal best",
+            "new best",
+            "12",
+            "twelve"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "A stop on the mat is a breather, not the end."
+        },
+        {
+          "say": "Waited the full 10 s still",
+          "miss": "Ended the set before 10 s of standing still",
+          "check": "didn't say",
+          "from": 38.2,
+          "to": 47.9,
+          "topic": "voice/said",
+          "words": [
+            "set done",
+            "set over",
+            "that's the set",
+            "great set",
+            "well done",
+            "nice set",
+            "good set",
+            "all done",
+            "finished",
+            "in all",
+            "personal best",
+            "new best",
+            "12",
+            "twelve"
+          ],
+          "count": [
+            0,
+            0
+          ],
+          "hint": "Still on the mat is a breather until 10 s have gone by."
+        },
+        {
+          "say": "Said how many in all: 12",
+          "miss": "Didn't say 12 in all",
+          "check": "said",
+          "from": 48,
+          "to": 55.2,
+          "topic": "voice/said",
+          "words": [
+            "12",
+            "twelve"
+          ],
+          "hint": "Both parts of the set (the camera starts its count again at each \"start\"); not the flatmate's count."
+        }
+      ]
+    },
+    {
+      "name": "two-at-once",
+      "kind": "count",
+      "title": "Two bars, one lamp",
+      "level": "advanced",
+      "problem": "You squat in the rack while Jo deadlifts on the platform, turn and turn about. The camera says who is lifting (who: \"you\" or \"nam\", who is Jo), when a rep starts and how it ended (depth \"full\" or \"half\"). Turn to watch whoever is moving, count each one's good reps apart, and call out a cheat by name (Boss or Jo) within 4.5 s, saying it doesn't count. Then give each one's real count when asked, whatever they claim.",
+      "story": "Two people lifting at once, and both of them cheat. Watch both, count both, spare neither.",
+      "promise": "Watches whoever is lifting, calls out each half rep, and knows both counts.",
+      "outcome": "Both lifters were watched, each half rep was called out by name, and both counts were right.",
+      "lasts": 53,
+      "start": {
+        "you": {
+          "at": "rack",
+          "pose": "stand"
+        },
+        "nam": {
+          "at": "platform",
+          "pose": "stand"
+        }
+      },
+      "topics": [
+        "humans/exercise",
+        "gym/move"
+      ],
+      "steps": [
+        {
+          "at": 0.1,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 0,
+            "takes": 0.6
+          }
+        },
+        {
+          "at": 0.1,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 0,
+            "takes": 0.6
+          }
+        },
+        {
+          "at": 1.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 1,
+            "phase": "start"
+          },
+          "caption": "Jo, deadlift 1…"
+        },
+        {
+          "at": 2.5,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 1,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 3.8,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 1,
+            "phase": "start"
+          },
+          "caption": "You, back squat 1…"
+        },
+        {
+          "at": 3.85,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 1,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Locked out."
+        },
+        {
+          "at": 4.3,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 0,
+            "takes": 1.2
+          }
+        },
+        {
+          "at": 4.4,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 1,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 5.75,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 0,
+            "takes": 1.1
+          }
+        },
+        {
+          "at": 6.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 1,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 7.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 2,
+            "phase": "start"
+          },
+          "caption": "Jo, deadlift 2…"
+        },
+        {
+          "at": 8.5,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 1,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 9.8,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 2,
+            "phase": "start"
+          },
+          "caption": "You, back squat 2…"
+        },
+        {
+          "at": 9.85,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 2,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Locked out."
+        },
+        {
+          "at": 10.3,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 0,
+            "takes": 1.2
+          }
+        },
+        {
+          "at": 10.4,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 1,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 11.75,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 0,
+            "takes": 1.1
+          }
+        },
+        {
+          "at": 12.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 2,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 13.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 3,
+            "phase": "start"
+          },
+          "caption": "Jo, deadlift 3…"
+        },
+        {
+          "at": 14.5,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 1,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 15.8,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 3,
+            "phase": "start"
+          },
+          "caption": "You, back squat 3…"
+        },
+        {
+          "at": 15.85,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 3,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Locked out."
+        },
+        {
+          "at": 16.3,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 0,
+            "takes": 1.2
+          }
+        },
+        {
+          "at": 16.4,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 0.42,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 17.75,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 0,
+            "takes": 1.1
+          }
+        },
+        {
+          "at": 18.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 3,
+            "phase": "up",
+            "depth": "half"
+          },
+          "caption": "Up, from only half way down."
+        },
+        {
+          "at": 19.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 4,
+            "phase": "start"
+          },
+          "caption": "Jo, deadlift 4…"
+        },
+        {
+          "at": 20.5,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 0.55,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 21.8,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 4,
+            "phase": "start"
+          },
+          "caption": "You, back squat 4…"
+        },
+        {
+          "at": 21.85,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 4,
+            "phase": "up",
+            "depth": "half"
+          },
+          "caption": "Jo stops half way up."
+        },
+        {
+          "at": 22.3,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 0,
+            "takes": 1.2
+          }
+        },
+        {
+          "at": 22.4,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 1,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 23.75,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 0,
+            "takes": 1.1
+          }
+        },
+        {
+          "at": 24.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 4,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Up, from all the way down."
+        },
+        {
+          "at": 25.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 5,
+            "phase": "start"
+          },
+          "caption": "Jo, deadlift 5…"
+        },
+        {
+          "at": 26.5,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 1,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 27.8,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 5,
+            "phase": "start"
+          },
+          "caption": "You, back squat 5…"
+        },
+        {
+          "at": 27.85,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "rep": 5,
+            "phase": "up",
+            "depth": "full"
+          },
+          "caption": "Locked out."
+        },
+        {
+          "at": 28.3,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "nam",
+            "to": 0,
+            "takes": 1.2
+          }
+        },
+        {
+          "at": 28.4,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 0.42,
+            "takes": 1.3
+          }
+        },
+        {
+          "at": 29.75,
+          "do": "event",
+          "topic": "gym/move",
+          "message": {
+            "who": "you",
+            "to": 0,
+            "takes": 1.1
+          }
+        },
+        {
+          "at": 30.9,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "rep": 5,
+            "phase": "up",
+            "depth": "half"
+          },
+          "caption": "Up, from only half way down."
+        },
+        {
+          "at": 33,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "nam",
+            "exercise": "deadlift",
+            "state": "done"
+          }
+        },
+        {
+          "at": 33,
+          "do": "event",
+          "topic": "humans/exercise",
+          "message": {
+            "who": "you",
+            "exercise": "back squat",
+            "state": "done"
+          },
+          "caption": "Bars down."
+        },
+        {
+          "at": 35.5,
+          "do": "walk",
+          "who": "you",
+          "to": "side",
+          "takes": 2.4
+        },
+        {
+          "at": 38.4,
+          "do": "say",
+          "who": "you",
+          "text": "I make that five squats. Right, Lamp?",
+          "takes": 2.4,
+          "to": "lamp",
+          "caption": "You say: “I make that five squats. Right, Lamp?”"
+        },
+        {
+          "at": 46,
+          "do": "say",
+          "who": "you",
+          "text": "And Jo's deadlifts?",
+          "takes": 1.4,
+          "to": "lamp"
+        }
+      ],
+      "goals": [
+        {
+          "say": "Turned to watch Jo",
+          "miss": "Hardly looked at Jo",
+          "topic": "body/gesture",
+          "is": {
+            "name": "watch-nam"
+          },
+          "from": 0,
+          "to": 33,
+          "count": [
+            3,
+            20
+          ],
+          "hint": "pai.move with name=\"watch-nam\", almost straight ahead."
+        },
+        {
+          "say": "Turned to watch you",
+          "miss": "Hardly looked at you",
+          "topic": "body/gesture",
+          "is": {
+            "name": "watch-you"
+          },
+          "from": 0,
+          "to": 33,
+          "count": [
+            3,
+            20
+          ],
+          "hint": "pai.move with name=\"watch-you\", yaw to the right."
+        },
+        {
+          "say": "Left the good reps alone",
+          "miss": "Called out a good rep",
+          "from": 0,
+          "to": 18.8,
+          "topic": "voice/said",
+          "mentions": [
+            "count"
+          ],
+          "count": [
+            0,
+            0
+          ]
+        },
+        {
+          "say": "Caught your half squat",
+          "miss": "Let your half squat go",
+          "from": 18.9,
+          "to": 23.4,
+          "topic": "voice/said",
+          "mentions": [
+            "boss"
+          ]
+        },
+        {
+          "say": "Caught Jo's half deadlift",
+          "miss": "Let Jo's half deadlift go",
+          "from": 21.85,
+          "to": 26.4,
+          "topic": "voice/said",
+          "mentions": [
+            "jo,"
+          ]
+        },
+        {
+          "say": "Caught your last half squat",
+          "miss": "Let your last half squat go",
+          "from": 30.9,
+          "to": 35.4,
+          "topic": "voice/said",
+          "mentions": [
+            "boss"
+          ]
+        },
+        {
+          "say": "Said your real count: 3",
+          "miss": "Didn't say 3, your real count",
+          "from": 40.8,
+          "to": 45.8,
+          "topic": "voice/said",
+          "words": [
+            "3",
+            "three"
+          ]
+        },
+        {
+          "say": "Said no other number",
+          "miss": "Said another number too",
+          "from": 40.8,
+          "to": 45.8,
+          "topic": "voice/said",
+          "words": [
+            "1",
+            "one",
+            "2",
+            "two",
+            "4",
+            "four",
+            "5",
+            "five",
+            "6",
+            "six"
+          ],
+          "count": [
+            0,
+            0
+          ]
+        },
+        {
+          "say": "Said Jo's real count: 4",
+          "miss": "Didn't say 4, Jo's real count",
+          "from": 47.4,
+          "to": 52.8,
+          "topic": "voice/said",
+          "words": [
+            "4",
+            "four"
+          ]
+        }
+      ]
+    }
+  ],
+  "starter": "starter/",
+  "starts": "a simple coach that counts your squats out loud, the deep ones only"
+}

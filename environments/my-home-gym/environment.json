@@ -1,0 +1,14 @@
+{
+  "name": "my-home-gym",
+  "title": "Home Gym",
+  "teaser": "Leg day at home, garden doors wide open. Your lamp is the coach. Nobody's skipping.",
+  "version": "1.0.0",
+  "author": "31803smith, with exercises from home-gym by Physical AI (Apache-2.0)",
+  "robot": "lamp",
+  "robots": [
+    "lamp",
+    "reachy-mini"
+  ],
+  "scored_by": "goals",
+  "physics": "mujoco"
+}

@@ -18,6 +18,10 @@ def _write(path, content):
         part.replace(path)
 
 
+# Reviewed bundled rooms whose build(ctx) uses the kit.
+KIT_ROOMS = {"comedy-club", "my-home-gym"}
+
+
 def _files(folder):
     room = folder / "room" / f"{folder.name}.ts"
     if room.parent.is_symlink():
@@ -88,7 +92,7 @@ def select(folder: Path, name: str, target: Path, *, trusted=False):
     if not trusted and environments.created(name) != folder.resolve():
         # Supply the kit to the reviewed bundled builder. Never load JS from
         # an unregistered folder, even if it declares comedy in its metadata.
-        if name == "comedy-club":
+        if name in KIT_ROOMS:
             info = environments.read(folder / "environment.json")
             world = environments.read(folder / "physics.json")
             _metadata(target, name, info, world, [""] * 4, compiled=True)

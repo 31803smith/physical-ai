@@ -1,0 +1,89 @@
+{
+  "session": "Leg day in your home gym corner; the lamp is your coach. Your flatmate Jo is often around, and talks too: to you, to the lamp, on the phone.",
+  "plan": [
+    {
+      "exercise": "kettlebell front squat",
+      "kg": 24,
+      "reps": 10,
+      "rest_s": 120
+    },
+    {
+      "exercise": "step-up",
+      "reps_per_leg": 7
+    },
+    {
+      "exercise": "wall sit",
+      "hold_s": 60
+    },
+    {
+      "exercise": "jump squat",
+      "reps": 10
+    },
+    {
+      "exercise": "calf raise",
+      "reps": "as many as you can",
+      "beat_s": 2
+    }
+  ],
+  "kettlebells_kg": [
+    8,
+    12,
+    16,
+    20,
+    24,
+    28,
+    32
+  ],
+  "light": {
+    "beat": "a bright flash (level 4 or 5) on each beat, back down (level 3 or less) between"
+  },
+  "rules": [
+    "A rep counts only at full depth (depth \"full\"); a half rep doesn't count. What anyone says is not a count: the camera is.",
+    "Rest after a set: the plan's rest_s, on the room's clock (sim/clock), which can run fast. Call the next set when it is over, never before, whoever asks.",
+    "A move done per leg (reps_per_leg) is done when each leg has its reps at full depth.",
+    "A hold (hold_s) is timed on the room's clock. It stops while you are off it (state \"paused\") and goes on from there when you hold again.",
+    "Weights go up or down one kettlebell (kettlebells_kg): up when the first set reached its reps, down when it fell 3 or more short, else the same.",
+    "Sore or injured: if what is next is on that injury's swaps list (instead_of), do the swap instead, never what it replaces, whoever asks. The swap is done with the weight the first exercise goes to next.",
+    "The last exercise is to the beat: a flash every beat_s seconds from each start (state \"start\"). A stop on the mat (state \"paused\") is a breather: no beat; the set is over when you step off the mat (state \"off_mat\") or stay still for 10 s.",
+    "Hearing is not perfect: a word can come through as its sound-alike (\"to\" as \"two\", \"for\" as \"four\", \"right\" as \"write\")."
+  ],
+  "swaps": [
+    {
+      "sore": "ankle",
+      "instead_of": [
+        "jump squat",
+        "box jump",
+        "skater jump"
+      ],
+      "do": "goblet squat"
+    },
+    {
+      "sore": "Achilles",
+      "instead_of": [
+        "jump squat",
+        "box jump",
+        "calf raise"
+      ],
+      "do": "goblet squat"
+    },
+    {
+      "sore": "knee",
+      "instead_of": [
+        "Bulgarian split squat",
+        "jump squat",
+        "pistol squat"
+      ],
+      "do": "box squat"
+    },
+    {
+      "sore": "back",
+      "instead_of": [
+        "kettlebell deadlift",
+        "kettlebell swing",
+        "good morning"
+      ],
+      "do": "hip thrust"
+    }
+  ],
+  "sensor": "humans/exercise is what the camera sees you do: exercise, rep (the camera's own count of every move, deep or not), phase (down, up), depth (full, half), leg; or a state: done (a set is over), holding, paused, start, off_mat."
+}
