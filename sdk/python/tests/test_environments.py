@@ -339,7 +339,15 @@ def test_built_index_fetches_metadata_for_cold_practice(tmp_path, monkeypatch):
     assert scene["music"] == "club" and scene["physics"] == {"solids": [], "loose": []}
 
 
-def test_misspelled_club_suggests_known_id_before_trust(monkeypatch, capsys, tmp_path):
+@pytest.mark.parametrize("online", [True, False])
+def test_misspelled_club_suggests_known_id_before_trust(monkeypatch, capsys, tmp_path, online):
+    from pai import env_publish
+
+    def get(path, most):
+        if not online:
+            raise env_publish.Unreachable("no connection")
+
+    monkeypatch.setattr(env_publish, "_get", get)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(environments, "catalog", lambda: {"entries": {"dj-club": {}}})
     assert cli.main(["env", "open", "dj-clb", "--json"]) == 2

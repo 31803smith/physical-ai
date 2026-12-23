@@ -60,7 +60,7 @@ def register(commands):
             sub.add_argument("--all", action="store_true", help="include all environments in the catalog")
         if name == "open":
             sub.add_argument("name", help="environment ID, live for a real robot, or a source folder with --trust")
-            sub.add_argument("--trust", action="store_true", help="register this folder and trust future edits. Inspect the JavaScript and Python first.")
+            sub.add_argument("--trust", action="store_true", help="trust a source folder and its future edits, or this version of an environment from the site. Inspect the JavaScript and Python first.")
         if name == "replay":
             sub.add_argument("recording", nargs="?", default="last", help="run number or last (default)")
         if name in ("open", "replay"):
@@ -97,7 +97,10 @@ def run(args):
             if args.name == "live" and not args.trust:
                 from . import env_live
                 return env_live.open_live(args)
-            if args.trust:
+            from . import env_publish
+            if args.name != "this-computer" and not Path(MARKER).is_file() and not Path(args.name).is_dir() and env_publish.bring(args.name, args.trust):
+                pass  # Somebody's environment from the site, now registered here.
+            elif args.trust:
                 args.name = env_new.register_copy(Path(args.name))
             _open(args)
         elif args.action == "replay":
@@ -242,7 +245,8 @@ def _open(args):
         raise ValueError(f"{name} has no registered environment source. Inspect {folder} first. "
                          "If you trust its code, run pai env open SOURCE_FOLDER --trust and reopen.")
     items = [item for _, item in data.variations(data.read(folder / "challenge.json"))]
-    scored = info.get("scored", any(item.get("rubric") for item in items))
+    from . import env_publish
+    scored = info.get("scored", any(item.get("rubric") for item in items)) or env_publish.from_site(name)
     data.require_physics(info)
     dest = Path.cwd() / name
     reopening = dest.exists()
