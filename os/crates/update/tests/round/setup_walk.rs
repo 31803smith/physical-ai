@@ -231,7 +231,7 @@ fn the_first_update_owed_is_not_held_by_the_walk() {
     build_two(&mut off);
     set_up(&off);
     put(&off, walk::PROGRESS, TWO_STEPS_IN);
-    put(&off, pai_msgs::FIRST_UPDATE_FILE, &first(now));
+    put(&off, pai_update::first_update::LEGACY_FILE, &first(now));
     assert_eq!(off.round(), held(1));
 
     let mut on = Lamp::new();
@@ -239,11 +239,11 @@ fn the_first_update_owed_is_not_held_by_the_walk() {
     set_up(&on);
     on.config.first_update = true;
     put(&on, walk::PROGRESS, NOT_BEGUN);
-    put(&on, pai_msgs::FIRST_UPDATE_FILE, &first(now));
+    put(&on, pai_update::first_update::LEGACY_FILE, &first(now));
     assert_eq!(on.round(), Outcome::Switched(2));
     assert!(!on.exists("/var/lib/lampos-update/walk-held"));
     // The round leaves the file to `serve` (crate::first_update).
-    assert!(on.exists(pai_msgs::FIRST_UPDATE_FILE));
+    assert!(on.exists(pai_update::first_update::LEGACY_FILE));
 
     // A walk begun at the switch's wait: held, the lamp never switched
     // mid-walk.
@@ -251,7 +251,7 @@ fn the_first_update_owed_is_not_held_by_the_walk() {
     build_two(&mut waited);
     set_up(&waited);
     waited.config.first_update = true;
-    put(&waited, pai_msgs::FIRST_UPDATE_FILE, &first(now));
+    put(&waited, pai_update::first_update::LEGACY_FILE, &first(now));
     let progress = waited.root.join(walk::PROGRESS.trim_start_matches('/'));
     waited.channel.on_fetch = Some((progress, TWO_STEPS_IN.to_owned()));
     assert_eq!(waited.round(), held(1));
@@ -264,7 +264,7 @@ fn the_first_update_owed_is_not_held_by_the_walk() {
     put(&stale, walk::PROGRESS, TWO_STEPS_IN);
     put(
         &stale,
-        pai_msgs::FIRST_UPDATE_FILE,
+        pai_update::first_update::LEGACY_FILE,
         &first(now - pai_msgs::FIRST_UPDATE_WITHIN_MS),
     );
     assert_eq!(stale.round(), held(1));
@@ -284,7 +284,7 @@ fn the_first_update_owed_switches_without_a_quiet_moment() {
         lamp.config.first_update = on;
         lamp.config.quiet_wait = std::time::Duration::from_secs(120);
         lamp.talking = Some(Box::new(|_| true));
-        put(&lamp, pai_msgs::FIRST_UPDATE_FILE, &first(now));
+        put(&lamp, pai_update::first_update::LEGACY_FILE, &first(now));
         lamp
     };
     let mut off = lamp(false);
@@ -307,7 +307,7 @@ fn a_first_update_owed_after_the_walk_began_keeps_every_rule_of_a_round() {
     lamp.config.first_update = true;
     lamp.config.quiet_wait = std::time::Duration::from_secs(120);
     lamp.talking = Some(Box::new(|_| true));
-    put(&lamp, pai_msgs::FIRST_UPDATE_FILE, &first);
+    put(&lamp, pai_update::first_update::LEGACY_FILE, &first);
     put(&lamp, walk::PROGRESS, TWO_STEPS_IN);
     assert!(pai_update::first_update::owed(
         &lamp.config,
@@ -346,11 +346,11 @@ fn renamed_walk() -> Lamp {
 fn owe_first(lamp: &mut Lamp) {
     lamp.config.first_update = true;
     let now = pai_update::records::unix_ms();
-    put(
-        lamp,
-        pai_msgs::FIRST_UPDATE_FILE,
-        &format!(r#"{{"at_unix_ms":{now}}}"#),
-    );
+    // Where this lamp's own setup writes it: the renamed walk's lamp has
+    // `pai.target`, the old one hasn't.
+    let file = pai_update::first_update::file(&lamp.config);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, format!(r#"{{"at_unix_ms":{now}}}"#)).unwrap();
     assert!(pai_update::first_update::owed(&lamp.config, now));
 }
 

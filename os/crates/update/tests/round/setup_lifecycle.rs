@@ -464,7 +464,7 @@ fn the_first_update_leaves_a_done_setup_whose_unit_changed() {
             lamp.config.first_update = true;
             let file = lamp
                 .root
-                .join(pai_msgs::FIRST_UPDATE_FILE.trim_start_matches('/'));
+                .join(pai_update::first_update::LEGACY_FILE.trim_start_matches('/'));
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(
                 file,

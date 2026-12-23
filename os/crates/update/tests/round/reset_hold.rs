@@ -102,7 +102,7 @@ fn the_first_update_owed_is_not_held_by_the_boots_grace_but_by_a_reset() {
         lamp.config.first_update = true;
         let path = lamp
             .root
-            .join(pai_msgs::FIRST_UPDATE_FILE.trim_start_matches('/'));
+            .join(pai_update::first_update::LEGACY_FILE.trim_start_matches('/'));
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, format!(r#"{{"at_unix_ms":{now}}}"#)).unwrap();
         let done = lamp.root.join("var/lib/lampos-setup/done");

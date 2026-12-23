@@ -1400,6 +1400,10 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
     let mut lease = None;
     let mut recovery_attempts = 0;
     let mut retry = std::time::Instant::now();
+    // The first update after setup (#6284) on a lamp not yet renamed: its
+    // try goes at once, once for each owed file, so the walk doesn't hold
+    // the migration past the file's 20 minutes (#12192, lamp-bde1).
+    let mut first_tried: Option<u64> = None;
     // A refusal at manifest admission is too late. Startup, background
     // watchers and even the disabled-agent paths maintain product files.
     // Stay outside that entire lifetime while the old layout is in use.
@@ -1415,6 +1419,20 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             }
+        }
+        // Only once setup is done: it writes the file just before its marker,
+        // and a try between the two would find the lamp not yet set up.
+        if !pai_update::first_update::before_setup(&config)
+            && let Some(at) =
+                pai_update::first_update::owed_at(&config, pai_update::records::unix_ms())
+        {
+            first_tried = Some(at);
+        }
+        // An old product its own reset in place left stopped (#12192).
+        if command == "serve"
+            && let Some(line) = pai_update::left_stopped::start_again(&config.root, &mut systemd)
+        {
+            eprintln!("lamp-update: {line}");
         }
         let outcome = round::round(
             &config,
@@ -1506,6 +1524,15 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
                 .as_mut()
                 .is_some_and(|check| check.asked(std::time::Instant::now()))
             {
+                break;
+            }
+            // Setup's first update, newly owed: its try now, not in 900 s.
+            if command == "serve"
+                && !pai_update::first_update::before_setup(&config)
+                && pai_update::first_update::owed_at(&config, pai_update::records::unix_ms())
+                    .is_some_and(|at| first_tried != Some(at))
+            {
+                eprintln!("lamp-update: the first update after setup is owed: a migration try now");
                 break;
             }
         }

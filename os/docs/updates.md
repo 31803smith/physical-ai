@@ -2048,6 +2048,23 @@ on lamp-e82d on 11 Nov.
    `{"at_unix_ms": <ms>}` (`pai_msgs::FIRST_UPDATE_FILE`). It is owed for
    20 minutes from `at_unix_ms` (`pai_msgs::FirstUpdate::owed`), and the
    voice holds the walk's beginning while it is there.
+   On a lamp not yet renamed (no `pai.target`), the old product's setup
+   writes it under its own name (`first_update::LEGACY_FILE`, in the old setup folder), and
+   the new updater, which runs on that product until the migration job
+   moves it, reads it there (`first_update::file`, as `setup_lifecycle`
+   finds the done marker). Before, it looked only at the renamed name, so
+   on such a lamp the first update was never owed and the walk held the
+   migration job for up to 8 rounds (#12192, lamp-bde1 on 18890). Its
+   updater-only loop, which runs no ordinary round, also starts its try at
+   once for each owed file (`first_update::owed_at`), `the first update
+   after setup is owed: a migration try now`, instead of after its 900 s.
+   And once a try, that loop starts `lampos-setup-done.path` again on an
+   old product that is set up, with no migration under way, when both that
+   path unit and `lampos.target` are inactive (`left_stopped.rs`): 18890's
+   reset in place stopped the path unit with the target, so the next
+   setup's marker started nothing and the voice never came (lamp-bde1). A
+   person's stop keeps the path unit, and a shutdown reads `deactivating`,
+   so neither is started.
 2. A `serve` with `--apply on` looks for the file at each second of its
    wait between rounds (`first_update.rs`, the same looks as the app's
    Check for update), and once as each round begins. Owed, a round starts

@@ -35,6 +35,26 @@ pub const PRODUCT_DEFAULT: bool = true;
 pub const MOST_ROUNDS: u32 = 3;
 /// In the records folder: `<at_unix_ms> <rounds>` for the last file seen.
 const ROUNDS: &str = "first-update-rounds";
+/// Where the old product's setup writes the file: a lamp not yet renamed
+/// (no `pai.target`) runs its own setup, which has the name from before the
+/// rename. A new updater runs on such a lamp until the migration job moves
+/// it, and must read the file where that setup put it (#12192, lamp-bde1).
+/// Under the lamp's root, as `setup_lifecycle` names its marker.
+pub const LEGACY_FILE: &str = "var/lib/lampos-setup/first-update";
+
+/// The first-update file of the product installed under `config`: the
+/// renamed one's ([`FIRST_UPDATE_FILE`]) once `pai.target` is installed,
+/// otherwise [`LEGACY_FILE`], as [`crate::setup_lifecycle`] finds the setup
+/// marker.
+pub fn file(config: &Config) -> PathBuf {
+    let renamed = config.on(&config.units).join("pai.target").is_file();
+    config.on(if renamed {
+        FIRST_UPDATE_FILE
+    } else {
+        LEGACY_FILE
+    })
+}
+
 /// Whether the first update is owed and the walk has not begun: only then
 /// is its round forced and not held by the walk (V2's P2 on #6299: a walk
 /// begun after a first round that ended keeps every rule of a round, so
@@ -77,10 +97,19 @@ pub fn on(value: Option<&str>) -> bool {
 /// `config`: the switch on and the file there, read and within its bound.
 pub fn owed(config: &Config, now_unix_ms: u64) -> bool {
     config.first_update
-        && FirstUpdate::read(&config.on(FIRST_UPDATE_FILE)).is_some_and(|file| {
+        && FirstUpdate::read(&file(config)).is_some_and(|file| {
             file.owed(now_unix_ms)
                 && rounds(&config.on(&config.records), file.at_unix_ms) < MOST_ROUNDS
         })
+}
+
+/// The owed file's `at_unix_ms`, while the first update is [`owed`]: for
+/// the loop a lamp not yet renamed runs (`serve`'s updater-only loop), which
+/// starts its try at once for each owed file, as [`First`] starts a round.
+pub fn owed_at(config: &Config, now_unix_ms: u64) -> Option<u64> {
+    owed(config, now_unix_ms)
+        .then(|| FirstUpdate::read(&file(config)).map(|file| file.at_unix_ms))
+        .flatten()
 }
 
 /// `serve`'s side of it: which file it started a round for, and whether
@@ -108,7 +137,7 @@ impl First {
     /// otherwise, and then nothing here is ever looked at.
     pub fn new(config: &Config) -> Option<Self> {
         config.first_update.then(|| Self {
-            file: config.on(FIRST_UPDATE_FILE),
+            file: file(config),
             records: config.on(&config.records),
             started: None,
             this_round: None,
@@ -338,6 +367,9 @@ mod tests {
             };
             fs::create_dir_all(config.on(&config.records)).unwrap();
             fs::create_dir_all(config.on(FIRST_UPDATE_FILE).parent().unwrap()).unwrap();
+            // A renamed product, unless a test takes `pai.target` away.
+            fs::create_dir_all(config.on(&config.units)).unwrap();
+            fs::write(config.on(&config.units).join("pai.target"), "").unwrap();
             Self {
                 _folder: folder,
                 config,
@@ -405,7 +437,9 @@ mod tests {
         assert!(!kept(true, &unreachable));
         assert!(kept(true, &Outcome::UpToDate(7)));
         assert!(kept(false, &unreachable));
-        let marker = lamp.config.root.join("var/lib/lampos-setup/done");
+        // The fixture's lamp is renamed (`pai.target`), so its setup's marker
+        // has the new name.
+        let marker = lamp.config.root.join("var/lib/pai-setup/done");
         fs::create_dir_all(marker.parent().unwrap()).unwrap();
         fs::write(&marker, "").unwrap();
         assert!(!before_setup(&lamp.config));
@@ -641,5 +675,32 @@ mod tests {
         fs::write(lamp.config.on(FIRST_UPDATE_FILE), "{").unwrap();
         assert!(!first.due(now, &mut say));
         assert!(lamp.there());
+    }
+
+    #[test]
+    fn a_lamp_not_yet_renamed_owes_the_first_update_its_own_setup_wrote() {
+        // lamp-bde1 (#12192): 18890's setup wrote the old name's file, and the
+        // new updater, running on that product until the migration job moves
+        // it, looked only at the renamed one's.
+        let lamp = Lamp::new(Some("on"));
+        let units = lamp.config.on(&lamp.config.units);
+        fs::remove_file(units.join("pai.target")).unwrap();
+        fs::write(units.join("lampos.target"), "").unwrap();
+        let old = lamp.config.on(LEGACY_FILE);
+        fs::create_dir_all(old.parent().unwrap()).unwrap();
+        assert_eq!(file(&lamp.config), old);
+        assert!(!owed(&lamp.config, unix_ms()));
+        let at = unix_ms();
+        fs::write(&old, format!(r#"{{"at_unix_ms":{at}}}"#)).unwrap();
+        assert!(owed(&lamp.config, unix_ms()));
+        // The updater-only loop's try goes at once for this file.
+        assert_eq!(owed_at(&lamp.config, unix_ms()), Some(at));
+        // The renamed name's file means nothing on the old product.
+        fs::remove_file(&old).unwrap();
+        lamp.owe(unix_ms());
+        assert!(!owed(&lamp.config, unix_ms()));
+        // Once renamed, the new name's file is the one.
+        fs::write(units.join("pai.target"), "").unwrap();
+        assert!(owed(&lamp.config, unix_ms()));
     }
 }
