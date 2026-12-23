@@ -29,10 +29,15 @@ class Request(unittest.TestCase):
         self.assertNotIn("contains(github.event.", condition)
         self.assertIn("github.event_name != 'issue_comment' ||", condition)
         for field in ("comment.body", "changes.body.from"):
-            for prefix in ("*", "Pipeline:", " "):
+            for prefix in ("Pipeline:", " "):
                 self.assertIn(f"startsWith(github.event.{field}, '{prefix}')", condition)
+            # Emphasis starts a run only in front of a verdict word, never alone.
+            self.assertNotIn(f"startsWith(github.event.{field}, '*')", condition)
             for token in ("READ-OK", "HOLD", "PM-LIFT", "PM-HOLD-STANDS"):
                 self.assertIn(f"startsWith(github.event.{field}, '{token}')", condition)
+                for stars in ("*", "**", "***"):
+                    for gap in ("", " ", "  "):
+                        self.assertIn(f"startsWith(github.event.{field}, '{stars}{gap}{token}')", condition)
 
     def setUp(self):
         self.queue = 11258

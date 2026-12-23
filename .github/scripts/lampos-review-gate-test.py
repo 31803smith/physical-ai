@@ -567,6 +567,25 @@ class CommentTrigger(unittest.TestCase):
                     self.assertTrue(schedules(body, "discussion"))
                     self.assertTrue(schedules("discussion", body))
         self.assertFalse(schedules("READ ASK " + HEAD, "discussion\nHOLD " + HEAD))
+        # Every form the parser takes as a verdict or a PM lift starts a gate run, created or edited away
+        # (Reviewer 1 on #12685): any lead, zero to five asterisks, any gap, each word.
+        gaps = ["", " ", "  ", "   ", "\t", "\u00a0"]
+        for lead in [""] + whitespace:
+            for stars in range(6):
+                for gap in gaps:
+                    for word in ("READ-OK " + HEAD, "HOLD " + HEAD, "HOLD", "PM-LIFT c777777",
+                                 "PM-HOLD-STANDS c777777"):
+                        body = lead + "*" * stars + gap + word + "\n" + PM
+                        if G.verdicts(pr(), [note(1, body)]):
+                            with self.subTest(body=body):
+                                self.assertTrue(schedules(body))
+                                self.assertTrue(schedules("discussion", body))
+        # A post that only opens in bold starts no gate run (23 Dec, the CI jam).
+        for body in ("**Builder 4** → **Reviewer 1** · #12671 at " + HEAD, "*note*", "** see HOLD below"):
+            with self.subTest(body=body):
+                self.assertFalse(G.verdicts(pr(), [note(1, body)]))
+                self.assertFalse(schedules(body))
+                self.assertFalse(schedules(body, "discussion"))
 
 
 if __name__ == "__main__":
