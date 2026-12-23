@@ -1118,7 +1118,7 @@ async fn a_hand_on_the_bus_is_told_and_a_look_at_it_has_the_body_follow() {
     let lamp = lamp_with("hand", Box::new(parts)).await;
     let bus = pai_bus::Bus::new(lamp.dir.join("bus")).unwrap();
     let watch = Arc::new(std::sync::Mutex::new(pai_control::watch::Watch::new()));
-    server::watch_bus(&bus, watch, lamp.shared.clone()).unwrap();
+    server::watch_bus(&bus, watch, lamp.shared.clone(), false).unwrap();
     let path = lamp.dir.join("lease.sock");
     let body = tokio::net::UnixListener::bind(&path).unwrap();
     tokio::spawn(pai_control::body_lease::hold(
@@ -1218,7 +1218,7 @@ async fn get_body_follows_the_joint_states_on_the_bus() {
         .watching(watch.clone());
     let lamp = lamp_with("joints", Box::new(parts)).await;
     let bus = pai_bus::Bus::new(lamp.dir.join("bus")).unwrap();
-    server::watch_bus(&bus, watch, lamp.shared.clone()).unwrap();
+    server::watch_bus(&bus, watch, lamp.shared.clone(), false).unwrap();
     let mut limits = bus
         .publisher_declared(
             pai_msgs::BodyLimits::TOPIC,
@@ -2604,7 +2604,7 @@ async fn a_phrase_heard_on_the_bus_reaches_its_subscriber() {
     let lamp = lamp("phrase-bus").await;
     let bus = pai_bus::Bus::new(lamp.dir.join("bus")).unwrap();
     let watch = Arc::new(std::sync::Mutex::new(pai_control::watch::Watch::new()));
-    server::watch_bus(&bus, watch, lamp.shared.clone()).unwrap();
+    server::watch_bus(&bus, watch, lamp.shared.clone(), false).unwrap();
     let mut socket = paired(&lamp, json!(["body", "light", "look", "hear"]), 43).await;
     let subscribed = send(
         &mut socket,
@@ -2640,7 +2640,7 @@ async fn a_computers_sixteen_phrases_are_each_heard_on_the_bus() {
     let lamp = lamp("phrase-sixteen").await;
     let bus = pai_bus::Bus::new(lamp.dir.join("bus")).unwrap();
     let watch = Arc::new(std::sync::Mutex::new(pai_control::watch::Watch::new()));
-    server::watch_bus(&bus, watch, lamp.shared.clone()).unwrap();
+    server::watch_bus(&bus, watch, lamp.shared.clone(), false).unwrap();
     let mut socket = paired(&lamp, json!(["body", "light", "look", "hear"]), 44).await;
     let mut phrases: Vec<String> = [
         "start workout",
@@ -3649,10 +3649,7 @@ async fn speaking_lamp_switched(
                     Ok(())
                 }),
             )
-            .marking(
-                Arc::new(|_, _| {}),
-                Arc::new(|_| Some(std::time::Instant::now())),
-            )
+            .marking(Arc::new(|_, _| {}))
             .switched(switched),
     );
     let for_parts = speaker.clone();

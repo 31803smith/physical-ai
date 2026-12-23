@@ -150,7 +150,7 @@ fn main() {
         },
     ));
     let mut camera = Camera::new(topic.clone(), Arc::new(|| false))
-        .marking(Arc::new(|_, _| {}), Arc::new(|_| Some(Instant::now())))
+        .marking(Arc::new(|_, _| {}))
         .fast(sink);
     let stop = Arc::new(AtomicBool::new(false));
     let running = {

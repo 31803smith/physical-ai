@@ -13,11 +13,9 @@
 //! lamp, bound to the CONNECTION that opened it: a frame from another
 //! connection of the same computer is `stray`, and a second `on` replaces the
 //! first (`speaker.ended`, "replaced"). Never while the lamp is private or
-//! muted, and never unmarked: the ring's mark is asked before the first block
-//! leaves and renewed while it runs, and a block goes only once the ring said
-//! it drew it (as the camera's and the microphone's do); blocks held back for
-//! it count in `lost`, and no word from the ring within a second ends the
-//! stream. The stream also ends when the voice says so (the lamp or the
+//! muted (the speaker's volume, or the lamp). The ring's mark is asked before
+//! the first block leaves and renewed while it runs; no block waits for the
+//! ring to draw it. The stream also ends when the voice says so (the lamp or the
 //! person speaks, a hand on the head, "stop"), after 2 s with no frame, and
 //! after 10 minutes.
 //!
@@ -33,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::camera::{Drawn, MARK_EVERY, Mark, Private, Shown, shown};
+use crate::camera::{MARK_EVERY, Mark, Private};
 use crate::parts::Events;
 use crate::protocol::{Error, ErrorCode, SPEAKER_RATE_DEFAULT};
 
@@ -66,8 +64,6 @@ pub const PRIVATE: &str = "the lamp is private";
 pub const MUTED: &str = "the lamp is muted";
 /// Why a stream is refused where there is no voice to play it.
 pub const NO_VOICE: &str = "this lamp's voice does not take a stream";
-/// Why a stream ends with no word from the ring that it drew the mark.
-pub const MARK_NOT_SHOWN: &str = "the ring is not showing the speaker's mark";
 /// Why a stream ends when a second connection of the computer opened one.
 pub const REPLACED: &str = "replaced";
 
@@ -223,7 +219,7 @@ impl Gates {
 pub struct Speaker {
     voice: Option<Arc<dyn Voice>>,
     publish: Option<Publish>,
-    mark: Option<(Mark, Drawn)>,
+    mark: Option<Mark>,
     gates: Gates,
     /// The owner's switch (`--speaker on`); off, every stream is refused.
     switched: bool,
@@ -253,10 +249,10 @@ impl Speaker {
         self
     }
 
-    /// The ring's mark while it plays, and its word that it drew it: a block
-    /// goes only once that word has come; none, no speaker at all.
-    pub fn marking(mut self, mark: Mark, drawn: Drawn) -> Self {
-        self.mark = Some((mark, drawn));
+    /// The ring's mark, asked while it plays; no block waits for the ring.
+    /// None, no speaker at all.
+    pub fn marking(mut self, mark: Mark) -> Self {
+        self.mark = Some(mark);
         self
     }
 
@@ -331,8 +327,7 @@ impl Speaker {
             gates: self.gates.clone(),
             events,
             publish,
-            mark: mark.0,
-            drawn: mark.1,
+            mark,
             client: client.to_owned(),
             turn,
             rate,
@@ -461,7 +456,6 @@ struct Run {
     events: Events,
     publish: Publish,
     mark: Mark,
-    drawn: Drawn,
     client: String,
     turn: u64,
     rate: u32,
@@ -510,10 +504,6 @@ impl Run {
                 (self.mark)(&self.client, false);
                 last_mark = Some(Instant::now());
             }
-            let marked = shown(&self.drawn, &self.client, started);
-            if marked == Shown::Never {
-                break MARK_NOT_SHOWN.to_owned();
-            }
             while let Some(note) = voice.poll() {
                 match note {
                     Note::Stats {
@@ -552,13 +542,6 @@ impl Run {
                     let lost = self.counts.lost.load(Ordering::Relaxed);
                     sequence += lost - lost_seen;
                     lost_seen = lost;
-                    if marked != Shown::Yes {
-                        // Held back for the ring's word: counted lost.
-                        self.counts.lost.fetch_add(1, Ordering::Relaxed);
-                        lost_seen += 1;
-                        sequence += 1;
-                        continue;
-                    }
                     let header = pai_msgs::Audio {
                         sample_rate: RATE,
                         channels: 1,
@@ -814,19 +797,21 @@ impl SaySocket {
 }
 
 /// The gates a speaker reads from the lamp's watch: whether the lamp is
-/// private, and whether the person's volume mute is on. Without a watch the
+/// private, and whether the speaker or the lamp is muted. Without a watch the
 /// lamp is taken as private, so nothing plays.
 pub fn gates(watch: Option<Arc<Mutex<crate::watch::Watch>>>) -> (Private, Muted) {
     let private_watch = watch.clone();
     let private: Private = Arc::new(move || {
         private_watch
             .as_ref()
-            .is_none_or(|watch| watch.lock().map_or(true, |watch| watch.private()))
+            .is_none_or(|watch| watch.lock().map_or(true, |watch| watch.slide_shut()))
     });
     let muted: Muted = Arc::new(move || {
-        watch
-            .as_ref()
-            .is_some_and(|watch| watch.lock().is_ok_and(|watch| watch.muted()))
+        watch.as_ref().is_some_and(|watch| {
+            watch
+                .lock()
+                .is_ok_and(|watch| watch.muted() || watch.voice_muted())
+        })
     });
     (private, muted)
 }
@@ -889,29 +874,26 @@ mod tests {
         told: Arc<Mutex<Vec<(String, Value)>>>,
         private: Arc<AtomicBool>,
         muted: Arc<AtomicBool>,
-        drawn: Arc<AtomicBool>,
     }
 
     fn rig() -> Rig {
         let private = Arc::new(AtomicBool::new(false));
         let muted = Arc::new(AtomicBool::new(false));
-        let drawn = Arc::new(AtomicBool::new(true));
         let said = Arc::new(Said::default());
         let blocks = Arc::new(Mutex::new(Vec::new()));
-        let (b, d) = (blocks.clone(), drawn.clone());
+        let b = blocks.clone();
         let publish: Publish = Arc::new(move |payload| {
             b.lock().unwrap().push(payload.to_vec());
             Ok(())
         });
         let marks: Mark = Arc::new(|_, _| {});
-        let draw: Drawn = Arc::new(move |_| d.load(Ordering::SeqCst).then(Instant::now));
         let (p, m) = (private.clone(), muted.clone());
         let speaker = Speaker::new(
             Arc::new(move || p.load(Ordering::SeqCst)),
             Arc::new(move || m.load(Ordering::SeqCst)),
         )
         .playing(Arc::new(FakeVoice(said.clone())), publish)
-        .marking(marks, draw)
+        .marking(marks)
         .switched(true)
         .timing(Duration::from_millis(400), Duration::from_millis(100));
         Rig {
@@ -921,7 +903,6 @@ mod tests {
             told: Arc::default(),
             private,
             muted,
-            drawn,
         }
     }
 
@@ -1342,7 +1323,7 @@ mod tests {
         });
         let speaker = Speaker::new(Arc::new(|| false), Arc::new(|| false))
             .playing(Arc::new(FakeVoice(rig.said.clone())), slow)
-            .marking(Arc::new(|_, _| {}), Arc::new(|_| Some(Instant::now())))
+            .marking(Arc::new(|_, _| {}))
             .switched(true)
             .timing(Duration::from_secs(5), Duration::from_secs(5));
         speaker
@@ -1382,27 +1363,6 @@ mod tests {
         rig.muted.store(true, Ordering::SeqCst);
         assert!(wait(|| rig.told_ev("speaker.ended").len() == 2));
         assert_eq!(rig.told_ev("speaker.ended")[1]["why"], MUTED);
-    }
-
-    #[test]
-    fn nothing_leaves_until_the_ring_says_it_drew_the_mark_and_no_word_ends_it() {
-        let mut rig = rig();
-        // Idle waits longer than the ring's second here.
-        rig.speaker = rig
-            .speaker
-            .timing(Duration::from_secs(5), Duration::from_secs(5));
-        rig.drawn.store(false, Ordering::SeqCst);
-        rig.on(1, "c_1", Some(24_000)).unwrap();
-        rig.speaker.frame(1, &framed(&pcm(480)));
-        std::thread::sleep(Duration::from_millis(150));
-        assert!(
-            rig.blocks.lock().unwrap().is_empty(),
-            "held back for the mark"
-        );
-        // No word within a second: it ends, saying why.
-        let rig2 = rig;
-        assert!(wait(|| !rig2.told_ev("speaker.ended").is_empty()));
-        assert_eq!(rig2.told_ev("speaker.ended")[0]["why"], MARK_NOT_SHOWN);
     }
 
     #[test]

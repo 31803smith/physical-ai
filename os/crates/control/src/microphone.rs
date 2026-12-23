@@ -16,12 +16,9 @@
 //! view is someone else. Nor while the room is unseen: a face count with no
 //! fresh `humans/faces/tracked` behind it (`watch::FACES_STALE_US`) may be
 //! frozen, so it counts as unknown, and closed. Each ends every stream at
-//! once with a `microphone.ended` event, and refuses a new one. Never unmarked: the
-//! ring's mark is asked before the first block leaves and renewed while it
-//! runs, and a block leaves only once the ring has said it drew the mark
-//! (`light/mark_drawn`, [`crate::camera::shown`]), as the camera's pictures
-//! do. Blocks held back for it count in the next one's `lost`; no word from
-//! the ring within a second ends the stream.
+//! once with a `microphone.ended` event, and refuses a new one. So does the lamp's
+//! mute. The ring's mark is asked before the first block leaves and renewed
+//! while it runs; no block waits for the ring to draw it.
 use std::collections::HashMap;
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -29,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::camera::{Drawn, MARK_EVERY, Mark, Private, Shown, Sink, binary_frame, shown};
+use crate::camera::{MARK_EVERY, Mark, Muted, Private, Sink, binary_frame};
 use crate::parts::{Events, Media};
 use crate::protocol::{Error, ErrorCode};
 
@@ -52,8 +49,6 @@ pub const SOMEONE_ELSE: &str = "someone else is here";
 /// Why a stream is refused, or ends, with no fresh word from the eyes on
 /// who is in view (`watch::FACES_STALE_US`): the room is unknown.
 pub const ROOM_UNSEEN: &str = "the room isn't seen";
-/// Why a stream ends with no word from the ring that it drew the mark.
-pub const MARK_NOT_SHOWN: &str = "the ring is not showing the microphone's mark";
 const PRIVATE: &str = "the lamp is private";
 /// How long the stream thread waits for a block before it looks at the
 /// privacy switch and the quiet streams again.
@@ -92,8 +87,6 @@ struct Stream {
     /// the client's connection had no room for.
     owed: u64,
     marked_at: Option<Instant>,
-    /// When it started: the ring's word on its mark counts from then.
-    started: Instant,
     /// When it started, or its last block came.
     heard_at: Instant,
 }
@@ -117,7 +110,6 @@ struct Planned {
     turn: u64,
     lost: u64,
     mark: bool,
-    started: Instant,
 }
 
 /// How many people are in view now, by a fresh face count; none when the
@@ -129,6 +121,7 @@ pub type Room = Arc<dyn Fn() -> Option<usize> + Send + Sync>;
 #[derive(Clone)]
 struct Gates {
     private: Private,
+    muted: Muted,
     room: Room,
 }
 
@@ -137,6 +130,8 @@ impl Gates {
     fn closed(&self) -> Option<(ErrorCode, &'static str)> {
         if (self.private)() {
             Some((ErrorCode::Private, PRIVATE))
+        } else if (self.muted)() {
+            Some((ErrorCode::Refused, crate::speaker::MUTED))
         } else {
             match (self.room)() {
                 None => Some((ErrorCode::Refused, ROOM_UNSEEN)),
@@ -156,9 +151,9 @@ pub struct Microphone {
     sink: Sink,
     /// The owner's switch (`--microphone on`); off, every stream is refused.
     switched: bool,
-    /// The ring's mark, and its word that it drew it; none, no microphone at
-    /// all (it is never heard unmarked).
-    mark: Option<(Mark, Drawn)>,
+    /// The ring's mark, asked while the microphone is heard through; none, no
+    /// microphone at all.
+    mark: Option<Mark>,
     streams: Arc<Mutex<Streams>>,
     quiet_after: Duration,
 }
@@ -169,6 +164,8 @@ impl Microphone {
             listen,
             gates: Gates {
                 private,
+                // Never, until [`Microphone::muting`] gives the lamp's word.
+                muted: Arc::new(|| false),
                 // Unknown until a room is given: closed.
                 room: Arc::new(|| None),
             },
@@ -180,10 +177,16 @@ impl Microphone {
         }
     }
 
-    /// The ring's mark while it is heard through, and its word that it drew
-    /// it: a block goes only once that word has come.
-    pub fn marking(mut self, mark: Mark, drawn: Drawn) -> Self {
-        self.mark = Some((mark, drawn));
+    /// The ring's mark, asked while it is heard through; no block waits for
+    /// the ring.
+    pub fn marking(mut self, mark: Mark) -> Self {
+        self.mark = Some(mark);
+        self
+    }
+
+    /// The lamp's mute: muted, nothing is heard.
+    pub fn muting(mut self, muted: Muted) -> Self {
+        self.gates.muted = muted;
         self
     }
 
@@ -249,7 +252,6 @@ impl Microphone {
                 last: None,
                 owed: 0,
                 marked_at: None,
-                started: now,
                 heard_at: now,
             },
         );
@@ -299,7 +301,7 @@ fn listen(
     mut heard: Box<dyn Heard>,
     streams: &Mutex<Streams>,
     gates: &Gates,
-    (mark, drawn): &(Mark, Drawn),
+    mark: &Mark,
     sink: &crate::parts::Binary,
     events: &Events,
     quiet_after: Duration,
@@ -358,7 +360,6 @@ fn listen(
                         turn: stream.turn,
                         lost: stream.owed,
                         mark,
-                        started: stream.started,
                     });
                 }
             }
@@ -384,36 +385,23 @@ fn listen(
                 if let Some((_, why)) = gates.closed() {
                     return end_all(why);
                 }
-                // The mark is asked before the sound leaves, and the block
-                // goes only once the ring has said it drew it.
+                // The mark is asked before the sound leaves.
                 if send.mark {
                     mark(&send.client, false);
                 }
-                let taken = match shown(drawn, &send.client, send.started) {
-                    Shown::Yes => {
-                        let header = json!({
-                            "ev": "microphone.audio", "sequence": audio.sequence, "lost": send.lost,
-                            "sample_rate": audio.sample_rate, "channels": audio.channels,
-                            "format": audio.sample_format.to_ascii_lowercase(),
-                            "bytes": samples.len(),
-                        });
-                        still(streams, &send)
-                            && sink(
-                                &send.client,
-                                Media::Microphone,
-                                Some(send.turn),
-                                &binary_frame(&header, samples),
-                            )
-                    }
-                    // Held back until the ring's word: counted as lost.
-                    Shown::NotYet => false,
-                    Shown::Never => {
-                        if end_one(streams, &send, MARK_NOT_SHOWN, events) {
-                            return;
-                        }
-                        continue;
-                    }
-                };
+                let header = json!({
+                    "ev": "microphone.audio", "sequence": audio.sequence, "lost": send.lost,
+                    "sample_rate": audio.sample_rate, "channels": audio.channels,
+                    "format": audio.sample_format.to_ascii_lowercase(),
+                    "bytes": samples.len(),
+                });
+                let taken = still(streams, &send)
+                    && sink(
+                        &send.client,
+                        Media::Microphone,
+                        Some(send.turn),
+                        &binary_frame(&header, samples),
+                    );
                 let mut streams = streams.lock().expect("streams");
                 if let Some(stream) = streams.each.get_mut(&send.client)
                     && stream.turn == send.turn
@@ -427,30 +415,6 @@ fn listen(
             return;
         }
     }
-}
-
-/// Ends the stream `send` was meant for, if it still runs, saying `why`:
-/// whether no stream is left, the subscription then let go.
-fn end_one(streams: &Mutex<Streams>, send: &Planned, why: &str, events: &Events) -> bool {
-    let (ended, none_left) = {
-        let mut streams = streams.lock().expect("streams");
-        let ours = streams
-            .each
-            .get(&send.client)
-            .is_some_and(|stream| stream.turn == send.turn);
-        if ours {
-            streams.each.remove(&send.client);
-        }
-        let none_left = streams.each.is_empty();
-        if none_left {
-            streams.listening = false;
-        }
-        (ours, none_left)
-    };
-    if ended {
-        events(&send.client, ended_event(why, send.turn));
-    }
-    none_left
 }
 
 /// A stream's `microphone.ended`, with its turn in the door's own field
@@ -520,8 +484,7 @@ mod tests {
         in_view: Arc<Mutex<Option<usize>>>,
         listening: Arc<Mutex<u32>>,
         room: Arc<AtomicBool>,
-        /// Whether the ring says it drew the mark: from when this is set.
-        draws: Arc<Mutex<Option<Instant>>>,
+        muted: Arc<AtomicBool>,
     }
 
     fn rig() -> Rig {
@@ -548,8 +511,8 @@ mod tests {
         let (into, marks) = (seen.clone(), seen.clone());
         let room = Arc::new(AtomicBool::new(true));
         let has_room = room.clone();
-        let draws: Arc<Mutex<Option<Instant>>> =
-            Arc::new(Mutex::new(Some(Instant::now() - Duration::from_secs(1))));
+        let muted = Arc::new(AtomicBool::new(false));
+        let muting = muted.clone();
         let sink: Sink = Arc::default();
         let _ = sink.set(Arc::new(
             move |client: &str, media, turn: Option<u64>, frame: &[u8]| {
@@ -574,23 +537,11 @@ mod tests {
         )
         .switched(true)
         .room(Arc::new(move || *counted.lock().unwrap()))
-        .marking(
-            Arc::new(move |client: &str, blink| {
-                assert!(!blink);
-                marks.lock().unwrap().push(Seen::Mark(client.to_owned()));
-            }),
-            {
-                // A ring that draws: says now, from the moment it began.
-                let draws = draws.clone();
-                Arc::new(move |_: &str| {
-                    draws
-                        .lock()
-                        .unwrap()
-                        .filter(|since| *since <= Instant::now())
-                        .map(|_| Instant::now())
-                })
-            },
-        );
+        .muting(Arc::new(move || muting.load(Ordering::SeqCst)))
+        .marking(Arc::new(move |client: &str, blink| {
+            assert!(!blink);
+            marks.lock().unwrap().push(Seen::Mark(client.to_owned()));
+        }));
         Rig {
             microphone,
             ears,
@@ -599,7 +550,7 @@ mod tests {
             in_view,
             listening,
             room,
-            draws,
+            muted,
         }
     }
 
@@ -728,38 +679,24 @@ mod tests {
         assert!(!rig.microphone.streams.lock().unwrap().listening);
     }
 
-    /// Thirteen's P2 on #4521, for the microphone: a block leaves only once
-    /// the ring says it drew the mark; those held back before count in the
-    /// next one's `lost`.
+    /// The person's gate: muted, nothing is heard, and a running stream ends.
     #[test]
-    fn blocks_wait_for_the_rings_word_on_the_mark_and_count_as_lost() {
+    fn muted_refuses_the_microphone_and_ends_a_running_stream() {
         let mut rig = rig();
-        *rig.draws.lock().unwrap() = None;
         rig.microphone.stream("c_1", true, rig.events()).unwrap();
-        for sequence in 1..4 {
-            rig.ears.send(block(sequence)).unwrap();
-        }
+        rig.muted.store(true, Ordering::SeqCst);
+        let _ = rig.ears.send(block(1));
         settle();
-        assert!(rig.frames().is_empty(), "no word yet, no sound");
-        assert!(
-            rig.seen
-                .lock()
-                .unwrap()
-                .contains(&Seen::Mark("c_1".to_owned())),
-            "the mark was asked"
-        );
-        *rig.draws.lock().unwrap() = Some(Instant::now());
-        rig.ears.send(block(4)).unwrap();
-        settle();
-        let frames = rig.frames();
-        assert_eq!(frames.len(), 1, "{frames:?}");
+        assert!(rig.frames().is_empty());
         assert_eq!(
-            (frames[0]["sequence"].as_u64(), frames[0]["lost"].as_u64()),
-            (Some(4), Some(3))
+            rig.last_event(),
+            Some(json!({"ev": "microphone.ended", "why": crate::speaker::MUTED}))
         );
-        assert!(rig.microphone.streaming("c_1", None));
-        rig.microphone.end("c_1");
-        assert!(!rig.microphone.streaming("c_1", None));
+        let refused = rig
+            .microphone
+            .stream("c_1", true, rig.events())
+            .unwrap_err();
+        assert_eq!(refused.why, crate::speaker::MUTED);
     }
 
     /// Second's P1 on #5839: a block queued by a stream that ended (an `off`,
@@ -784,31 +721,6 @@ mod tests {
         assert!(rig.microphone.streaming("c_1", Some(second)));
         rig.microphone.end("c_1");
         assert!(!rig.microphone.streaming("c_1", Some(second)));
-    }
-
-    /// No word from the ring within a second: the stream ends, saying so,
-    /// with nothing heard, and the subscription goes with it.
-    #[test]
-    fn a_stream_the_ring_never_marks_ends_with_nothing_heard() {
-        let mut rig = rig();
-        *rig.draws.lock().unwrap() = None;
-        rig.microphone.stream("c_1", true, rig.events()).unwrap();
-        let until = Instant::now() + crate::camera::MARK_SHOWN_WITHIN + Duration::from_millis(300);
-        let mut sequence = 0;
-        while Instant::now() < until {
-            sequence += 1;
-            // Once the stream has ended, its thread has let the ears go.
-            let _ = rig.ears.send(block(sequence));
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        settle();
-        assert!(rig.frames().is_empty());
-        assert_eq!(
-            rig.last_event(),
-            Some(json!({"ev": "microphone.ended", "why": MARK_NOT_SHOWN}))
-        );
-        assert!(!rig.microphone.streaming("c_1", None));
-        assert!(!rig.microphone.streams.lock().unwrap().listening);
     }
 
     #[test]
@@ -1021,7 +933,7 @@ mod tests {
             rig.microphone.sink.clone(),
         )
         .switched(true)
-        .marking(Arc::new(|_, _| {}), Arc::new(|_| Some(Instant::now())));
+        .marking(Arc::new(|_, _| {}));
         let refused = unwatched.stream("c_1", true, rig.events()).unwrap_err();
         assert_eq!(refused.why, ROOM_UNSEEN);
         assert_eq!(*rig.listening.lock().unwrap(), 0, "never subscribed");

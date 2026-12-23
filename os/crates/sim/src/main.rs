@@ -1103,7 +1103,7 @@ fn run(dir: &Path, args: &[String]) -> std::io::Result<()> {
             let marked = ring.camera_marked_us != 0
                 && pai_ipc::monotonic_us().saturating_sub(ring.camera_marked_us) < 1_500_000;
             // A client's mark (`--camera`) or the always switch opens any camera. The voice's permit (`voice/camera_permit`) opens only the SIMULATED head
-            // (the MuJoCo world's): the host's own webcam is never opened for the voice's listening, only for a mark or `--camera=always`.
+            // (the MuJoCo world's): the host's own webcam is never opened for the voice's listening, only for a mark, a kit program's `camera/jpeg` or `--camera=always`.
             let (head_open, host_open) = pai_sim::eyes::camera_open(
                 camera_always,
                 camera_on_mark,

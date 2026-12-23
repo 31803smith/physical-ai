@@ -3048,17 +3048,57 @@ pub const TOPICS: [&str; 24] = [
     "diagnostics",
 ];
 
+/// Who may say the mute and the privacy lease, which gate a computer's
+/// camera, microphone and speaker: the voice's service alone, as the kernel
+/// names each message's sender.
+const VOICE: &[pai_bus::Writer] = &[pai_bus::Writer::new("pai-voice.service", "root")];
+
+/// A subscription to `topic`: for the mute and the lease, one `checked`
+/// makes against [`VOICE`]. A simulator's voice is run by no service, so
+/// there it is a plain one, for [`heard_from`].
+fn watched(
+    bus: &pai_bus::Bus,
+    topic: &str,
+    simulator: bool,
+    checked: impl Fn(
+        &pai_bus::Bus,
+        &str,
+        &'static str,
+        &'static [pai_bus::Writer],
+    ) -> std::io::Result<pai_bus::Subscriber>,
+) -> std::io::Result<pai_bus::Subscriber> {
+    let type_name = match topic {
+        "voice/mute" => pai_msgs::VoiceMute::TYPE,
+        "voice/privacy" => pai_msgs::MicrophonePrivacy::TYPE,
+        _ => return bus.subscribe(topic, "control"),
+    };
+    if simulator {
+        bus.subscribe(topic, "control")
+    } else {
+        checked(bus, topic, type_name, VOICE)
+    }
+}
+
+/// Whether a message on `topic` is heard: in a simulator, the mute and the
+/// lease only from a publisher that names itself the voice.
+fn heard_from(topic: &str, simulator: bool, source: &str) -> bool {
+    !simulator || !matches!(topic, "voice/mute" | "voice/privacy") || source == "voice"
+}
+
 /// Subscribes to [`TOPICS`] on the bus at `bus`, and hands every message to
 /// `watch`, delivering what it means through `shared` on the runtime of
-/// the caller.
+/// the caller. `simulator` is a run given `--kit-flag`, never the product's.
 pub fn watch_bus(
     bus: &pai_bus::Bus,
     watch: Arc<Mutex<Watch>>,
     shared: Arc<Shared>,
+    simulator: bool,
 ) -> std::io::Result<()> {
     let (sent, mut taken) = mpsc::unbounded_channel::<(String, Value, u64)>();
     for topic in TOPICS {
-        let mut subscriber = bus.subscribe(topic, "control")?;
+        let mut subscriber = watched(bus, topic, simulator, |bus, topic, type_name, writers| {
+            bus.subscribe_from(topic, "control", type_name, writers)
+        })?;
         let sent = sent.clone();
         let clock = shared.clone();
         std::thread::spawn(move || {
@@ -3074,6 +3114,9 @@ pub fn watch_bus(
             loop {
                 match subscriber.recv(Duration::from_secs(1)) {
                     Ok(Some(message)) => {
+                        if !heard_from(topic, simulator, &message.header.source) {
+                            continue;
+                        }
                         let payload = match message.json() {
                             Ok(payload) => payload,
                             Err(error) => {
@@ -3155,6 +3198,78 @@ pub fn rfc3339_utc(at: std::time::SystemTime) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// A mute or a lease from any unit but the voice's service is not heard,
+    /// so it leaves the gate as it was.
+    #[test]
+    fn a_mute_from_another_unit_leaves_the_gate_as_it_was() {
+        use std::time::Duration;
+        let root = std::env::temp_dir().join(format!("pcw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bus = pai_bus::Bus::new(&root).unwrap();
+        let unit = std::sync::Arc::new(std::sync::Mutex::new("pai-skills.service"));
+        let named = unit.clone();
+        let mut mutes = super::watched(
+            &bus,
+            "voice/mute",
+            false,
+            |bus, topic, type_name, writers| {
+                let named = named.clone();
+                bus.subscribe_from_naming(
+                    topic,
+                    "control",
+                    type_name,
+                    writers,
+                    Box::new(move |_| {
+                        Some(pai_bus::caller::Caller {
+                            unit: Some((*named.lock().unwrap()).to_owned()),
+                            uid: 0,
+                            pid: std::process::id(),
+                        })
+                    }),
+                )
+            },
+        )
+        .unwrap();
+        let mut said = bus
+            .publisher_declared(
+                pai_msgs::VoiceMute::TOPIC,
+                &pai_msgs::VoiceMute::declaration(),
+                "voice",
+            )
+            .unwrap();
+        let mut watch = crate::watch::Watch::new();
+        let mut say = |muted: bool, watch: &mut crate::watch::Watch| {
+            said.publish_json(
+                pai_ipc::monotonic_us(),
+                &serde_json::json!({"muted": muted}),
+            )
+            .unwrap();
+            let heard = mutes.recv(Duration::from_millis(300)).unwrap();
+            if let Some(message) = &heard {
+                watch.take("voice/mute", &message.json().unwrap(), 1);
+            }
+            heard.is_some()
+        };
+        assert!(!say(false, &mut watch), "another unit's");
+        assert!(watch.voice_muted());
+        *unit.lock().unwrap() = "pai-voice.service";
+        assert!(say(false, &mut watch));
+        assert!(!watch.voice_muted());
+        *unit.lock().unwrap() = "pai-skills.service";
+        assert!(!say(true, &mut watch));
+        assert!(!watch.voice_muted(), "as it was");
+        assert_eq!(mutes.refused(), 2);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_simulator_takes_the_mute_and_lease_by_the_voices_name() {
+        assert!(super::heard_from("voice/mute", true, "voice"));
+        assert!(!super::heard_from("voice/mute", true, "bridge"));
+        assert!(!super::heard_from("voice/privacy", true, "bridge"));
+        assert!(super::heard_from("voice/state", true, "bridge"));
+    }
+
     use super::*;
 
     /// 64 KiB for every frame on every door, but a `pose` said after hello

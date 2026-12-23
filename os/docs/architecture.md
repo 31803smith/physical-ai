@@ -405,7 +405,7 @@ flowchart LR
   - pai-seen sends a desk frame, encrypted, for activity labels (eating, drinking, a break). Noticing is on by default, and "stop looking at my desk" keeps a no. The ring shows its mark before any frame goes out, as it does for a paired computer's camera ([seen.md](seen.md));
   - health and crash reports hold numbers, yes-or-no values and names from fixed lists, never words, sound or pictures. They are on by default, and the person's no stops them ([Health](#health-crash-reports-and-the-self-test));
   - a task's words go to its agent and the agent's model ([tasks.md](tasks.md));
-  - the public SDK bridge accepts unpaired computers on the same network by default after setup. The privacy slide blocks camera access. Sending a frame on `camera/jpeg` requires confirmation that the ring drew its camera mark ([developer kit lifecycle](developer-kit-product.md));
+  - the public SDK bridge accepts unpaired computers on the same network by default after setup. The privacy slide and the lamp's mute block camera access ([developer kit lifecycle](developer-kit-product.md));
   - the paired control service listens by default after setup and gives a paired computer on the local network the camera's pictures, and the microphone only with `PAI_CONTROL_MICROPHONE=on`, off by default ([control.md](control.md));
   - pai-peek's development monitor, when the owner turns it on, shows the lamp's log and each answered turn's words to a browser on the local network; nothing goes past it ([peek.md](peek.md));
   - pai-services sends the services the person linked in the app (Gmail, Calendar, Drive, Slack, GitHub and others) the requests their words ask for: reading the calendar, sending a mail;
@@ -815,7 +815,7 @@ From lamp-dbda on the feed build 22656 (`b4d2d6b3b4`) on 20 Dec 2026 at 11:03 GM
 | `light/command` | — | expression, ring | kept value |
 | `light/drawn` | ring | control | kept value |
 | `light/mark` | — | voice_ring_mark | events |
-| `light/mark_drawn` | — | control, lamp_seen | events |
+| `light/mark_drawn` | — | lamp_seen | events |
 | `light/outranked` | — | — | events |
 | `light/reached` | — | — | events |
 | `light/request` | — | ring | events |
