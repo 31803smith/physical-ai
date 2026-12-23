@@ -145,8 +145,10 @@ def scenarios(items):
     return [f"--variation {i}  {item['title']}" for i, item in enumerate(items)]
 
 
-def guide(title, items, notes="", *, kind="lamp", club=False):
-    scored = any(item.get("rubric") for item in items)
+def guide(title, items, notes="", *, kind="lamp", club=False, scored=None):
+    """`scored`: whether official runs exist. An environment can have them and still practise against local goals."""
+    if scored is None:
+        scored = any(item.get("rubric") for item in items)
     lines = [f"# {title}", "", "## Practice variations", ""]
     if club:
         from .env_deck import PRACTICE_TIMING
@@ -185,7 +187,7 @@ def guide(title, items, notes="", *, kind="lamp", club=False):
         lines.append("Practice only. Compare your results with the local goals.")
     return "\n".join(lines) + "\n"
 
-def write_guide(folder, marker, title, items, *, kind="lamp"):
+def write_guide(folder, marker, title, items, *, kind="lamp", scored=None):
     """Refresh generated guides, preserving a developer's edits across opens."""
     source = folder / "NOTES.md"
     notes = source.read_text(encoding="utf-8") if source.is_file() and not source.is_symlink() else ""
@@ -197,7 +199,7 @@ def write_guide(folder, marker, title, items, *, kind="lamp"):
         notes = "\n## ".join(section for section in sections if not section.startswith(omit + " · "))
         if kind == "reachy-mini":
             items = [dict(item, problem=club_problem(item.get("problem", ""), kind)) for item in items]
-    text = guide(title, items, notes, kind=kind, club=folder.name == "dj-club")
+    text = guide(title, items, notes, kind=kind, club=folder.name == "dj-club", scored=scored)
     digest = hashlib.sha256(text.encode()).hexdigest()
     brief = marker.with_name("PROBLEM.md")
     if brief.is_symlink():
