@@ -26,6 +26,11 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 | `say` for think fast and think slow | 0.1.48 |
 | `pai program deploy` takes the library along to an older lamp | 0.1.46 |
 
+## 0.1.113rc13.dev0 · not released
+
+- Coach a home gym session with Lamp or Reachy Mini: `pai env open my-home-gym`.
+  Variation 6 has two people lifting at once.
+
 ## 0.1.113rc12 · release candidate 12
 
 - In FILAMENT practice, the first track starts 3 to 10 seconds into each night.
