@@ -1,7 +1,6 @@
 //! Local neural speech activity with finite pre-roll and explicit endpointing.
 //! This detector does not identify a speaker or an addressee. Its thresholds
 //! are initial experiment settings, not socially qualified release defaults.
-use crate::room_level::RoomLevel;
 use crate::unfinished_words::{Trailing, WAIT_BLOCKS as UNFINISHED_WAIT_BLOCKS, Waited};
 use pai_audio::{CAPTURE_RATE, CAPTURE_SAMPLES, CaptureBlock, duplex, evidence::EchoEvidence};
 use pai_turn_end_wire::{
@@ -226,9 +225,6 @@ pub struct TurnDetector {
     // The silent lamp counts speech anywhere in the retained pre-roll.
     // Clear this history across playback, stops and discarded prefixes.
     opening_speech: u32,
-    /// How loud the room is: in a loud one, only speech over it is counted
-    /// there.
-    room: RoomLevel,
     // Trigger sequence and first contributing block, for late mask evidence.
     onset: Option<(u64, u64)>,
     start_count: u16,
@@ -291,7 +287,6 @@ impl Default for TurnDetector {
             began_ordinarily: true,
             next_lamp_silent: false,
             opening_speech: 0,
-            room: RoomLevel::default(),
             onset: None,
             start_count: 0,
             silence_count: 0,
@@ -574,10 +569,6 @@ impl TurnDetector {
         if let Err(reason) = self.validate(&frame, probability) {
             return Activity::Fault(reason);
         }
-        let stands_out = self.room.stands_out(&frame.samples);
-        if lamp_silent {
-            self.room.heard(&frame.samples);
-        }
         if !self.active
             && self
                 .ignore_through_us
@@ -693,12 +684,10 @@ impl TurnDetector {
             0
         };
         // Use the same speech decision as an active turn. A quiet syllable
-        // or a gap no longer erases the start. In a loud room (the ReSpeaker
-        // Lite's) it must also stand out of the room's own sound. Keep the stricter overlap
+        // or a gap no longer erases the start. Keep the stricter overlap
         // test while the lamp may be audible.
         self.opening_speech = if lamp_silent {
-            ((self.opening_speech << 1)
-                | u32::from(probability >= SILENCE_PROBABILITY && stands_out))
+            ((self.opening_speech << 1) | u32::from(probability >= SILENCE_PROBABILITY))
                 & ((1_u32 << PRE_ROLL_BLOCKS) - 1)
         } else {
             0
@@ -1588,41 +1577,6 @@ mod tests {
         assert_eq!(detector.onset_first(10), None);
         detector.clear_prospective();
         assert_eq!(detector.onset_first(11), None);
-    }
-
-    /// R11e1 (#12192): on the ReSpeaker Lite the empty room is about -25 dBFS
-    /// and its noise now and then gets a weak speech score.
-    #[test]
-    fn a_loud_rooms_own_noise_opens_no_line_and_a_person_over_it_does() {
-        let opens = |room: i16, voice: i16, score: f32| {
-            let mut detector = TurnDetector::v1_baseline();
-            let mut began = Vec::new();
-            for sequence in 1..=1_000_u64 {
-                let said = (600..700).contains(&sequence);
-                detector.lamp_silent(true);
-                let frame = ObservedAudio {
-                    sequence,
-                    captured_at_us: sequence * 10_000,
-                    samples: [if said { voice } else { room }; CAPTURE_SAMPLES],
-                };
-                let weak = sequence > 200 && sequence.is_multiple_of(4);
-                let score = match (said, weak) {
-                    (true, _) => score,
-                    (false, true) => 0.45,
-                    (false, false) => 0.1,
-                };
-                if let Activity::Start(_) = detector.push(frame, score) {
-                    began.push(sequence);
-                }
-            }
-            began
-        };
-        // -25 dBFS is 1,843. A soft voice well over the room, and a clear
-        // one no louder than it, each open the one line.
-        assert_eq!(opens(1_843, 7_800, 0.5), [605]);
-        assert_eq!(opens(1_843, 1_843, 0.9), [605]);
-        // A quiet room is as before: weak speech opens a line at any level.
-        assert!(opens(30, 30, 0.5)[0] < 600);
     }
 
     /// "Stop. Please stop talking." generated with Piper's
