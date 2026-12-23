@@ -97,6 +97,9 @@ def test_the_site_is_asked_as_whoever_is_signed_in(folder, monkeypatch, token):
     monkeypatch.setattr(env_publish.http.client, "HTTPConnection", Connection)
     assert env_publish.published("shadow-story") is None
     assert asked == [{"Authorization": f"Bearer {token}"} if token else {}]
+    monkeypatch.setattr(Connection, "status", 401)
+    with pytest.raises(env_publish.Unreachable, match="sign-in expired. Run pai login"):
+        env_publish.published("shadow-story")
 
 
 def test_an_invalid_one_is_not_sent(folder, sent, capsys):
