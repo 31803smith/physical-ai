@@ -547,8 +547,15 @@ nhật đầu tiên của hệ điều hành mới cài những gì tác nhân c
 
 ## Cập nhật theo từng đợt có chữ ký
 
-Sản phẩm đổi tên yêu cầu trình cập nhật cấp 17, tệp `lamp-update` và
-`rollout_bps=1000` trong bản kê có chữ ký. Bản cũ có thể nhận riêng trình
+Sản phẩm đổi tên yêu cầu trình cập nhật cấp 18 (`rollout::LEVEL`), tệp
+`lamp-update` và `rollout_bps=1000` trong bản kê có chữ ký. **Cấp 18 từ
+R12e** (#12192): trình cập nhật của 23970 ở cấp 17, và bản #12550 sửa cũng ở
+cấp 17, nên đèn đã chạy cấp 17 của 23970 không bao giờ nhận bản sửa trước khi
+chuyển sản phẩm. Bản dựng yêu cầu 18 khiến đèn đó coi mình quá cũ và trước
+hết chuyển sang `lamp-update` mà bản dựng mang theo, không cần quyền, như
+đèn cấp 15 và 16 đã làm. Mức tối thiểu mà một bản phát hành theo đợt được
+yêu cầu vẫn là 17 (`rollout::ROLLOUT_LEVEL`, `check_policy`), nên trình cập
+nhật cấp 18 vẫn đọc được bản phát hành yêu cầu 17. Bản cũ có thể nhận riêng trình
 cập nhật. Bước kiểm tra chỉ đọc có thể xác nhận nó trước khi mở đợt cập nhật.
 Quyền cài sản phẩm nằm trong `lampos-rollout.json` có chữ ký riêng cho hai
 mã băm của cùng bản phát hành trên hai nguồn. Thiếu quyền, hết hạn, tạm dừng,
@@ -645,7 +652,7 @@ trên `main` **sau** khi đưa bản dựng lên Stable và sau khi CDN sao ché
 Quyền gắn với mã băm của cả hai bản kê, và đèn giữ quyền đầu tiên nó đọc cho
 một bản dựng: nó từ chối quyền sau mang mã băm khác. Quyền ký trước khi bản kê
 trên CDN tồn tại sẽ chặn mọi đèn đã đọc nó. Giữa lúc đưa lên Stable và lúc có
-quyền, đèn chỉ nhận trình cập nhật cấp 17 và chờ.
+quyền, đèn chỉ nhận trình cập nhật cấp 18 và chờ.
 
 Nhập số bản dựng, tỷ lệ (`1000` cho đợt đầu, `10000` cho mọi đèn, `0` để tạm
 dừng), SHA-256 của toàn bộ `lampos-manifest.json` trên GitHub Stable và trên
@@ -656,7 +663,9 @@ tỷ lệ 0, và mọi đèn nhận phiên bản sau thay cho quyền đang gi�
 tác vụ kiểm tra:
 
 - bản kê trên GitHub Stable giống từng byte bản kê của chính bản dựng cố định
-  (`lampos-lamp-voice-<seq>`), và mang cấp 17, `lamp-update` và 1.000 điểm cơ bản;
+  (`lampos-lamp-voice-<seq>`), và mang cấp 18, `lamp-update` và 1.000 điểm cơ bản
+  (bốn tập lệnh cấp quyền kiểm tra đúng 18 từ R12e: bản dựng trước lần nâng
+  cấp không còn được cấp quyền hay đưa lên nữa);
 - bản kê trên CDN xác minh được bằng cùng khóa và là bản sao của nó: cùng nội
   dung, chỉ khác địa chỉ tệp và mô hình, với tệp nằm dưới
   `lampos/stable/<seq>/files/`;
@@ -1512,7 +1521,7 @@ gắn lại đĩa bản phát hành có chữ ký và tạo lại dấu hiệu m
   hai nhóm tên, kiểm tra dữ liệu gốc, bản sao và tài khoản rồi khôi phục
   dịch vụ, danh tính, quy tắc khởi động và bản ghi phiên bản cũ. Dữ liệu
   thay đổi sẽ chặn khôi phục. Khởi động lại để thử bản cũ. Trình cập nhật
-  vẫn ở mức 17. Không cho phép tự hạ cấp hay đặt lại máy. Chương trình
+  vẫn ở mức của nó (18). Không cho phép tự hạ cấp hay đặt lại máy. Chương trình
   và cấu hình không hoạt động có thể còn trên đĩa máy thử.
 
 Khi bắt đầu từ bản cũ hơn, lưu bằng chứng bản có chữ ký, mức trình cập nhật,

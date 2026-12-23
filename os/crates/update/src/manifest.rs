@@ -45,7 +45,10 @@ pub const SCHEMA: u32 = 1;
 /// parts ([`DEVELOPER_KIT_UPDATER`], #9418). 15: the HAT v2 kit's
 /// lamp-controls privacy drop-in admitted ([`HATV2_DEV_PRIVACY_UPDATER`],
 /// #9865). 16: distinguish missing hardware from broken skills.
-/// 17: authenticated rollout of the renamed product.
+/// 17: authenticated rollout of the renamed product. 18: #12550's fixes
+/// (the old layout's first update read at once, the voice started again),
+/// asked by every renamed build so a lamp on 17 climbs to them first
+/// ([`crate::rollout::LEVEL`], R12e on #12192).
 pub const UPDATER: u64 = crate::rollout::LEVEL;
 /// Older updaters can refuse the very build carrying this fix when an
 /// installed skill needs an absent part. Switch lamp-update first.

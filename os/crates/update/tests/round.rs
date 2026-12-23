@@ -4352,13 +4352,13 @@ fn a_level_16_climb_cannot_open_the_first_product_switch() {
     let installed = lamp.state()["installed"].clone();
     assert!(!installed.is_null());
     let build = product_build_with_updater(&mut lamp, 2, "lamp-update 2");
-    assert_eq!(build.min_updater, Some(17));
+    assert_eq!(build.min_updater, Some(pai_update::rollout::LEVEL));
     let new = sha("lamp-update 2");
     assert_eq!(
         lamp.round(),
         Outcome::Climbs {
             sequence: 2,
-            needed: 17,
+            needed: pai_update::rollout::LEVEL,
             from: old,
             to: new.clone()
         },
@@ -4366,7 +4366,7 @@ fn a_level_16_climb_cannot_open_the_first_product_switch() {
         lamp.said
     );
     assert_eq!(parts_files(&lamp), parts);
-    lamp.config.updater = 17;
+    lamp.config.updater = pai_update::rollout::LEVEL;
     assert_eq!(lamp.confirm(&new), own::Confirm::Confirmed);
     for _ in 0..2 {
         assert_eq!(
@@ -4379,6 +4379,35 @@ fn a_level_16_climb_cannot_open_the_first_product_switch() {
         assert_eq!(parts_files(&lamp), parts);
         assert!(lamp.calls().is_empty(), "{:?}", lamp.calls());
     }
+}
+
+/// R12e (#12192, c7987985849): a lamp already on 23970's level-17 updater
+/// (lamp-bde1's case) climbs to a renamed build's own updater before
+/// anything else, as a level-16 lamp does, and switches no part on the way:
+/// so it takes #12550's fixes without waiting for a product switch.
+#[test]
+fn a_level_17_lamp_climbs_to_the_renamed_builds_updater_first() {
+    let mut lamp = Lamp::installed_switching_itself();
+    let units = lamp.root.join("etc/systemd/system");
+    fs::rename(units.join("pai.target"), units.join("lampos.target")).unwrap();
+    lamp.config.updater = 17;
+    let old = lamp.own_build();
+    let parts = parts_files(&lamp);
+    let build = product_build_with_updater(&mut lamp, 2, "lamp-update 2");
+    assert_eq!(build.min_updater, Some(18));
+    let new = sha("lamp-update 2");
+    assert_eq!(
+        lamp.round(),
+        Outcome::Climbs {
+            sequence: 2,
+            needed: 18,
+            from: old,
+            to: new
+        },
+        "{:?}",
+        lamp.said
+    );
+    assert_eq!(parts_files(&lamp), parts);
 }
 
 /// Build 24132 on every 21233 start (#12192 c7950958280): a new updater
@@ -4402,7 +4431,7 @@ fn a_dry_look_at_a_renamed_release_stops_before_its_product() {
         "{:?}",
         lamp.said
     );
-    lamp.config.updater = 17;
+    lamp.config.updater = pai_update::rollout::LEVEL;
     assert_eq!(lamp.confirm(&sha("lamp-update 2")), own::Confirm::Confirmed);
     lamp.config.apply = false;
     assert_eq!(
@@ -4432,7 +4461,7 @@ fn damaged_legacy_state_blocks_confirmation_and_round_without_being_moved() {
     assert_eq!(fs::read(&state).unwrap(), b"{broken");
     fs::write(&state, original).unwrap();
     assert!(matches!(lamp.round(), Outcome::Climbs { .. }));
-    lamp.config.updater = 17;
+    lamp.config.updater = pai_update::rollout::LEVEL;
     let pending = lamp.records().join("self.json");
     let awaiting = fs::read(&pending).unwrap();
     fs::write(&state, b"{broken").unwrap();
@@ -4461,7 +4490,7 @@ fn a_21233_pending_record_uses_the_signed_bridge_and_tracks_identical_later_byte
     assert!(old.as_object_mut().unwrap().remove("sequence").is_some());
     assert_eq!(old.as_object().unwrap().len(), 4);
     fs::write(&pending, serde_json::to_vec(&old).unwrap()).unwrap();
-    lamp.config.updater = 17;
+    lamp.config.updater = pai_update::rollout::LEVEL;
     let hash = sha("lamp-update 2");
     product_build_with_updater(&mut lamp, 3, "lamp-update 3");
     assert!(matches!(lamp.confirm(&hash), own::Confirm::NotProven(_)));
@@ -4511,7 +4540,7 @@ fn a_confirmed_legacy_bridge_takes_only_a_later_updater_without_product_writes()
     lamp.config.updater = 16;
     product_build_with_updater(&mut lamp, 2, "lamp-update 2");
     assert!(matches!(lamp.round(), Outcome::Climbs { .. }));
-    lamp.config.updater = 17;
+    lamp.config.updater = pai_update::rollout::LEVEL;
     assert_eq!(lamp.confirm(&sha("lamp-update 2")), own::Confirm::Confirmed);
     product_build_with_updater(&mut lamp, 3, "lamp-update 3");
     assert!(

@@ -8,7 +8,16 @@ use ring::{
 };
 use serde::{Deserialize, Serialize};
 
-pub const LEVEL: u64 = 17;
+/// This updater's level, and what every renamed build asks for
+/// ([`manifest::UPDATER`] is this). 18 (#12192, R12e): a lamp already on
+/// 23970's level-17 updater climbs to the build's own before it switches
+/// anything, so it takes #12550's fixes (the old layout's first update read
+/// at once, the voice started again) instead of waiting for a product switch.
+pub const LEVEL: u64 = 18;
+/// The level whose updaters know authenticated rollout: the least a staged
+/// release may ask ([`check_policy`]). Kept apart from [`LEVEL`], so an
+/// updater at 18 still reads a release that asks 17.
+pub const ROLLOUT_LEVEL: u64 = 17;
 pub const FIRST_WAVE: u16 = 1000;
 pub const ALL: u16 = 10000;
 
@@ -116,7 +125,7 @@ pub fn check_policy(build: &Manifest) -> Result<(), &'static str> {
     if !renamed && build.rollout_bps.is_none() {
         return Ok(());
     }
-    if build.min_updater.unwrap_or_default() < LEVEL {
+    if build.min_updater.unwrap_or_default() < ROLLOUT_LEVEL {
         return Err("a staged release needs min_updater 17 or higher");
     }
     if !build.files.iter().any(|f| f.name == "lamp-update") {
