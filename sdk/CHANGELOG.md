@@ -30,6 +30,7 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 
 - Coach a home gym session with Lamp or Reachy Mini: `pai env open my-home-gym`.
   Variation 6 has two people lifting at once.
+- `pai env submit` sends The Low Ceiling (`comedy-club`) for an official score, with the lamp or Reachy Mini. `pai env test` still reports the practice goals.
 
 ## 0.1.113rc12 · release candidate 12
 

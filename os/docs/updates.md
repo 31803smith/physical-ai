@@ -5189,7 +5189,7 @@ twice, and the new updater could not confirm itself (build 24132).
 ### Which lamps a stable share takes
 
 A lamp on the stable feed takes a Stable grant: it names no lamps, and its
-`share_bps` is 0, 1,000 (10%) or 10,000 (all) (`rollout.rs` `admit`). It
+`share_bps` is any whole number from 0 (a pause) to 10,000 (all) basis points, so 500 is 5% (`rollout.rs` `admit`). A larger share takes every lamp a smaller one took, so a lamp inside at 5% stays inside at 30%, 75% and 100%. The release envelope itself still declares 1,000; the grant's share decides. An updater before this change took only 0, 1,000 or 10,000, but the updater that judges a build's grant is that build's own, which a lamp takes alone before the grant (below). It
 also takes a gate grant, which moves only the lamps it lists: that is how one
 guest moves on the stable feed by its own rounds before a wave (#12192, the
 gate before a wave, below). Which lamps a 10%
@@ -5254,8 +5254,8 @@ build: it refuses a later one that names other hashes. A grant signed before
 the CDN envelope exists would stop every lamp that read it. Between the
 promotion and the grant, lamps take the level-17 updater alone and wait.
 
-Give the build's sequence, the share (`1000` for the first wave, `10000` for
-every lamp, `0` to pause), the SHA-256 of GitHub stable's
+Give the build's sequence, the share in basis points (`0` to pause, `500`
+for 5%, `3000`, `7500`, `10000` for every lamp; any whole number from 0 to 10000), the SHA-256 of GitHub stable's
 `lampos-manifest.json` bytes and of the CDN's, and an absolute Unix expiry
 within 365 days. A stable lamp may be offline for months and still find its
 move, so the lease is a year.

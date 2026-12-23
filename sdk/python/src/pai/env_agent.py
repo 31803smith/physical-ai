@@ -343,11 +343,13 @@ def topics(folder, items, sensors, *, kind="lamp"):
     return "\n".join(lines)
 
 
-def write_guides(folder, marker, items, sensors, *, kind="lamp"):
+def write_guides(folder, marker, items, sensors, *, kind="lamp", scored=None):
+    if scored is None:
+        scored = any(item.get("rubric") for item in items)
     old = json.loads(marker.read_text(encoding="utf-8")).get("guides", {}) if marker.exists() else {}
     saved = {}
     for name, text in (("TOPICS.md", topics(folder, items, sensors, kind=kind)),
-                       ("AGENTS.md", instructions(any(item.get("rubric") for item in items), kind=kind)),
+                       ("AGENTS.md", instructions(scored, kind=kind)),
                        ("CLAUDE.md", "Read [AGENTS.md](AGENTS.md) before working in this folder.\n\n@AGENTS.md\n")):
         path = marker.with_name(name)
         if path.is_symlink() or (path.exists() and (not path.is_file() or

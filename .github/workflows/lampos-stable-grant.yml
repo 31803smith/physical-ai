@@ -21,10 +21,9 @@ on:
         required: true
         type: string
       share_bps:
-        description: 1000 (the first wave), 10000 (every lamp) or 0 (pause)
+        description: Basis points, 0 (pause) to 10000 (every lamp); 500 is 5%, 3000 is 30%, 7500 is 75%
         required: true
-        type: choice
-        options: ['1000', '10000', '0']
+        type: string
       github_envelope_sha256:
         description: SHA-256 of GitHub stable's lampos-manifest.json bytes (the pinned build's own)
         required: true

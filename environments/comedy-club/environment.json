@@ -8,5 +8,5 @@
   "robots": ["lamp", "reachy-mini"],
   "physics": "mujoco",
   "comedy": true,
-  "scored_by": "goals"
+  "scored_by": "judge"
 }

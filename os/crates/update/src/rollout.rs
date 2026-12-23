@@ -222,7 +222,7 @@ impl Lease<'_> {
             || !valid(&grant.cdn_envelope_sha256)
             || (hash != grant.github_envelope_sha256 && hash != grant.cdn_envelope_sha256)
             || grant.revision == 0
-            || !matches!(grant.share_bps, 0 | FIRST_WAVE | ALL)
+            || grant.share_bps > ALL
             || now < grant.not_before
             || now >= grant.expires_at
         {
@@ -650,6 +650,21 @@ mod tests {
         let ix = tampered.len() - 10;
         tampered[ix] ^= 1;
         assert!(check(&github, &tampered, host, 100, None).is_err());
+        // Any share from 0 to 10000 is a wave, so the steps can be 5%, 30% and
+        // 75% (the product owner, #12192); above 10000 is no grant at all.
+        for share in [500, 3000, 7500] {
+            grant.share_bps = share;
+            let step = check(&github, &sign(&grant), host, 100, None).unwrap();
+            assert_eq!(
+                step.allowed,
+                member(host, &grant.github_envelope_sha256, share)
+            );
+        }
+        grant.share_bps = ALL + 1;
+        assert_eq!(
+            check(&github, &sign(&grant), host, 100, None).unwrap_err(),
+            NOT_THIS
+        );
         grant.share_bps = 0;
         grant.revision = 2;
         let pause = check(&cdn, &sign(&grant), host, 100, Some(&a.receipt)).unwrap();
@@ -701,6 +716,24 @@ mod tests {
             .filter(|id| member(&format!("lamp-{id:04x}"), &digest, FIRST_WAVE))
             .count();
         assert!((6200..6900).contains(&selected));
+    }
+
+    // A wave only grows: each lamp a share takes, every larger share takes too,
+    // so a lamp that moved at 5% is still inside at 30%, 75% and 100%.
+    #[test]
+    fn a_larger_share_keeps_every_lamp_a_smaller_one_took() {
+        let digest = "ab".repeat(32);
+        let shares = [0, 1, 500, FIRST_WAVE, 3000, 7500, ALL];
+        for id in (0..=u16::MAX).step_by(7) {
+            let host = format!("lamp-{id:04x}");
+            let taken: Vec<bool> = shares.iter().map(|&s| member(&host, &digest, s)).collect();
+            assert!(taken.windows(2).all(|w| !w[0] || w[1]), "{host}");
+            assert!(!taken[0] && taken[shares.len() - 1], "{host}");
+        }
+        let five = (0..=u16::MAX)
+            .filter(|id| member(&format!("lamp-{id:04x}"), &digest, 500))
+            .count();
+        assert!((2900..3700).contains(&five), "{five}");
     }
 
     // OpenSSL reference vectors from Pipeline, #11017. No private key.

@@ -29,8 +29,8 @@ def member(host, envelope_sha256, share_bps):
         raise ValueError(f"not a lamp hostname: {host!r}")
     if not re.fullmatch(r"[0-9a-f]{64}", envelope_sha256):
         raise ValueError("the envelope's sha256 is 64 lowercase hex")
-    if share_bps not in (0, FIRST_WAVE, ALL):
-        raise ValueError("a stable grant's share is 0, 1000 or 10000")
+    if type(share_bps) is not int or not 0 <= share_bps <= ALL:
+        raise ValueError("a stable grant's share is 0 to 10000")
     digest = hashlib.sha256()
     for field in (FORMAT, envelope_sha256, host):
         data = field.encode("ascii")

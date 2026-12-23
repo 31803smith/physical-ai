@@ -184,10 +184,18 @@ class Stable(unittest.TestCase):
         self.refused("not the pinned build's own envelope")
 
     def test_share_and_lease_are_bounded(self):
-        self.inputs["share_bps"] = "500"
-        self.refused("share is 0")
+        for bad in ("10001", "-1", "0500", "5%", "500.0", "", " 500"):
+            self.inputs["share_bps"] = bad
+            self.refused("share is 0")
         self.inputs.update(share_bps="10000", expires_at=str(900 + P.LONGEST + 1))
         self.refused("oversized stable lease")
+
+    def test_the_steps_5_30_75_100_are_each_a_wave(self):
+        # The product owner's steps (#12192), each a later revision over the last.
+        for revision, share in enumerate((500, 3000, 7500, 10000), 1):
+            self.inputs["share_bps"] = str(share)
+            self.dispatch()
+            self.assertEqual((self.served()["share_bps"], self.served()["revision"]), (share, revision))
 
     def test_a_stable_lease_may_last_a_year(self):
         self.assertEqual(P.LONGEST, 365 * 24 * 3600)

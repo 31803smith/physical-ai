@@ -283,8 +283,8 @@ def _open(args):
                 (dest / source.name).write_text(json.dumps(sample, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             else:
                 shutil.copyfile(source, dest / source.name)
-    digest = env_output.write_guide(folder, marker, info["title"], items, kind=kind)
-    guides = env_agent.write_guides(folder, marker, items, sensors, kind=kind)
+    digest = env_output.write_guide(folder, marker, info["title"], items, kind=kind, scored=scored)
+    guides = env_agent.write_guides(folder, marker, items, sensors, kind=kind, scored=scored)
     marker.write_text(json.dumps(dict(name=name, version=info["version"], robot=robot, robot_name=selected.name, kind=kind,
                                       robot_id=robot_id, guide_sha256=digest, guides=guides)) + "\n", encoding="utf-8")
     url = f"http://{robot}/?environment={name}&kind={kind}"
@@ -362,16 +362,18 @@ def _test(args):
         try:
             marker = Path(MARKER)
             sensors = env_agent.sensors(sim)
-            guides = env_agent.write_guides(folder, marker, items, sensors, kind=kind)
+            guides = env_agent.write_guides(folder, marker, items, sensors, kind=kind,
+                                            scored=info.get("scored"))
             if project.get("guides") != guides:
                 project["guides"] = guides
                 marker.write_text(json.dumps(project) + "\n", encoding="utf-8")
-            scored = info.get("scored", bool(items[args.variation].get("rubric")))
+            # Without a rubric the goals are practice feedback, even where official runs have a judge.
+            rubric = bool(items[args.variation].get("rubric"))
             _report(args, "Replay", "runs/last.json · pai env replay")
-            with env_agent.Run(name, args.variation, moment, args.speed, scored, scene) as run:
+            with env_agent.Run(name, args.variation, moment, args.speed, rubric, scene) as run:
                 if kind == "lamp":
                     run.event(dict(t=0, source="lamp", event="light/drawn", value=sensors["light/drawn"]))
-                _play(sim, robot, moment, args, scored=scored, run=run)
+                _play(sim, robot, moment, args, rubric=rubric, run=run)
         finally:
             with contextlib.suppress(LampError):
                 sim.publish("sim/facts", {}, latest=True)
@@ -400,7 +402,7 @@ def _report(args, event, message):
         _write_line(f"{event}  {message}")
 
 
-def _play(sim, robot, moment, args, *, scored, run):
+def _play(sim, robot, moment, args, *, rubric, run):
     _report(args, "Practice", f"{args.variation} · {moment['title']}")
     with sim.listen(env_output.ACTIONS, timeout=5, queue_size=4096) as events:
         # The simulator has processed our subscription before main.py can publish.
@@ -442,8 +444,8 @@ def _play(sim, robot, moment, args, *, scored, run):
                 if not stage["playing"]:
                     playing = False
                     # Rubric scenarios can use goals solely to record events for the judge.
-                    summary = " Rubric not evaluated." if scored else ""
-                    if not scored and stage["goals"]:
+                    summary = " Rubric not evaluated." if rubric else ""
+                    if not rubric and stage["goals"]:
                         goals = stage["goals"]
                         for goal in goals:
                             _report(args, goal["status"], goal["say"])

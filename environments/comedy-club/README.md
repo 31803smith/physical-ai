@@ -44,6 +44,17 @@ cd comedy-club
 pai env test
 ```
 
+## Submit for a score
+
+Practise until the goals are met, review the files, then send your set.
+It plays for a different crowd and a judge scores it out of 100.
+
+```sh
+pai env submit --dry-run
+pai login
+pai env submit
+```
+
 ## Voice
 
 The browser speaks the robot’s lines using its built-in speech synthesis. Guests appear in
