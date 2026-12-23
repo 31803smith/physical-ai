@@ -1,0 +1,13 @@
+{
+  "name": "shadow-story",
+  "title": "Shadow Story",
+  "teaser": "Leo sets the stage and your light throws the shadows. Tell him a bedtime story, let him play his part, then dim for the night.",
+  "version": "1.0.0",
+  "author": "Tam Nguyen",
+  "robot": "lamp",
+  "robots": [
+    "lamp"
+  ],
+  "scored_by": "goals",
+  "physics": "mujoco"
+}

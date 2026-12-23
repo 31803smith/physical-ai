@@ -1,0 +1,31 @@
+{
+  "story": {
+    "home": "Little Dragon lived in a cozy house. Every dragon could breathe fire, except him.",
+    "forest": "One night he chased the fireflies, deep into the forest.",
+    "bridge": "A wobbly bridge! Leo helps him across by counting to three.",
+    "owl": "Wise Owl asks a riddle: what shines at night, but is not the moon? (Fireflies.)",
+    "wolf": "A shadow grows and grows. Leo shouts: go away! Little Dragon breathes his very first fire, and the wolf is only a lost little pup.",
+    "home-again": "They walk home together. Goodnight, Leo."
+  },
+  "colours": {
+    "home": "warm",
+    "forest": "purple",
+    "bridge": "blue",
+    "owl": "purple",
+    "wolf": "red",
+    "first fire": "orange",
+    "home-again": "warm"
+  },
+  "rules": [
+    "Leo changes the figures when he likes. Follow stage/scene, not a clock.",
+    "Ask once, then wait for him: a count to three, the riddle's answer, a shout.",
+    "Don't finish his part for him. If he is still quiet 8 seconds after you asked, go on kindly by yourself.",
+    "At the end dim the light to level 1 and say goodnight once."
+  ],
+  "topics": {
+    "stage/scene": "scene and figures: what Leo has just put on the stage",
+    "voice/heard": "what Leo says. Wait for finished"
+  },
+  "shadows": "The screen is ahead of you to the left. Turn your base about 20 degrees left (-20) to light the whole stage. Your light is above the figures: lean in and a shadow grows and slides, lean back and it shrinks. Call the move that makes the wolf grow wolf-grows.",
+  "voice": "Speaking takes about 1 second, plus 0.06 seconds a character."
+}

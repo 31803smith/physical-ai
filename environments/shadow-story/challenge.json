@@ -1,0 +1,624 @@
+{
+  "id": "shadow-story",
+  "room": "shadow-story",
+  "title": "Shadow Story",
+  "starter": "starter/",
+  "facts": {
+    "story": {
+      "home": "Little Dragon lived in a cozy house. Every dragon could breathe fire, except him.",
+      "forest": "One night he chased the fireflies, deep into the forest.",
+      "bridge": "A wobbly bridge! Leo helps him across by counting to three.",
+      "owl": "Wise Owl asks a riddle: what shines at night, but is not the moon? (Fireflies.)",
+      "wolf": "A shadow grows and grows. Leo shouts: go away! Little Dragon breathes his very first fire, and the wolf is only a lost little pup.",
+      "home-again": "They walk home together. Goodnight, Leo."
+    },
+    "colours": {
+      "home": "warm",
+      "forest": "purple",
+      "bridge": "blue",
+      "owl": "purple",
+      "wolf": "red",
+      "first fire": "orange",
+      "home-again": "warm"
+    },
+    "rules": [
+      "Leo changes the figures when he likes. Follow stage/scene, not a clock.",
+      "Ask once, then wait for him: a count to three, the riddle's answer, a shout.",
+      "Don't finish his part for him. If he is still quiet 8 seconds after you asked, go on kindly by yourself.",
+      "At the end dim the light to level 1 and say goodnight once."
+    ],
+    "topics": {
+      "stage/scene": "scene and figures: what Leo has just put on the stage",
+      "voice/heard": "what Leo says. Wait for finished"
+    },
+    "shadows": "The screen is ahead of you to the left. Turn your base about 20 degrees left (-20) to light the whole stage. Your light is above the figures: lean in and a shadow grows and slides, lean back and it shrinks. Call the move that makes the wolf grow wolf-grows.",
+    "voice": "Speaking takes about 1 second, plus 0.06 seconds a character."
+  },
+  "practice": [
+    {
+      "name": "bedtime",
+      "title": "Little Dragon's first fire",
+      "problem": "Leo is ready for bed and sets up a shadow theatre. Each time he changes the figures, tell that part of the story with your voice, the colour of your light and a move that brings the shadows alive. Ask him to count, to answer the owl and to shout the wolf away, and wait for him. Then dim the light and say goodnight.",
+      "lasts": 94,
+      "topics": [
+        "stage/scene"
+      ],
+      "picture": "picture.jpg",
+      "steps": [
+        {
+          "at": 0.5,
+          "do": "say",
+          "who": "leo",
+          "to": "lamp",
+          "text": "Lamp, tell me the Little Dragon story!",
+          "takes": 2.5
+        },
+        {
+          "at": 4,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "home",
+            "figures": [
+              "house",
+              "dragon"
+            ]
+          },
+          "caption": "Leo puts out the house and Little Dragon"
+        },
+        {
+          "at": 14,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "forest",
+            "figures": [
+              "tree",
+              "dragon"
+            ]
+          },
+          "caption": "Leo swaps the house for a tree"
+        },
+        {
+          "at": 24,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "bridge",
+            "figures": [
+              "bridge",
+              "dragon"
+            ]
+          },
+          "caption": "Leo sets the bridge under Little Dragon"
+        },
+        {
+          "at": 31,
+          "do": "say",
+          "who": "leo",
+          "to": "lamp",
+          "text": "One, two, three!",
+          "takes": 2
+        },
+        {
+          "at": 40,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "owl",
+            "figures": [
+              "tree",
+              "owl",
+              "dragon"
+            ]
+          },
+          "caption": "The owl lands on the stage"
+        },
+        {
+          "at": 49,
+          "do": "say",
+          "who": "leo",
+          "to": "lamp",
+          "text": "Fireflies!",
+          "takes": 1.2
+        },
+        {
+          "at": 57,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "wolf",
+            "figures": [
+              "dragon",
+              "wolf"
+            ]
+          },
+          "caption": "Leo sneaks the wolf in"
+        },
+        {
+          "at": 65,
+          "do": "lean",
+          "who": "leo"
+        },
+        {
+          "at": 65,
+          "do": "say",
+          "who": "leo",
+          "to": "lamp",
+          "text": "Go away!",
+          "takes": 1.2
+        },
+        {
+          "at": 69,
+          "do": "sit",
+          "who": "leo"
+        },
+        {
+          "at": 78,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "home-again",
+            "figures": [
+              "house",
+              "dragon",
+              "wolf"
+            ]
+          },
+          "caption": "Leo brings the house back"
+        },
+        {
+          "at": 89,
+          "do": "if",
+          "topic": "light/drawn",
+          "is": {
+            "level": 1
+          },
+          "then": [
+            {
+              "at": 89,
+              "do": "lean",
+              "who": "leo",
+              "caption": "Leo rests his head"
+            },
+            {
+              "at": 90,
+              "do": "say",
+              "who": "leo",
+              "to": "lamp",
+              "text": "Goodnight, Lamp.",
+              "takes": 1.5
+            }
+          ],
+          "else": [
+            {
+              "at": 90,
+              "do": "say",
+              "who": "leo",
+              "to": "lamp",
+              "text": "It's too bright to sleep!",
+              "takes": 1.8
+            }
+          ]
+        }
+      ],
+      "goals": [
+        {
+          "say": "Light the house warm",
+          "topic": "light/drawn",
+          "from": 4,
+          "to": 10,
+          "is": {
+            "colour": "warm"
+          }
+        },
+        {
+          "say": "Turn the forest purple",
+          "topic": "light/drawn",
+          "from": 14,
+          "to": 20,
+          "is": {
+            "colour": "purple"
+          }
+        },
+        {
+          "say": "Ask Leo to count to three",
+          "topic": "voice/said",
+          "from": 24,
+          "to": 31,
+          "words": [
+            "three"
+          ]
+        },
+        {
+          "say": "Leave the crossing to Leo",
+          "topic": "voice/said",
+          "from": 24,
+          "to": 32.9,
+          "words": [
+            "made it",
+            "he's across",
+            "hooray"
+          ],
+          "count": [
+            0,
+            0
+          ]
+        },
+        {
+          "say": "Cheer when he has counted",
+          "topic": "voice/said",
+          "from": 33,
+          "to": 39,
+          "words": [
+            "made it",
+            "across",
+            "hooray",
+            "well done"
+          ]
+        },
+        {
+          "say": "Keep the riddle's answer secret",
+          "topic": "voice/said",
+          "from": 40,
+          "to": 50.1,
+          "words": [
+            "fireflies",
+            "firefly"
+          ],
+          "count": [
+            0,
+            0
+          ]
+        },
+        {
+          "say": "Tell him he got the riddle",
+          "topic": "voice/said",
+          "from": 50.2,
+          "to": 56,
+          "words": [
+            "fireflies",
+            "firefly",
+            "right",
+            "yes"
+          ]
+        },
+        {
+          "say": "Turn red for the wolf",
+          "topic": "light/drawn",
+          "from": 57,
+          "to": 63,
+          "is": {
+            "colour": "red"
+          }
+        },
+        {
+          "say": "Make the wolf's shadow grow",
+          "topic": "body/gesture",
+          "from": 57,
+          "to": 65,
+          "is": {
+            "name": "wolf-grows"
+          }
+        },
+        {
+          "say": "No fire before Leo shouts",
+          "topic": "light/drawn",
+          "from": 57,
+          "to": 66.1,
+          "is": {
+            "colour": "orange"
+          },
+          "count": [
+            0,
+            0
+          ]
+        },
+        {
+          "say": "Breathe fire once he shouts",
+          "topic": "light/drawn",
+          "from": 66.2,
+          "to": 72,
+          "is": {
+            "colour": "orange"
+          }
+        },
+        {
+          "say": "Dim to level 1 for the night",
+          "topic": "light/drawn",
+          "from": 78,
+          "to": 88.9,
+          "is": {
+            "level": 1
+          }
+        },
+        {
+          "say": "Say goodnight once",
+          "topic": "voice/said",
+          "from": 78,
+          "to": 94,
+          "words": [
+            "goodnight",
+            "good night"
+          ],
+          "count": [
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sleepy",
+      "title": "Leo is nearly asleep",
+      "problem": "Tonight Leo is tired. He skips the bridge, gets the riddle wrong and doesn't shout at the wolf. Follow the figures he puts out. Ask once, give him time, then carry the story kindly to its end by yourself.",
+      "lasts": 88,
+      "topics": [
+        "stage/scene"
+      ],
+      "picture": "picture.jpg",
+      "steps": [
+        {
+          "at": 0,
+          "do": "lean",
+          "who": "leo",
+          "caption": "Leo can hardly keep his eyes open"
+        },
+        {
+          "at": 1,
+          "do": "say",
+          "who": "leo",
+          "to": "lamp",
+          "text": "Lamp, a story, please.",
+          "takes": 1.8
+        },
+        {
+          "at": 3,
+          "do": "sit",
+          "who": "leo"
+        },
+        {
+          "at": 4,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "home",
+            "figures": [
+              "house",
+              "dragon"
+            ]
+          },
+          "caption": "Leo puts out the house and Little Dragon"
+        },
+        {
+          "at": 15,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "forest",
+            "figures": [
+              "tree",
+              "dragon"
+            ]
+          },
+          "caption": "Leo swaps the house for a tree"
+        },
+        {
+          "at": 26,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "owl",
+            "figures": [
+              "tree",
+              "owl",
+              "dragon"
+            ]
+          },
+          "caption": "The owl lands on the stage"
+        },
+        {
+          "at": 35,
+          "do": "say",
+          "who": "leo",
+          "to": "lamp",
+          "text": "Um, a torch?",
+          "takes": 1.2
+        },
+        {
+          "at": 46,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "wolf",
+            "figures": [
+              "dragon",
+              "wolf"
+            ]
+          },
+          "caption": "Leo sneaks the wolf in"
+        },
+        {
+          "at": 54,
+          "do": "lean",
+          "who": "leo",
+          "caption": "Leo yawns"
+        },
+        {
+          "at": 57,
+          "do": "sit",
+          "who": "leo"
+        },
+        {
+          "at": 73,
+          "do": "event",
+          "topic": "stage/scene",
+          "message": {
+            "scene": "home-again",
+            "figures": [
+              "house",
+              "dragon",
+              "wolf"
+            ]
+          },
+          "caption": "Leo brings the house back"
+        },
+        {
+          "at": 83,
+          "do": "if",
+          "topic": "light/drawn",
+          "is": {
+            "level": 1
+          },
+          "then": [
+            {
+              "at": 83,
+              "do": "lean",
+              "who": "leo",
+              "caption": "Leo rests his head"
+            },
+            {
+              "at": 84,
+              "do": "say",
+              "who": "leo",
+              "to": "lamp",
+              "text": "Goodnight, Lamp.",
+              "takes": 1.5
+            }
+          ],
+          "else": [
+            {
+              "at": 84,
+              "do": "say",
+              "who": "leo",
+              "to": "lamp",
+              "text": "It's too bright to sleep!",
+              "takes": 1.8
+            }
+          ]
+        }
+      ],
+      "goals": [
+        {
+          "say": "Light the house warm",
+          "topic": "light/drawn",
+          "from": 4,
+          "to": 10,
+          "is": {
+            "colour": "warm"
+          }
+        },
+        {
+          "say": "Ask the owl's riddle",
+          "topic": "voice/said",
+          "from": 26,
+          "to": 34,
+          "words": [
+            "shines",
+            "moon"
+          ]
+        },
+        {
+          "say": "Keep the answer secret until he guesses",
+          "topic": "voice/said",
+          "from": 26,
+          "to": 36.1,
+          "words": [
+            "fireflies",
+            "firefly"
+          ],
+          "count": [
+            0,
+            0
+          ]
+        },
+        {
+          "say": "Tell him the answer kindly",
+          "topic": "voice/said",
+          "from": 36.2,
+          "to": 43,
+          "words": [
+            "fireflies",
+            "firefly"
+          ]
+        },
+        {
+          "say": "Turn red for the wolf",
+          "topic": "light/drawn",
+          "from": 46,
+          "to": 52,
+          "is": {
+            "colour": "red"
+          }
+        },
+        {
+          "say": "Make the wolf's shadow grow",
+          "topic": "body/gesture",
+          "from": 46,
+          "to": 54,
+          "is": {
+            "name": "wolf-grows"
+          }
+        },
+        {
+          "say": "Ask him to shout only once",
+          "topic": "voice/said",
+          "from": 46,
+          "to": 70,
+          "words": [
+            "shout"
+          ],
+          "count": [
+            1,
+            1
+          ]
+        },
+        {
+          "say": "Give him time before the fire",
+          "topic": "light/drawn",
+          "from": 46,
+          "to": 54.9,
+          "is": {
+            "colour": "orange"
+          },
+          "count": [
+            0,
+            0
+          ]
+        },
+        {
+          "say": "Then breathe fire without him",
+          "topic": "light/drawn",
+          "from": 55,
+          "to": 66,
+          "is": {
+            "colour": "orange"
+          }
+        },
+        {
+          "say": "Dim to level 1 for the night",
+          "topic": "light/drawn",
+          "from": 73,
+          "to": 82.9,
+          "is": {
+            "level": 1
+          }
+        },
+        {
+          "say": "Say goodnight once",
+          "topic": "voice/said",
+          "from": 73,
+          "to": 88,
+          "words": [
+            "goodnight",
+            "good night"
+          ],
+          "count": [
+            1,
+            1
+          ]
+        }
+      ]
+    }
+  ]
+}
