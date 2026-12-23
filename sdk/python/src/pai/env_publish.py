@@ -123,6 +123,8 @@ def _get(path, most):
         response = connection.getresponse()
         if response.status == 404:
             return None
+        if response.status == 401:      # (Unreachable, so what is already here still opens)
+            raise Unreachable("Your sign-in expired. Run pai login, then retry.")
         if response.status != 200:
             raise http.client.HTTPException()
         data = response.read(most + 1)
