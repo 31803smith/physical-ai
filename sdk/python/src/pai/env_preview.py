@@ -19,7 +19,7 @@ def _write(path, content):
 
 
 # Reviewed bundled rooms whose build(ctx) uses the kit.
-KIT_ROOMS = {"comedy-club", "my-home-gym"}
+KIT_ROOMS = {"comedy-club", "my-home-gym", "shadow-story"}
 
 
 def _files(folder):

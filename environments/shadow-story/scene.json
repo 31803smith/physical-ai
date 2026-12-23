@@ -1,0 +1,68 @@
+{
+  "scene": 1,
+  "name": "shadow-story",
+  "title": "Shadow Story",
+  "place": {
+    "spots": {
+      "away": [
+        -2.4,
+        1.6,
+        90
+      ],
+      "door": [
+        -2.2,
+        0.9,
+        120
+      ],
+      "chair": [
+        -0.8,
+        -0.8,
+        48
+      ]
+    },
+    "people": [
+      {
+        "id": "leo",
+        "name": "Leo",
+        "at": "chair",
+        "pose": "sit",
+        "role": "child",
+        "appearance": "young",
+        "colour": "#e8b04a"
+      }
+    ],
+    "props": [],
+    "desk": "round",
+    "floor": -0.75,
+    "room": {
+      "size": [
+        5.4,
+        2.7,
+        5
+      ],
+      "wall": "#1c2068",
+      "floor": "#4a4a9e",
+      "accent": "#ffdf9a"
+    },
+    "light": {
+      "luma": 12,
+      "ring": {
+        "on": true,
+        "colour": "warm",
+        "level": 4
+      }
+    },
+    "sound": {
+      "floor_db": -45,
+      "classes": {}
+    },
+    "air": {
+      "room_m3": 36,
+      "co2_ppm": 550,
+      "temperature": 23,
+      "humidity": 45
+    },
+    "time": "20:15"
+  },
+  "moments": []
+}

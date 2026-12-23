@@ -30,6 +30,7 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 
 - Coach a home gym session with Lamp or Reachy Mini: `pai env open my-home-gym`.
   Variation 6 has two people lifting at once.
+- Tell a bedtime story with real shadows: `pai env open shadow-story`.
 
 ## 0.1.113rc13 · not released
 

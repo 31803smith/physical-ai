@@ -6,7 +6,7 @@ from test_comedy_environment import source
 
 
 @pytest.mark.parametrize("name", sorted(env_preview.KIT_ROOMS))
-def test_bundled_kit_room_is_compiled_with_a_palette(tmp_path, monkeypatch, name):
+def test_bundled_kit_room_gets_the_kit(tmp_path, monkeypatch, name):
     monkeypatch.setattr(environments, "created", lambda _: None)
     (tmp_path / "index.html").write_text("<head></head>", encoding="utf-8")
     env_preview.select(source(name), name, tmp_path)
