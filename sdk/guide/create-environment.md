@@ -35,10 +35,13 @@ off self-hosted runners.
 ### Put it on the site
 
 Run `pai env submit environments/porch-light --dry-run` to review the files, then
-`pai login` and `pai env submit environments/porch-light`. A valid environment is on
-the site at once: anyone can open it, practise in it and submit a program, which is
-scored by your goals. Its goals and starter are public, its examples stay private.
-Submit it again to update it. `pai env submit porch-light --remove` takes it off.
+`pai login` and `pai env submit environments/porch-light`. The site checks the
+files and that the room draws, which can take a few minutes, and says what to fix.
+Then only you can see it, signed in, until the site's team approves it. After that anyone
+can open it, practise in it and submit a program, which is scored by your goals. Its
+goals and starter are public then. Its examples are never handed out.
+Submit it again to update it: everyone else keeps the approved version until the new
+one is approved. `pai env submit porch-light --remove` takes it off.
 
 ### Verify the room in a browser
 

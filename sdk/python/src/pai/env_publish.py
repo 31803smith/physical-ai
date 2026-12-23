@@ -1,13 +1,16 @@
 """Send an environment you made to the site, and open one that somebody else sent."""
 from __future__ import annotations
 
+import difflib
 import hashlib
 import http.client
 import io
 import json
 import re
 import shutil
+import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -18,7 +21,12 @@ from .store import client as store
 
 LIMIT, FILES = 20_000_000, 60
 GUIDES = {"AGENTS.md", "CLAUDE.md"}
+WAIT_S, EVERY_S = 900, 3
 SKIP = {"__pycache__", "node_modules", "venv"}
+
+
+class Unreachable(LampError):
+    """The site did not answer."""
 
 
 def pack(folder):
@@ -43,7 +51,7 @@ def pack(folder):
 
 
 def submit(args, folder):
-    """Check the folder, send it, and say where it can be opened. The site checks it again before showing it."""
+    """Check the folder, send it, and wait while the site checks that it draws. Then it is its author's to see, until it is approved."""
     folder = folder.resolve()
     name = folder.name
     if not (folder / "environment.json").is_file():
@@ -65,14 +73,34 @@ def submit(args, folder):
         return 0
     site, token = env_submit.site(), env_submit.credential()
     answer = env_submit.request("POST", f"/api/environments/{name}", token, body)
-    link = f"{site}/{name}"
+    if answer.get("state") == "checking" and not args.json:
+        print(f"Sent {name}. Checking that it draws. This can take a few minutes.", file=sys.stderr)
+    answer = _checked(name, token, answer)
+    state, link = answer.get("state"), f"{site}/{name}"
+    if state not in ("waiting", "live"):
+        why = _words(answer.get("message") or "The site did not say why.", 500)
+        raise LampError(f"{name} was not accepted. {why}" + (" The approved version stays as it was." if answer.get("approved") else ""))
     if args.json:
-        print(json.dumps({"environment": name, "url": link, "new": answer.get("new") is True}))
+        print(json.dumps({"environment": name, "url": link, "state": state}))
+    elif state == "live":
+        print(f"{name} is on the site, and this version is approved: {link}")
     else:
-        print(f"{name} is {'on the site' if answer.get('new') else 'updated'}: {link}\n"
-              "Anyone can open it, practise in it and submit a program for a score. "
-              f"To take it off the site, run pai env submit {name} --remove.")
+        print(f"{name} works: {link}\n"
+              "Only you can see it, signed in, until the site's team approves it. You can already submit programs there. "
+              + ("Everyone else keeps the approved version until then. " if answer.get("approved") else "")
+              + f"To take it off the site, run pai env submit {name} --remove.")
     return 0
+
+
+def _checked(name, token, answer):
+    """What the site says once it has looked at it. Ctrl-C only stops the waiting."""
+    until = time.monotonic() + WAIT_S
+    while answer.get("state") == "checking":
+        if time.monotonic() > until:
+            raise LampError(f"The site is still checking {name}. Open {env_submit.site()}/{name}, signed in, in a few minutes.")
+        time.sleep(EVERY_S)
+        answer = env_submit.request("GET", f"/api/environments/{name}/status", token)
+    return answer
 
 
 def remove(args, name):
@@ -84,12 +112,14 @@ def remove(args, name):
 
 
 def _get(path, most):
-    """A public file of the site: no credentials, no redirects. None when there is no such thing."""
+    """A file of the site, or None when there is no such thing. Signed in, it is asked for as that person: an environment
+    that is not approved yet is its author's alone. No redirects, so the sign-in goes nowhere else."""
+    token = env_submit.signed_in()
     origin = urlsplit(env_submit.site())
     connect = http.client.HTTPSConnection if origin.scheme == "https" else http.client.HTTPConnection
     connection = connect(origin.hostname, origin.port, timeout=45)
     try:
-        connection.request("GET", path)
+        connection.request("GET", path, headers={"Authorization": f"Bearer {token}"} if token else {})
         response = connection.getresponse()
         if response.status == 404:
             return None
@@ -100,7 +130,7 @@ def _get(path, most):
             raise http.client.HTTPException()
         return data
     except (OSError, http.client.HTTPException) as error:
-        raise LampError(f"Could not reach {env_submit.site()}. Check your connection and try again.") from error
+        raise Unreachable(f"Could not reach {env_submit.site()}. Check your connection and try again.") from error
     finally:
         connection.close()
 
@@ -125,9 +155,9 @@ def from_site(name):
     return environments.created(name) == (_downloads() / name).resolve()
 
 
-def _words(value):
+def _words(value, most=80):
     """Somebody else's words, safe to print in a terminal."""
-    return "".join(c for c in str(value) if c.isprintable())[:80]
+    return "".join(c for c in str(value) if c.isprintable())[:most]
 
 
 def fetch(name, trust):
@@ -163,6 +193,22 @@ def fetch(name, trust):
     environments.remember(folder)
     mark.write_text(stamp, "utf-8")
     return True
+
+
+def bring(name, trust):
+    """fetch() for pai env open. Only a name this computer does not know, or a copy the site gave us, is asked for, and
+    what is already here opens without a connection."""
+    from .env_new import bundled
+    known = environments.catalog()["entries"]
+    ours = name in known and from_site(name)
+    if (name in known or bundled(name)) and not ours:
+        return False
+    try:
+        return fetch(name, trust)
+    except Unreachable:
+        if ours or difflib.get_close_matches(name, known, n=1, cutoff=0.75):
+            return ours             # (a misspelled name is told so, connection or not)
+        raise
 
 
 def _unpack(data, folder):

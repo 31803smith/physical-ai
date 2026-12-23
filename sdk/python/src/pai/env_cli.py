@@ -98,8 +98,7 @@ def run(args):
                 from . import env_live
                 return env_live.open_live(args)
             from . import env_publish
-            known = data.catalog()["entries"].get(args.name)
-            if args.name != "this-computer" and (not known or "folder" in known) and not Path(args.name).is_dir() and env_publish.fetch(args.name, args.trust):
+            if args.name != "this-computer" and not Path(args.name).is_dir() and env_publish.bring(args.name, args.trust):
                 pass  # Somebody's environment from the site, now registered here.
             elif args.trust:
                 args.name = env_new.register_copy(Path(args.name))

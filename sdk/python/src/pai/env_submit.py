@@ -43,8 +43,8 @@ def register(subparsers):
     submit = subparsers.add_parser(
         "submit", help="submit a program for a score, or an environment you made",
         description="To submit a program, run pai env submit --dry-run in the working folder to review the files "
-                    "and remove secrets. Run pai login and pai env submit. To put an environment you made on the "
-                    "site for anyone to open, give its source folder: pai env submit environments/my-room. "
+                    "and remove secrets. Run pai login and pai env submit. To submit an environment you made, "
+                    "give its source folder: pai env submit environments/my-room. Only you see it until the site's team approves it. "
                     "The default is https://robot.autonomous.ai. For local testing only, set PAI_SITE_URL "
                     "to a loopback URL before signing in. "
                     "A program includes main.py and supporting files (up to 60 files and 5 MB) and returns a run "
@@ -133,9 +133,15 @@ def status(environment, run_id, token, link):
             tries += 1
 
 
-def credential():
+def signed_in():
+    """The saved sign-in to the site, or None."""
     token, _ = store.saved_token(site_account())
-    if not token or not re.fullmatch("[A-Za-z0-9_-]{43}", token):
+    return token if token and re.fullmatch("[A-Za-z0-9_-]{43}", token) else None
+
+
+def credential():
+    token = signed_in()
+    if token is None:
         raise LampError("Run pai login, then retry pai env submit.")
     return token
 

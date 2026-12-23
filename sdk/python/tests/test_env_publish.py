@@ -10,6 +10,7 @@ from pai import cli, env_check, env_publish, env_submit, environments
 
 REAL = Path(__file__).resolve().parents[3] / "environments" / "shadow-story"
 SITE = "http://127.0.0.1:8800"
+answers = []                                       # what the site says, one after another; the last one stays
 
 
 @pytest.fixture
@@ -28,13 +29,15 @@ def folder(tmp_path, monkeypatch):
 @pytest.fixture
 def sent(monkeypatch):
     calls = []
+    answers[:] = [{"state": "checking"}, {"state": "checking"}, {"state": "waiting", "approved": False}]
 
     def request(method, path, token, body=None):
         calls.append((method, path, body))
-        return {"new": True}
+        return answers.pop(0) if len(answers) > 1 else answers[0]
 
     monkeypatch.setattr(env_submit, "credential", lambda: "t" * 43)
     monkeypatch.setattr(env_submit, "request", request)
+    monkeypatch.setattr(env_publish, "EVERY_S", 0)
     return calls
 
 
@@ -48,11 +51,52 @@ def test_a_valid_environment_is_sent_and_its_page_is_said(folder, sent, monkeypa
     if inside:
         monkeypatch.chdir(folder)
     assert cli.main(["env", "submit", *([] if inside else [str(folder)])]) == 0
-    [(method, path, body)] = sent
+    (method, path, body), *asked = sent
+    assert asked == [("GET", "/api/environments/shadow-story/status", None)] * 2
     assert (method, path) == ("POST", "/api/environments/shadow-story")
     assert {"environment.json", "challenge.json", "scene.json", "picture.jpg", "room/shadow-story.ts"} <= names(body)
     assert "AGENTS.md" not in names(body)
-    assert f"{SITE}/shadow-story" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert f"{SITE}/shadow-story" in said and "Only you can see it" in said
+
+
+def test_one_the_site_refuses_says_why(folder, sent, capsys):
+    answers[:] = [{"state": "checking"}, {"state": "refused", "message": "The room does not draw: x\x1b[2J is not defined", "approved": True}]
+    assert cli.main(["env", "submit", str(folder)]) != 0
+    said = capsys.readouterr()
+    assert "The room does not draw: x" in said.err and "approved version stays" in said.err and "\x1b" not in said.err and SITE not in said.out
+
+
+def test_json_says_who_sees_it(folder, sent, capsys):
+    assert cli.main(["env", "submit", str(folder), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"environment": "shadow-story", "url": f"{SITE}/shadow-story", "state": "waiting"}
+
+
+def test_waiting_for_the_site_ends(folder, sent, monkeypatch, capsys):
+    answers[:] = [{"state": "checking"}]
+    monkeypatch.setattr(env_publish, "WAIT_S", -1)
+    assert cli.main(["env", "submit", str(folder)]) != 0 and "still checking" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("token", [None, "t" * 43])
+def test_the_site_is_asked_as_whoever_is_signed_in(folder, monkeypatch, token):
+    asked = []
+
+    class Connection:
+        status = 404
+
+        def __init__(self, *args, **kwargs): pass
+
+        def request(self, method, path, headers): asked.append(headers)
+
+        def getresponse(self): return self
+
+        def close(self): pass
+
+    monkeypatch.setattr(env_submit, "signed_in", lambda: token)
+    monkeypatch.setattr(env_publish.http.client, "HTTPConnection", Connection)
+    assert env_publish.published("shadow-story") is None
+    assert asked == [{"Authorization": f"Bearer {token}"} if token else {}]
 
 
 def test_an_invalid_one_is_not_sent(folder, sent, capsys):
@@ -119,6 +163,24 @@ def test_somebody_elses_code_needs_trust_then_opens(site):
     with pytest.raises(ValueError, match="new version"):
         env_publish.fetch("shadow-story", False)
     assert env_publish.fetch("shadow-story", True)
+
+
+def test_what_is_here_opens_without_a_connection(site, folder, monkeypatch):
+    from pai import env_new
+    monkeypatch.setattr(env_new, "bundled", lambda name: False)
+    assert env_publish.bring("shadow-story", True)
+    here = environments.created("shadow-story")
+
+    def offline(path, most):
+        raise env_publish.Unreachable("no connection")
+
+    monkeypatch.setattr(env_publish, "_get", offline)
+    assert env_publish.bring("shadow-story", False) and environments.created("shadow-story") == here
+    with pytest.raises(env_submit.LampError, match="no connection"):
+        env_publish.bring("quite-another-room", False)
+    environments.remember(folder)
+    monkeypatch.setattr(env_publish, "_get", lambda *a: pytest.fail("one's own environment is not asked for"))
+    assert not env_publish.bring("shadow-story", False)
 
 
 def test_ones_own_environment_and_an_unknown_one_are_left_alone(site, folder):
