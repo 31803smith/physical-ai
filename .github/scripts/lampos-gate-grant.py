@@ -97,7 +97,7 @@ def plan(inputs, start, now, public):
     digest = hashlib.sha256(envelope).hexdigest()
     require(digest == inputs["digest"], "wrong envelope digest")
     gate_ids = inputs["gate_ids"].split(",")
-    revision = 1
+    revision, renewal = 1, False
     if any(a["name"] == ASSET for a in release["assets"]):
         # A later revision of the same build's grant: it keeps every lamp the live grant
         # admits, so a lamp mid-switch keeps its admission.
@@ -111,10 +111,14 @@ def plan(inputs, start, now, public):
                 or (set(live["gate_ids"]) == set(gate_ids) and now >= live["expires_at"]),
                 "a later grant keeps every lamp and adds one, or renews an expired one")
         revision = live["revision"] + 1
+        renewal = set(live["gate_ids"]) == set(gate_ids)
     m = S["verified"](json.loads(envelope), public)
     require(m["sequence"] == seq and m["commit"] == commit
             and m["files_url"] == f"https://github.com/{REPO}/releases/download/{tag}/"
-            and m["min_updater"] == 18 and m["rollout_bps"] == 1000
+            # A build that asks updater 18 or 19 keeps the lamps it already admits; a
+            # first grant or one that adds a lamp needs 20.
+            and (m["min_updater"] == 20 or m["min_updater"] in (18, 19) and renewal)
+            and m["rollout_bps"] == 1000
             and any(f["name"] == "lamp-update" for f in m["files"]), "wrong signed build policy")
     # No distinct CDN candidate is approved. Only these identical bytes can match either slot.
     fields = dict(channel=m["channel"], sequence=seq, github_envelope_sha256=digest,

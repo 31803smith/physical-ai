@@ -3636,8 +3636,14 @@ record is written.
   Before, such a worker missed 300 ms in about one mute in five while it
   was answering (a computer's mute, measured on 14967), the cleanup failure
   dropped the mute from the run's result, the voice exited 1 and the restart
-  guard left the lamp muted until the owner unmuted it. A kill or reap that
-  failed is still a failure. Speech to text,
+  guard left the lamp muted until the owner unmuted it. Once reaped, its
+  own two sockets (`second.c.w`, `second.d.w`), which a killed worker can't
+  remove, are removed, only while each is a socket
+  (`Worker::remove_reaped_sockets`); before, they stayed in the cycle's
+  directory, its removal failed (`Directory not empty`) and the voice exited
+  1 all the same (lamp-bde1, 24 Dec 08:52, a physical mute; any board). A
+  path there that isn't a socket keeps the kill a failure. A kill or reap
+  that failed is still a failure. Speech to text,
   the chat and the voice are tasks inside this one process, not children of
   their own; the endpoint is the session's, on either route. Tested
   mid-request and for a worker that ignores Stop

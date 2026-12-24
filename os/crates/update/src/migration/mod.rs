@@ -14,6 +14,7 @@ pub mod program_links;
 pub(crate) mod scope;
 mod setting_paths;
 pub mod settings_links;
+pub mod speaker_unit;
 pub(crate) mod stock_parent;
 pub mod transaction;
 mod writers;

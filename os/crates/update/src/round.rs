@@ -78,6 +78,9 @@ pub const RENAMED_DRY: &str = "signed renamed release, taken by a real round or 
 pub const BODY_LET_GO: Duration = Duration::from_secs(3);
 /// How often the world is looked at while waiting and watching.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
+/// In the records folder: the build and writer whose host steps ran
+/// (`Round::host_steps`), `<sequence> <writer sha256>`.
+const HOST_STEPS: &str = "host-steps";
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -500,6 +503,7 @@ pub(crate) fn observed_round(
         setting_writes: Vec::new(),
         pins_planned: Vec::new(),
         image_writes: Vec::new(),
+        parts: Vec::new(),
         applying: None,
         rollback_order: None,
         held: None,
@@ -613,6 +617,8 @@ pub(crate) fn observed_round(
         run.say(&line);
         run.records.log("old-program-folder", &line);
     }
+    // And one moved before the speaker's level unit followed its drop-ins.
+    run.speaker_unit();
     let developer = crate::developer::Paths::under(&config.root);
     if developer.installed() && developer.pending.exists() {
         let mut act = |args: &[&str]| match args {
@@ -670,6 +676,9 @@ pub(crate) fn observed_round(
     // it with the parts it added (`start_added`).
     if let Outcome::UpToDate(sequence) = outcome {
         run.start_added(&[], sequence);
+        // The same for the writer's host steps (`apply::Op::Host`): the
+        // switching round's apply, if any, ran the old writer's (#12860).
+        run.host_steps(sequence);
     }
     // sysstat's kept files (#7254), as the boot run removes them: a lamp
     // that takes a build by a round and never reboots gets the journal's
@@ -753,6 +762,10 @@ struct Run<'r, 'w> {
     pins_planned: Vec<(String, String)>,
     /// Those of them that are the image's own files (crate::image).
     image_writes: Vec<String>,
+    /// The lamp's hardware parts whose image files this build writes over
+    /// the variant's (crate::image::PARTS, #12862): staged for
+    /// `lamp-update-apply` with them.
+    parts: Vec<String>,
     applying: Option<u64>,
     /// Old startup order fixed before switching, including inactive changed
     /// units. None means an older journal must reconstruct its old graph.
@@ -812,6 +825,39 @@ impl Run<'_, '_> {
         }
         self.records.log_result(&end, &outcome.kept());
         end
+    }
+
+    /// The speaker's level unit under its new name on a lamp moved without
+    /// it (`migration::speaker_unit`), and started once, so the level the
+    /// factory set is back now and not only from the next power-on.
+    fn speaker_unit(&mut self) {
+        use crate::migration::speaker_unit;
+        let root = &self.config.root;
+        if !speaker_unit::moved(root) {
+            return;
+        }
+        let line = match speaker_unit::forward(root) {
+            Ok(false) => return,
+            Ok(true) => {
+                let started = self.world.systemd.reload().and_then(|()| {
+                    if speaker_unit::card(root) {
+                        self.world.systemd.restart(speaker_unit::UNIT)
+                    } else {
+                        Ok(())
+                    }
+                });
+                match started {
+                    Ok(()) => format!("the speaker's level unit is {} now", speaker_unit::UNIT),
+                    Err(why) => format!(
+                        "the speaker's level unit is {} from the next power-on: {why}",
+                        speaker_unit::UNIT
+                    ),
+                }
+            }
+            Err(why) => why,
+        };
+        self.say(&line);
+        self.records.log("speaker-unit", &line);
     }
 
     /// The settings writer refreshed from this lamp-update (#3689,
@@ -1562,6 +1608,7 @@ impl Run<'_, '_> {
             })
             .map(|(name, text)| (name.clone(), text.clone()))
             .collect();
+        self.parts = self.parts_of(state, &manifest);
         self.settings_of(&manifest, state, envelope, &future_units)?;
         // A part that reads a model or a setting the switch changes is
         // restarted with it. Not for the reset plan: the reset reads it
@@ -2147,7 +2194,8 @@ impl Run<'_, '_> {
         if !manifest.image.is_empty() && (self.config.image || journal_only) {
             let steps = match image::variant(&self.config.root) {
                 Ok(Some(variant)) => {
-                    let (mut files, shipped) = image::for_variant(&manifest.image, &variant);
+                    let (mut files, shipped) =
+                        image::for_parts(&manifest.image, &variant, &self.parts);
                     if journal_only {
                         files.retain(|file| manifest::journal_file(&file.path));
                     }
@@ -2190,6 +2238,34 @@ impl Run<'_, '_> {
             self.envelope = envelope;
         }
         Ok(())
+    }
+
+    /// The lamp's hardware parts, read only for a build that carries a
+    /// part's image files with the image switch on (#12862): those
+    /// recorded, and those the hardware reads now
+    /// (crate::hardware::Reader::parts), a new one recorded at once; a
+    /// recorded `hat-v2` is dropped once the board reads v1. Any
+    /// other build: none, and nothing is read.
+    fn parts_of(&mut self, state: &mut State, manifest: &Manifest) -> Vec<String> {
+        if !self.config.image
+            || !manifest
+                .image
+                .iter()
+                .any(|file| image::is_part(&file.variant))
+        {
+            return Vec::new();
+        }
+        let mut reader = crate::hardware::Reader::new(&self.config.root);
+        reader.look();
+        let parts = image::kept_parts(&state.parts, &reader.parts(), &reader.ruled_out());
+        if parts != state.parts && self.config.apply {
+            self.say(&format!("this lamp's hardware parts: {}", parts.join(", ")));
+            state.parts.clone_from(&parts);
+            if let Err(error) = self.records.save_state(state) {
+                self.say(&format!("the hardware parts are not recorded: {error}"));
+            }
+        }
+        parts
     }
 
     fn say_kept(&mut self, steps: &[apply::Step]) {
@@ -2307,7 +2383,8 @@ impl Run<'_, '_> {
         let image = wrote && self.config.image;
         let journal = wrote && !self.config.image;
         let writer = apply::writer(&self.config.root, self.world.systemd)?;
-        apply::stage_journal(&records, op, sequence, envelope, image, journal)
+        let parts = if image { &self.parts[..] } else { &[] };
+        apply::stage_journal(&records, op, sequence, envelope, image, journal, parts)
             .map_err(|error| format!("the settings cannot be staged: {error}"))?;
         self.world
             .systemd
@@ -2326,6 +2403,34 @@ impl Run<'_, '_> {
             .save_state(&state)
             .and_then(|()| apply::finish(&records))
             .map_err(|error| format!("the state cannot be written: {error}"))
+    }
+
+    /// The writer's host steps (`apply::Op::Host`) asked once for each
+    /// build and writer, in an up-to-date round of a lamp-update whose own
+    /// writer the lamp has: the first round of a build's own updater, as
+    /// the round that switched to it ran the writer before. Recorded in
+    /// [`HOST_STEPS`] only once they ran; a round that applies only.
+    fn host_steps(&mut self, sequence: u64) {
+        let Some(running) = self.config.writer_from.clone() else {
+            return;
+        };
+        if !self.config.apply || !crate::writer_swap::holds(&self.config.root, running.bytes()) {
+            return;
+        }
+        let mark = format!("{sequence} {}\n", manifest::sha256_hex(running.bytes()));
+        let at = self.records.folder().join(HOST_STEPS);
+        if fs::read(&at).is_ok_and(|was| was == mark.as_bytes()) {
+            return;
+        }
+        if let Err(why) = self.ask_apply(apply::Op::Host, sequence) {
+            self.say(&format!(
+                "the settings writer's host steps did not run: {why}"
+            ));
+        } else if let Err(error) = write_whole(&at, mark.as_bytes(), 0o600) {
+            self.say(&format!(
+                "the settings writer's host steps ran and are not recorded: {error}"
+            ));
+        }
     }
 
     /// The settings the state now records, as `lamp-update-apply` left them:

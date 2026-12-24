@@ -40,6 +40,9 @@ pub const ASOUND: &str = "/etc/asound.conf";
 /// journald's drop-in: read at the next boot, never by a restart.
 pub const JOURNALD_DROP_IN: &str = "/etc/systemd/journald.conf.d/zz-lamp-journal.conf";
 const UNITS: &str = "/etc/systemd/system/";
+/// The HAT v2 kit's amp unit: tried again when its drop-in is written
+/// (hat-v2's part), and left alone on a lamp without it.
+const AMP_UNIT: &str = "lamp-amp-auto.service";
 const RULES: &str = "/etc/udev/rules.d/";
 
 /// Whether the switch is on, from its value.
@@ -59,7 +62,60 @@ pub fn variant(root: &Path) -> io::Result<Option<String>> {
     if name.is_empty() {
         return Ok(Some(STANDARD.to_owned()));
     }
-    Ok(manifest::is_variant(&name).then_some(name))
+    Ok((manifest::is_variant(&name) && !is_part(&name)).then_some(name))
+}
+
+/// The hardware parts a lamp may have beside its variant (#12862), in the
+/// order their files are laid over the variant's. A part's folder is
+/// `robots/lamp/overrides/<part>/`, as a variant's, but a part is never a
+/// variant: [`variant`] names none and [`from_tree`] skips them.
+pub const PARTS: [&str; 2] = ["hat-v2", "body-v2"];
+
+/// Whether `name` is one of [`PARTS`].
+pub fn is_part(name: &str) -> bool {
+    PARTS.contains(&name)
+}
+
+/// The build's files for this variant with these parts laid over it, in
+/// [`PARTS`]' order: a part's file replaces the variant's at its path, and
+/// what the image shipped there is both's. No part: [`for_variant`]'s,
+/// by that path alone, so a v1 or Lite lamp is written as before.
+pub fn for_parts(
+    image: &[ImageFile],
+    variant: &str,
+    parts: &[String],
+) -> (Vec<Setting>, BTreeMap<String, Vec<String>>) {
+    if parts.is_empty() {
+        return for_variant(image, variant);
+    }
+    let (mut settings, mut shipped) = for_variant(image, variant);
+    for part in PARTS.iter().filter(|part| parts.iter().any(|p| p == *part)) {
+        for file in image.iter().filter(|file| file.variant == *part) {
+            settings.retain(|setting| setting.path != file.path);
+            settings.push(file.setting());
+            let at = shipped.entry(file.path.clone()).or_default();
+            for sha in &file.shipped {
+                if !at.contains(sha) {
+                    at.push(sha.clone());
+                }
+            }
+        }
+    }
+    (settings, shipped)
+}
+
+/// The parts a lamp has: those recorded, and those `found` now
+/// (crate::hardware::Reader::parts), in [`PARTS`]' order. A part once
+/// recorded stays, so a later unsure or unread look never takes its files
+/// away, unless the look rules it out (crate::hardware::Reader::ruled_out:
+/// `hat-v2` when the board reads v1); a name not one of [`PARTS`] is dropped.
+pub fn kept_parts(recorded: &[String], found: &[String], ruled_out: &[String]) -> Vec<String> {
+    PARTS
+        .iter()
+        .filter(|part| recorded.iter().chain(found).any(|p| p == *part))
+        .filter(|part| !ruled_out.iter().any(|p| p == *part))
+        .map(|part| (*part).to_owned())
+        .collect()
 }
 
 /// The build's files for this variant, as settings, and what the image
@@ -93,6 +149,12 @@ pub fn after(paths: &[String]) -> Vec<(Vec<String>, bool)> {
     let has = |test: &dyn Fn(&str) -> bool| paths.iter().any(|path| test(path));
     if has(&|path| path.starts_with(UNITS)) {
         commands.push((vec!["systemctl".into(), "daemon-reload".into()], false));
+    }
+    if has(&|path| path.starts_with(&format!("{UNITS}{AMP_UNIT}.d/"))) {
+        commands.push((
+            vec!["systemctl".into(), "try-restart".into(), AMP_UNIT.into()],
+            true,
+        ));
     }
     if has(&|path| path.starts_with(RULES)) {
         commands.push((
@@ -141,9 +203,10 @@ pub type Shipped = BTreeMap<String, BTreeMap<String, Vec<String>>>;
 /// The image's files of `robots/lamp` (`lamp`), each variant merged as
 /// `apply-overrides.py` merges it: the variant's own file where it has one,
 /// else the standard one. Each file's SHA-256 must be among those
-/// `shipped` lists for it, so the next build knows it as the image's.
+/// `shipped` lists for it, so the next build knows it as the image's. A
+/// part's folder ([`PARTS`]) is no variant's and is skipped: its files are
+/// [`parts_from_tree`]'s.
 pub fn from_tree(lamp: &Path, shipped: &Shipped) -> io::Result<Vec<ImageFile>> {
-    let invalid = |why: String| io::Error::new(io::ErrorKind::InvalidData, why);
     let mut variants = vec![(STANDARD.to_owned(), None::<PathBuf>)];
     let overrides = lamp.join("overrides");
     if overrides.is_dir() {
@@ -151,7 +214,10 @@ pub fn from_tree(lamp: &Path, shipped: &Shipped) -> io::Result<Vec<ImageFile>> {
         for entry in fs::read_dir(&overrides)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if entry.path().join("rootfs").is_dir() && manifest::is_variant(&name) {
+            if entry.path().join("rootfs").is_dir()
+                && manifest::is_variant(&name)
+                && !is_part(&name)
+            {
                 names.push(name);
             }
         }
@@ -172,35 +238,76 @@ pub fn from_tree(lamp: &Path, shipped: &Shipped) -> io::Result<Vec<ImageFile>> {
                 .map(|own| own.join(relative))
                 .filter(|at| at.is_file())
                 .unwrap_or_else(|| base.join(relative));
-            let bytes = match fs::read(&at) {
-                Ok(bytes) => bytes,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(error),
-            };
-            let text = String::from_utf8(bytes)
-                .map_err(|_| invalid(format!("{} is not text", at.display())))?;
-            let sha256 = manifest::sha256_hex(text.as_bytes());
-            let listed = shipped
-                .get(variant)
-                .and_then(|paths| paths.get(*path))
-                .cloned()
-                .unwrap_or_default();
-            if !listed.contains(&sha256) {
-                return Err(invalid(format!(
-                    "{path} of {variant} is {sha256}, which deploy/image/shipped.json does not list"
-                )));
-            }
-            files.push(ImageFile {
-                variant: variant.clone(),
-                path: (*path).to_owned(),
-                text,
-                sha256,
-                shipped: listed,
-            });
+            files.extend(listed_file(&at, path, variant, shipped)?);
         }
     }
     manifest::check_image(&files).map_err(|why| invalid(why.0))?;
     Ok(files)
+}
+
+/// Each part's own files under `robots/lamp/overrides/<part>/rootfs`, in
+/// [`PARTS`]' order, named by the part: never the variant's files again,
+/// so a lamp with no part is given exactly what [`from_tree`] gives it.
+/// Each SHA-256 must be among those `parts` lists for it.
+pub fn parts_from_tree(lamp: &Path, parts: &Shipped) -> io::Result<Vec<ImageFile>> {
+    let mut files = Vec::new();
+    for part in PARTS {
+        let own = lamp.join("overrides").join(part).join("rootfs");
+        for path in manifest::IMAGE_FILES {
+            files.extend(listed_file(
+                &own.join(path.trim_start_matches('/')),
+                path,
+                part,
+                parts,
+            )?);
+        }
+    }
+    manifest::check_image(&files).map_err(|why| invalid(why.0))?;
+    Ok(files)
+}
+
+fn invalid(why: String) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, why)
+}
+
+/// The file at `at` as `owner`'s (a variant or a part) image file at
+/// `path`, if there is one, once `shipped` lists its SHA-256 for it.
+fn listed_file(
+    at: &Path,
+    path: &str,
+    owner: &str,
+    shipped: &Shipped,
+) -> io::Result<Option<ImageFile>> {
+    let bytes = match fs::read(at) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let text =
+        String::from_utf8(bytes).map_err(|_| invalid(format!("{} is not text", at.display())))?;
+    let sha256 = manifest::sha256_hex(text.as_bytes());
+    let listed = shipped
+        .get(owner)
+        .and_then(|paths| paths.get(path))
+        .cloned()
+        .unwrap_or_default();
+    if !listed.contains(&sha256) {
+        return Err(invalid(format!(
+            "{path} of {owner} is {sha256}, which deploy/image/{} does not list",
+            if is_part(owner) {
+                "parts.json"
+            } else {
+                "shipped.json"
+            }
+        )));
+    }
+    Ok(Some(ImageFile {
+        variant: owner.to_owned(),
+        path: path.to_owned(),
+        text,
+        sha256,
+        shipped: listed,
+    }))
 }
 
 /// [`Shipped`] from its text.
@@ -212,6 +319,27 @@ pub fn shipped_from(text: &str) -> io::Result<Shipped> {
     serde_json::from_str::<File>(text)
         .map(|file| file.variants)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
+/// `deploy/image/parts.json` as this program was built with it: each
+/// part's SHA-256s, apart from `shipped.json`, which the rename's replay
+/// pins (`os/tools/rename_records.py`).
+pub const PARTS_SHIPPED: &str = include_str!("../../../deploy/image/parts.json");
+
+/// The parts' [`Shipped`] from `parts.json`'s text: a name not one of
+/// [`PARTS`] is refused.
+pub fn parts_from(text: &str) -> io::Result<Shipped> {
+    #[derive(Deserialize)]
+    struct File {
+        parts: Shipped,
+    }
+    let parts = serde_json::from_str::<File>(text)
+        .map(|file| file.parts)
+        .map_err(|error| invalid(error.to_string()))?;
+    if let Some(name) = parts.keys().find(|name| !is_part(name)) {
+        return Err(invalid(format!("{name:?} is not one of the parts")));
+    }
+    Ok(parts)
 }
 
 #[cfg(test)]
@@ -350,6 +478,147 @@ mod tests {
         assert_eq!(variant(folder.path()).unwrap(), None);
     }
 
+    fn parts() -> Shipped {
+        parts_from(PARTS_SHIPPED).unwrap()
+    }
+
+    /// #12862: a lamp with no part (every v1 and Lite lamp today) is given
+    /// byte for byte what it is given without parts: a part's folder
+    /// changes no variant's files, and no part laid over is none at all.
+    #[test]
+    fn a_lamp_with_no_part_gets_its_variants_files_byte_for_byte() {
+        let Some(tree) = tree() else { return };
+        let files = from_tree(&tree, &shipped()).unwrap();
+        assert!(!files.iter().any(|file| is_part(&file.variant)));
+        // The same tree with every part's folder taken away.
+        let bare = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(tree.join("rootfs"), bare.path().join("rootfs")).unwrap();
+        fs::create_dir(bare.path().join("overrides")).unwrap();
+        for entry in fs::read_dir(tree.join("overrides")).unwrap() {
+            let entry = entry.unwrap();
+            if !is_part(&entry.file_name().to_string_lossy()) {
+                std::os::unix::fs::symlink(
+                    entry.path(),
+                    bare.path().join("overrides").join(entry.file_name()),
+                )
+                .unwrap();
+            }
+        }
+        assert_eq!(from_tree(bare.path(), &shipped()).unwrap(), files);
+        let mut image = files.clone();
+        image.extend(parts_from_tree(&tree, &parts()).unwrap());
+        for variant in shipped().keys() {
+            assert_eq!(
+                for_parts(&image, variant, &[]),
+                for_variant(&files, variant),
+                "{variant}"
+            );
+        }
+    }
+
+    /// The kit's `zz-hatv2.conf` as `hatv2-setup.sh` writes it (since
+    /// f3604bfb5b, 10 Dec; hw-first/kit-hat-v2), for its audio variant and
+    /// its gpiod.
+    fn kit_amp_drop_in(audio: &str, stand_in: bool) -> String {
+        let pylib = "/usr/local/lib/lamp-hatv2/py";
+        let (gpiod, path) = if stand_in {
+            (
+                format!("the kit's stand-in, {pylib}/gpiod.py"),
+                format!("Environment=PYTHONPATH={pylib}\n"),
+            )
+        } else {
+            ("python3-libgpiod".to_owned(), String::new())
+        };
+        let cards = if audio == "basic" {
+            "Lite,lamp_dac"
+        } else {
+            "Lite"
+        };
+        format!(
+            "# hatv2-setup.sh ({audio} audio, gpiod: {gpiod})\n[Service]\n{path}Environment=LAMP_AMP_CARDS={cards}\n"
+        )
+    }
+
+    /// #12862 step 1: the HAT v2 part carries lamp-amp-auto's drop-in, the
+    /// kit's own bytes for a Basic lamp with the gpiod stand-in (lamp-bde1,
+    /// c8019834658), which also serve a ReSpeaker lamp and one with
+    /// python3-libgpiod. Every way the kit wrote it is the part's, so a
+    /// kit's file is replaced and never kept as the lamp's own.
+    #[test]
+    fn the_hat_v2_part_carries_the_amp_drop_in_over_any_variant() {
+        let Some(tree) = tree() else { return };
+        const AMP: &str = "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf";
+        let own = parts_from_tree(&tree, &parts()).unwrap();
+        assert_eq!(
+            own.iter()
+                .map(|file| (file.variant.as_str(), file.path.as_str()))
+                .collect::<Vec<_>>(),
+            [("hat-v2", AMP)]
+        );
+        assert_eq!(own[0].text, kit_amp_drop_in("basic", true));
+        for audio in ["basic", "respeaker"] {
+            for stand_in in [true, false] {
+                let sha = manifest::sha256_hex(kit_amp_drop_in(audio, stand_in).as_bytes());
+                assert!(own[0].shipped.contains(&sha), "{audio} {stand_in}");
+            }
+        }
+        let mut image = from_tree(&tree, &shipped()).unwrap();
+        image.extend(own.clone());
+        manifest::check_image(&image).unwrap();
+        let hat = ["hat-v2".to_owned()];
+        for variant in shipped().keys() {
+            let (base, base_shipped) = for_variant(&image, variant);
+            let (with, with_shipped) = for_parts(&image, variant, &hat);
+            assert_eq!(with[..base.len()], base[..], "{variant}");
+            assert_eq!(with[base.len()..], [own[0].setting()], "{variant}");
+            assert_eq!(with_shipped.get(AMP), Some(&own[0].shipped));
+            assert!(
+                base_shipped
+                    .iter()
+                    .all(|(path, shas)| with_shipped[path] == *shas)
+            );
+        }
+        // A name not a part, or a part twice, lays nothing more.
+        let odd = [
+            "hat-v2".to_owned(),
+            "hat-v2".to_owned(),
+            "hat-v3".to_owned(),
+        ];
+        assert_eq!(
+            for_parts(&image, STANDARD, &odd),
+            for_parts(&image, STANDARD, &hat)
+        );
+    }
+
+    #[test]
+    fn a_part_is_never_a_variant_and_its_files_must_be_listed() {
+        let folder = tempfile::tempdir().unwrap();
+        let at = folder.path().join(PROFILE.trim_start_matches('/'));
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        for part in PARTS {
+            fs::write(&at, format!("{part}\n")).unwrap();
+            assert_eq!(variant(folder.path()).unwrap(), None, "{part}");
+            assert!(!shipped().contains_key(part), "{part}");
+        }
+        let error = parts_from(r#"{"parts": {"pro": {}}}"#).unwrap_err();
+        assert!(
+            error.to_string().contains("not one of the parts"),
+            "{error}"
+        );
+        let Some(tree) = tree() else { return };
+        let mut parts = parts();
+        parts
+            .get_mut("hat-v2")
+            .unwrap()
+            .values_mut()
+            .for_each(Vec::clear);
+        let error = parts_from_tree(&tree, &parts).unwrap_err();
+        assert!(
+            error.to_string().contains("parts.json does not list"),
+            "{error}"
+        );
+    }
+
     /// The first builder on #1680, 19:48: an update never restarts or
     /// signals journald.
     #[test]
@@ -407,5 +676,54 @@ mod tests {
         assert!(commands(&[ASOUND]).is_empty());
         assert_eq!(restarts(ASOUND), Some("pai-voice.service"));
         assert_eq!(restarts("/etc/udev/rules.d/99-lamp-device.rules"), None);
+    }
+
+    /// A part once recorded stays (#12862): a later look that finds
+    /// nothing, or only the other part, never takes it away.
+    #[test]
+    fn a_recorded_part_stays_and_parts_keep_their_order() {
+        let names = |list: &[&str]| list.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+        for (recorded, found, kept) in [
+            (&[][..], &[][..], &[][..]),
+            (&[], &["body-v2", "hat-v2"], &["hat-v2", "body-v2"]),
+            (&["hat-v2"], &[], &["hat-v2"]),
+            (&["body-v2"], &["hat-v2"], &["hat-v2", "body-v2"]),
+            (&["hat-v2", "hat-v2"], &["hat-v2"], &["hat-v2"]),
+            (&["pro"], &["hat-v3"], &[]),
+        ] {
+            assert_eq!(
+                kept_parts(&names(recorded), &names(found), &[]),
+                names(kept),
+                "{recorded:?} {found:?}"
+            );
+        }
+    }
+
+    /// hat-v2's amp drop-in tries the kit's amp unit again once systemd has
+    /// reloaded; a lamp without the unit is left as it is.
+    #[test]
+    fn the_amp_drop_in_tries_the_amp_unit_again_after_the_reload() {
+        let path = "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf";
+        assert!(manifest::IMAGE_FILES.contains(&path));
+        let commands: Vec<(String, bool)> = after(&[path.to_owned()])
+            .into_iter()
+            .map(|(command, only_said)| (command.join(" "), only_said))
+            .collect();
+        assert_eq!(
+            commands,
+            [
+                ("systemctl daemon-reload".to_owned(), false),
+                (
+                    "systemctl try-restart lamp-amp-auto.service".to_owned(),
+                    true
+                ),
+            ]
+        );
+        let other = after(&["/etc/systemd/system/pai-cmedia-speaker.service".to_owned()]);
+        assert!(
+            !other
+                .iter()
+                .any(|(command, _)| command.contains(&"try-restart".to_owned()))
+        );
     }
 }

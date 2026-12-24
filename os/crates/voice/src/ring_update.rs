@@ -506,6 +506,8 @@ mod tests {
 
     fn status(now: &str, last: Option<(&str, Option<u64>)>) -> UpdateStatus {
         UpdateStatus {
+            updater: None,
+            hardware: None,
             running: Some(build(812)),
             now: now.into(),
             last: last.map(|(outcome, started)| UpdateResult {
@@ -514,6 +516,7 @@ mod tests {
                 sequence: Some(813),
                 at_unix_ms: END,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: started,
             }),
             harness: None,

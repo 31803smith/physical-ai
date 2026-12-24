@@ -30,7 +30,7 @@ class Gate(unittest.TestCase):
         self.commit = "a" * 40
         self.manifest = dict(channel="lamp-voice", sequence=90001, commit=self.commit,
                              files_url=f"https://github.com/{P.REPO}/releases/download/{self.tag}/",
-                             min_updater=18, rollout_bps=1000, files=[{"name": "lamp-update"}],
+                             min_updater=20, rollout_bps=1000, files=[{"name": "lamp-update"}],
                              units=[{}], settings=[{}])
         self.inputs = dict(sequence="90001", build_run="42", expires_at="1100",
                            gate_ids=P.R["gate_id"]("lamp-1234"))
@@ -267,6 +267,30 @@ class Gate(unittest.TestCase):
         self.assertEqual(len(self.uploads), 2)
         self.assertEqual(sorted(a["name"] for a in self.release["assets"]), ["lampos-rollout-r1.json", P.ASSET])
 
+    def test_a_level_18_build_only_renews_the_lamps_it_already_admits(self):
+        self.renews(18)
+
+    def test_a_level_19_build_only_renews_the_lamps_it_already_admits(self):
+        self.renews(19)
+
+    def renews(self, level):
+        self.dispatch()
+        self.manifest["min_updater"] = level
+        self.seal()
+        # The live grant, signed for these bytes while the build could still take a first one.
+        fields = json.loads(base64.b64decode(json.loads(self.uploads[0])["authorization"]))
+        fields.update(github_envelope_sha256=self.inputs["digest"], cdn_envelope_sha256=self.inputs["digest"])
+        self.release["assets"][0]["body"] = P.R["grant"](
+            self.public, lambda b: P.sign(self.key, self.public, b), **fields)
+        self.routes["actions/runs/7"] = dict(created_at="1970-01-01T00:18:20Z")
+        self.now = 1150
+        self.inputs["expires_at"] = "1300"
+        more = ",".join([self.inputs["gate_ids"], P.R["gate_id"]("lamp-0c89")])
+        with patch.dict(self.inputs, gate_ids=more), self.assertRaisesRegex(ValueError, "wrong signed build policy"):
+            self.dispatch()
+        self.dispatch()
+        self.assertEqual(json.loads(base64.b64decode(json.loads(self.uploads[1])["authorization"]))["revision"], 2)
+
     def test_a_live_grant_for_another_build_or_key_is_never_replaced(self):
         self.dispatch()
         live = json.loads(self.uploads[0])
@@ -334,7 +358,7 @@ class Gate(unittest.TestCase):
 
     def test_signed_wrong_policy_and_mismatched_key(self):
         for change in (dict(sequence=21525), dict(channel="stable"), dict(files=[]),
-                       dict(files_url="https://example.org/"), dict(min_updater=17), dict(rollout_bps=10000)):
+                       dict(files_url="https://example.org/"), dict(min_updater=19), dict(rollout_bps=10000)):
             with patch.dict(self.manifest, change), self.assertRaises(ValueError):
                 self.seal()
                 self.dispatch()

@@ -62,6 +62,9 @@ fn a_signed_pause_after_download_blocks_the_switch() {
     );
     assert_eq!(lamp.phases.last(), Some(&"switching"));
     assert_eq!(fs::read(&path).unwrap(), before);
+    let end = pai_update::status::last_in_records(&lamp.records()).unwrap();
+    assert_eq!(end.reason.as_deref(), Some("switching"));
+    assert_eq!(end.detail.as_deref(), Some("rollout_wave"));
 }
 
 #[test]

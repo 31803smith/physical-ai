@@ -30,11 +30,13 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 
 - Coach a home gym session with Lamp or Reachy Mini: `pai env open my-home-gym`.
   Variation 6 has two people lifting at once.
+- `pai env submit` ends with your run's link, not its score. Watch the run on the site for about a minute, signed in, and the site shows its score. The next run in that environment can start then. Practice has no limit.
+- FILAMENT's official run is three nights, scored on their average.
 
 ## 0.1.113rc14 · release candidate 14
 
 - Tell a bedtime story with real shadows: `pai env open shadow-story`.
-- `pai env submit environments/my-room` sends an environment you made to the site, which checks that it is valid and draws. Only you can see it until the site's team approves it. Then anyone can open it with `pai env open my-room --trust` and submit a program, which is scored by the environment's goals.
+- `pai env submit environments/my-room` sends an environment you made to the site, which checks that it is valid and draws. Only you can see it until the site's team approves it. Then anyone can open it with `pai env open my-room --trust` and submit a program for a score out of 100.
 
 ## 0.1.113rc13 · release candidate 13
 

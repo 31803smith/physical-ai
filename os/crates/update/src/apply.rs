@@ -135,6 +135,13 @@ pub enum Op {
     Apply,
     /// What the apply of that build wrote put back.
     Back,
+    /// No setting: only [`host_steps`], by the writer of the build the
+    /// lamp now runs. The round that switched the lamp to a build ran the
+    /// writer it had, so the first round of the new build's own updater
+    /// asks this of its writer (#12860, R15a on lamp-bde1). A writer older
+    /// than this op reads no request, so only a writer of the round's own
+    /// build is asked.
+    Host,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +158,12 @@ pub struct Request {
     /// than this field ignores it and writes no image file.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub image_journal: bool,
+    /// The lamp's hardware parts (crate::image::PARTS, `State::parts`):
+    /// their image files are written over the variant's. None: the
+    /// variant's alone, as before the field. A writer older than this field
+    /// ignores it and writes the variant's alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<String>,
 }
 
 /// One file as it was before an apply wrote it.
@@ -543,11 +556,12 @@ pub fn stage(
     envelope: Option<&[u8]>,
     image: bool,
 ) -> io::Result<()> {
-    stage_journal(records, op, sequence, envelope, image, false)
+    stage_journal(records, op, sequence, envelope, image, false, &[])
 }
 
 /// [`stage`], and with `journal` the image's journal files alone are asked
-/// for (`image` off).
+/// for (`image` off); with `parts`, those parts' image files over the
+/// variant's ([`Request::parts`]).
 pub fn stage_journal(
     records: &Path,
     op: Op,
@@ -555,6 +569,7 @@ pub fn stage_journal(
     envelope: Option<&[u8]>,
     image: bool,
     journal: bool,
+    parts: &[String],
 ) -> io::Result<()> {
     let folder = folder(records);
     fs::DirBuilder::new()
@@ -573,6 +588,7 @@ pub fn stage_journal(
             sequence,
             image,
             image_journal: journal,
+            parts: parts.to_vec(),
         },
     )
 }
@@ -738,20 +754,126 @@ pub fn run(
     match request.op {
         Op::Apply => {
             apply(root, &folder, records, key, &request, &mut guarded, say)?;
-            // Once no return can run, the old settings names lead to the
-            // new ones (Names goal 3, the PM's ruling, #9961 c7860464150):
-            // here, as only this writer may write /etc; the round's
-            // sandbox can't (tests-9674 on lamp-dbda, c7861888364).
-            if crate::migration::job::return_gone_at(records, key) {
-                for line in crate::migration::settings_links::forward(root) {
-                    say(&line);
-                }
-            }
+            let gone = crate::migration::job::return_gone_at(records, key);
+            host_steps(root, gone, &mut guarded, say);
             Ok(())
         }
         Op::Back => back(root, &folder, request.sequence, &mut guarded, say),
+        Op::Host => {
+            let gone = crate::migration::job::return_gone_at(records, key);
+            host_steps(root, gone, &mut guarded, say);
+            write_json(
+                &folder.join(DONE),
+                &Done {
+                    version: VERSION,
+                    op: Op::Host,
+                    sequence: request.sequence,
+                    records: BTreeMap::new(),
+                },
+            )
+            .map_err(|error| format!("{DONE}: {error}"))
+        }
     }
 }
+
+/// What this writer does to the lamp itself once no return can run, as
+/// only it may write /etc; the round's sandbox can't (tests-9674 on
+/// lamp-dbda, c7861888364): the old settings names lead to the new ones
+/// (Names goal 3, the PM's ruling, #9961 c7860464150), HAT v2's amp
+/// drop-in comes back, and a body v2 lamp gets its low stand: with
+/// `return_gone` (`job::return_gone_at`) only. Each does nothing when done
+/// already, so it runs after every apply and on
+/// [`Op::Host`]. A step's failure is only said.
+fn host_steps(
+    root: &Path,
+    return_gone: bool,
+    command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
+    say: &mut dyn FnMut(&str),
+) {
+    if return_gone {
+        for line in crate::migration::settings_links::forward(root) {
+            say(&line);
+        }
+        amp_drop_in(root, command, say);
+        low_stand(root, command, say);
+    }
+}
+
+/// A body v2 lamp the factory tested, still on the v1 stand, gets the low
+/// stand in its `lamp.env` and pai-body restarts on it (#12860,
+/// `body_v2::give_low_stand`). Only once no return can run; a failure is
+/// only said, and the next round tries again.
+fn low_stand(
+    root: &Path,
+    command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
+    say: &mut dyn FnMut(&str),
+) {
+    use crate::migration::host::body_v2;
+    let pending = match body_v2::give_low_stand(root) {
+        Ok(None) => return,
+        Ok(Some(pending)) => pending,
+        Err(why) => return say(&format!("lamp body v2: the low stand not written: {why}")),
+    };
+    // A pending one from a round cut off: the body has started on it since
+    // (that boot), so one read of its journal is enough.
+    let looks = if pending.new {
+        say(&format!(
+            "lamp body v2: the low stand and --body v2 written into {}, the old kept as {}",
+            body_v2::NEW_ENV,
+            body_v2::BEFORE_LOW_STAND
+        ));
+        if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
+            say(&format!("systemctl try-restart pai-body.service: {why}"));
+        }
+        LOW_STAND_LOOKS
+    } else {
+        1
+    };
+    let since = format!("@{}", pending.since);
+    // The body refuses, at its start, a stand its pitch servo's stored
+    // limits do not hold (`stand_floor`'s "stand pitch ... is" lines, in its
+    // exit report). `journalctl -g` exits 0 on a match and 1 on none
+    // (systemd 252, the image's, read on lamp-bde1 and lamp-361f).
+    let refused = (0..looks).any(|_| {
+        std::thread::sleep(LOW_STAND_LOOK_EVERY);
+        command(&[
+            "journalctl",
+            "-u",
+            "pai-body.service",
+            "--since",
+            &since,
+            "-o",
+            "cat",
+            "-q",
+            "-g",
+            "stand pitch [0-9]+ is (under the head|outside its head pitch servo)",
+        ])
+        .is_ok()
+    });
+    if let Err(why) = body_v2::settle(root, refused, &pending.was) {
+        return say(&format!(
+            "lamp body v2: the low stand's start not settled: {why}"
+        ));
+    }
+    if refused {
+        say(&format!(
+            "lamp body v2: pai-body refused the low stand; {} put back, never lowered again ({})",
+            body_v2::NEW_ENV,
+            body_v2::LOW_STAND_REFUSED
+        ));
+        if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
+            say(&format!("systemctl try-restart pai-body.service: {why}"));
+        }
+    }
+}
+
+/// How long [`low_stand`] reads pai-body's journal for a refused stand, well
+/// inside lamp-update-apply's 60 s: the body checks its stand at its start.
+#[cfg(not(test))]
+const LOW_STAND_LOOK_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+#[cfg(test)]
+const LOW_STAND_LOOK_EVERY: std::time::Duration = std::time::Duration::ZERO;
+const LOW_STAND_LOOKS: usize = 8;
 
 /// `systemd-tmpfiles --create` of the product's tmpfiles.
 fn tmpfiles(
@@ -759,6 +881,49 @@ fn tmpfiles(
     command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
 ) -> Result<(), String> {
     command(&["systemd-tmpfiles", "--create", tmp_path(renamed)])
+}
+
+const AMP_DROP_IN: &str = "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf";
+
+/// A HAT v2 lamp already renamed had `lamp-amp-auto`'s `zz-hatv2.conf`
+/// parked as `.before-pai` (hw-first c8019834658): copied back when the live
+/// file is gone and the backup is a plain 0644 file owned as the root is, the backup
+/// kept. Only after no return can run: a return gives `.before-pai` files
+/// back by digest. A failure is only said.
+fn amp_drop_in(
+    root: &Path,
+    command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
+    say: &mut dyn FnMut(&str),
+) {
+    use std::os::unix::fs::MetadataExt;
+    let live = on_root(root, AMP_DROP_IN);
+    let parked = on_root(root, &format!("{AMP_DROP_IN}.before-pai"));
+    if fs::symlink_metadata(&live).is_ok() {
+        return;
+    }
+    let plain = fs::symlink_metadata(&parked).is_ok_and(|m| {
+        m.is_file()
+            && m.mode() & 0o7777 == 0o644
+            && fs::symlink_metadata(root).is_ok_and(|r| r.uid() == m.uid())
+    });
+    if !plain {
+        return;
+    }
+    let result = fs::read(&parked)
+        .and_then(|bytes| write_whole(&live, &bytes, 0o644))
+        .map_err(|e| format!("{AMP_DROP_IN}: {e}"));
+    if let Err(why) = result {
+        say(&why);
+        return;
+    }
+    for parts in [
+        &["systemctl", "daemon-reload"][..],
+        &["systemctl", "try-restart", "lamp-amp-auto.service"][..],
+    ] {
+        if let Err(why) = command(parts) {
+            say(&format!("{}: {why}", parts.join(" ")));
+        }
+    }
 }
 
 /// What the image's files written or put back need: each command run, one
@@ -885,7 +1050,8 @@ fn apply(
     if (request.image || request.image_journal) && !signed.image.is_empty() {
         match image::variant(root).map_err(|error| format!("{}: {error}", image::PROFILE))? {
             Some(variant) => {
-                let (mut files, shipped) = image::for_variant(&signed.image, &variant);
+                let (mut files, shipped) =
+                    image::for_parts(&signed.image, &variant, &request.parts);
                 // With `image` off, the journal's files alone (#7254).
                 if !request.image {
                     files.retain(|file| manifest::journal_file(&file.path));
@@ -1215,7 +1381,117 @@ fn put(root: &Path, path: &str, bytes: &[u8], mode: u32) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The body's refusal of the low stand in its journal puts lamp.env
+    /// back; with none the low stand stays (#12860, Reviewer-lead P2).
+    #[test]
+    fn a_low_stand_the_body_refuses_is_put_back() {
+        use crate::migration::host::body_v2::{self, tests as v2};
+        for refused in [true, false] {
+            let before = v2::lamp_env_with(v2::POSES_V1_BDE1);
+            let (_tmp, root) = v2::low_root(Some(v2::FACTORY_V2), Some(&before));
+            let mut ran = Vec::new();
+            let mut command = |parts: &[&str]| {
+                ran.push(parts[0].to_owned());
+                if parts[0] == "journalctl" && !refused {
+                    Err("no entries".to_owned())
+                } else {
+                    Ok(())
+                }
+            };
+            low_stand(&root, &mut command, &mut |_| {});
+            let live = std::fs::read_to_string(root.join(&body_v2::NEW_ENV[1..])).unwrap();
+            assert_eq!(live == before, refused);
+            assert_eq!(
+                root.join(&body_v2::LOW_STAND_REFUSED[1..]).is_file(),
+                refused
+            );
+            let restarts = ran.iter().filter(|c| *c == "systemctl").count();
+            assert_eq!(restarts, if refused { 2 } else { 1 });
+            assert!(!root.join(&body_v2::LOW_STAND_PENDING[1..]).exists());
+        }
+    }
+
+    /// The host steps run on `Op::Host` with no setting and leave a
+    /// receipt for it; before the return is gone they do nothing (#12860,
+    /// R15a on lamp-bde1: the switch round's apply ran the old writer).
+    #[test]
+    fn the_host_steps_alone_give_the_low_stand_once_the_return_is_gone() {
+        use crate::migration::host::body_v2::{self, tests as v2};
+        let before = v2::lamp_env_with(v2::POSES_V1_BDE1);
+        let (_tmp, root) = v2::low_root(Some(v2::FACTORY_V2), Some(&before));
+        let live = || std::fs::read_to_string(root.join(&body_v2::NEW_ENV[1..])).unwrap();
+        let mut ran = Vec::new();
+        let mut command = |parts: &[&str]| {
+            ran.push(parts[0].to_owned());
+            if parts[0] == "journalctl" {
+                Err("no entries".to_owned())
+            } else {
+                Ok(())
+            }
+        };
+        host_steps(&root, false, &mut command, &mut |_| {});
+        assert_eq!(live(), before);
+        host_steps(&root, true, &mut command, &mut |_| {});
+        assert_ne!(live(), before);
+        assert!(ran.iter().any(|c| c == "systemctl"));
+        // `lamp-update-back apply` on a staged `Op::Host`: no envelope, a
+        // receipt for that op and build, no setting recorded.
+        let records = root.join("var/lib/lamp-update");
+        stage(&records, Op::Host, 7, None, false).unwrap();
+        run(&root, &records, &[0; 32], &mut |_| Ok(()), &mut |_| {}).unwrap();
+        let mut state = State::default();
+        assert!(merge_for(&records, &mut state, Op::Host, 7).unwrap());
+        assert!(state.settings.is_empty());
+    }
     use ring::{rand::SystemRandom, signature::Ed25519KeyPair, signature::KeyPair};
+
+    #[test]
+    fn amp_drop_in_is_copied_back_once_and_only_when_safe() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let live = on_root(root, AMP_DROP_IN);
+        let parked = on_root(root, &format!("{AMP_DROP_IN}.before-pai"));
+        fs::create_dir_all(live.parent().unwrap()).unwrap();
+        let run = |ran: &mut Vec<String>| {
+            amp_drop_in(
+                root,
+                &mut |p: &[&str]| {
+                    ran.push(p.join(" "));
+                    Ok(())
+                },
+                &mut |_| {},
+            )
+        };
+        let mut ran = vec![];
+        run(&mut ran); // no backup
+        assert!(ran.is_empty() && !live.exists());
+        fs::write(&parked, "[Service]\nEnvironment=X=1\n").unwrap();
+        fs::set_permissions(&parked, fs::Permissions::from_mode(0o600)).unwrap();
+        run(&mut ran); // odd mode
+        assert!(ran.is_empty() && !live.exists());
+        fs::set_permissions(&parked, fs::Permissions::from_mode(0o644)).unwrap();
+        run(&mut ran);
+        assert_eq!(fs::read(&live).unwrap(), fs::read(&parked).unwrap());
+        assert_eq!(
+            fs::metadata(&live).unwrap().permissions().mode() & 0o7777,
+            0o644
+        );
+        assert!(parked.exists());
+        assert_eq!(
+            ran,
+            [
+                "systemctl daemon-reload",
+                "systemctl try-restart lamp-amp-auto.service"
+            ]
+        );
+        run(&mut ran); // live there: nothing more
+        assert_eq!(ran.len(), 2);
+        fs::write(&live, "mine").unwrap();
+        run(&mut ran);
+        assert_eq!(fs::read_to_string(&live).unwrap(), "mine");
+    }
 
     const EXPRESSION: &str = "/etc/lampOS/expression/expression.json";
     const CONTROLS: &str = "/etc/lampOS/controls/controls.json";
@@ -1235,6 +1511,8 @@ mod tests {
         image: bool,
         /// The request asks for the image's journal files alone.
         journal: bool,
+        /// The request's hardware parts.
+        parts: Vec<String>,
         /// A command that fails, by its start.
         failing: Option<String>,
     }
@@ -1256,6 +1534,7 @@ mod tests {
                 commands: Vec::new(),
                 image: false,
                 journal: false,
+                parts: Vec::new(),
                 failing: None,
             }
         }
@@ -1352,6 +1631,7 @@ mod tests {
                 envelope,
                 self.image,
                 self.journal,
+                &self.parts,
             )
             .unwrap();
             let key: [u8; 32] = self.key.public_key().as_ref().try_into().unwrap();
@@ -2219,6 +2499,7 @@ mod tests {
             sequence: 2,
             image: false,
             image_journal: true,
+            parts: Vec::new(),
         })
         .unwrap();
         assert!(!serde_json::from_slice::<Earlier>(&json).unwrap().image);
@@ -2387,6 +2668,79 @@ mod tests {
         assert_eq!(lamp.read(SPEAKER).as_deref(), Some("speaker 9, remain"));
         assert_eq!(lamp.read(ASOUND).as_deref(), Some("asound 1"));
         assert!(!lamp.records.join(FOLDER).join(BACK).exists());
+    }
+
+    const AMP_DROP_IN: &str = "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf";
+
+    /// A HAT v2 lamp's apply (#12862): the variant's file, and hat-v2's
+    /// drop-in over the kit's when the request names the part. Without a
+    /// part, the request is staged as before the field and the kit's file
+    /// is never touched.
+    fn parts_run(parts: &[&str]) -> Lamp {
+        let mut lamp = Lamp::new();
+        lamp.image = true;
+        lamp.parts = parts.iter().map(|p| (*p).to_owned()).collect();
+        lamp.installed(&[]);
+        lamp.write(ASOUND, "asound 1");
+        lamp.write(AMP_DROP_IN, "amp of the kit");
+        let image = vec![
+            image_file("standard", ASOUND, "asound 2", &["asound 1"]),
+            image_file("hat-v2", AMP_DROP_IN, "amp 2", &["amp of the kit"]),
+        ];
+        let envelope = lamp.product_envelope(2, Vec::new(), image);
+        lamp.run(Op::Apply, 2, Some(&envelope)).unwrap();
+        lamp
+    }
+
+    #[test]
+    fn with_no_part_the_variants_files_alone_are_written_as_before() {
+        let lamp = parts_run(&[]);
+        assert_eq!(lamp.read(ASOUND).as_deref(), Some("asound 2"));
+        assert_eq!(lamp.read(AMP_DROP_IN).as_deref(), Some("amp of the kit"));
+        assert!(!lamp.commands.iter().any(|c| c.contains("lamp-amp-auto")));
+        let records = tempfile::tempdir().unwrap();
+        stage_journal(records.path(), Op::Apply, 2, None, true, false, &[]).unwrap();
+        let staged = fs::read(folder(records.path()).join(REQUEST)).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&staged).unwrap(),
+            serde_json::json!({"version": VERSION, "op": "apply", "sequence": 2, "image": true})
+        );
+    }
+
+    #[test]
+    fn with_hat_v2_its_drop_in_is_written_over_the_kits_and_put_back() {
+        let mut lamp = parts_run(&["hat-v2"]);
+        assert_eq!(lamp.read(ASOUND).as_deref(), Some("asound 2"));
+        assert_eq!(lamp.read(AMP_DROP_IN).as_deref(), Some("amp 2"));
+        assert!(
+            lamp.commands
+                .iter()
+                .any(|c| c == "systemctl try-restart lamp-amp-auto.service"),
+            "{:?}",
+            lamp.commands
+        );
+        lamp.run(Op::Back, 2, None).unwrap();
+        assert_eq!(lamp.read(AMP_DROP_IN).as_deref(), Some("amp of the kit"));
+        assert_eq!(lamp.read(ASOUND).as_deref(), Some("asound 1"));
+    }
+
+    #[test]
+    fn a_request_with_parts_reads_back_and_one_without_reads_as_none() {
+        let request = Request {
+            version: VERSION,
+            op: Op::Apply,
+            sequence: 2,
+            image: true,
+            image_journal: false,
+            parts: vec!["hat-v2".into()],
+        };
+        let json = serde_json::to_string(&request).unwrap();
+        assert!(json.contains(r#""parts":["hat-v2"]"#), "{json}");
+        assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), request);
+        let earlier: Request =
+            serde_json::from_str(r#"{"version":1,"op":"apply","sequence":2,"image":true}"#)
+                .unwrap();
+        assert!(earlier.parts.is_empty());
     }
 
     /// The first builder on #1680, 19:48: an apply and its put-back of
