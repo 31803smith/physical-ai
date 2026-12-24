@@ -448,7 +448,7 @@ behaviour. Remove your deployment with `pai skill rm pep-talk`.
 
 The Store takes a [package with app.json](ship.md) and a `src/` directory.
 For package schema validation, install the check extra with
-`pip install 'physical-ai-sdk[check]==0.1.113rc12'`. Use the same version as your SDK.
+`pip install 'physical-ai-sdk[check]==0.1.113rc14'`. Use the same version as your SDK.
 Run `pai skill check desk-greeter` locally. When ready to send it for review,
 run `pai skill publish desk-greeter`. Publishing packs the folder and asks for
 an emailed code on first use. Keep credentials out of the package.

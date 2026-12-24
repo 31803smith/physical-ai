@@ -54,6 +54,11 @@ README_FILES = ("README.md", "sdk/README.md", "sdk/guide/tutorials/README.md")
 ROS = re.compile(r"\bROS\b")
 VERDICT = re.compile(r"^(?:\s*Pipeline:\s*)?\**\s*(READ-OK|HOLD)\b[^\n]*?\b([0-9a-f]{10,40})\b", re.M)
 BARE_HOLD = re.compile(r"\s*(?:Pipeline:\s*)?\**\s*HOLD\b")
+# The starts the workflow's comment trigger schedules a gate run for (its job's `if`, which has no regex):
+# any whitespace, "Pipeline:", or a verdict word after at most three asterisks and two spaces. A comment
+# that doesn't start so is no verdict, so every verdict the gate reads also re-gated its pull request
+# (Reviewer 1 on #12685: "****HOLD" or "*\tHOLD" counted but started no gate run).
+SCHEDULED = re.compile(r"\s|Pipeline:|\*{0,3} {0,2}(?:READ-OK|HOLD|PM-LIFT|PM-HOLD-STANDS)")
 MARKER = re.compile(r"assignee:(dee/[a-z0-9._-]+)")
 MEMBER = re.compile(r"#(\d{3,6})\s+`([0-9a-f]{7,40})`")
 # The PM's recorded lift of one HOLD, named by its comment id, and its retraction (the PM, #10318 c7643515656):
@@ -168,6 +173,8 @@ def verdicts(pr, notes):
         if note.get("author_association") not in TEAM:
             continue
         body = note.get("body") or ""
+        if not SCHEDULED.match(body):
+            continue   # its comment started no gate run, so it can't be a verdict either
         writer = writer_of(note, body)
         lifted = pm_lift(body)
         if lifted is not None:

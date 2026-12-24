@@ -70,6 +70,7 @@ mod implementation {
     /// never trusted across the change.
     const ATTEMPTS: usize = 4;
     /// The wait before looking again, within [`TOTAL_BUDGET`].
+    #[cfg(target_os = "linux")]
     const SETTLE: Duration = Duration::from_millis(750);
 
     fn refused(message: &'static str) -> io::Error {

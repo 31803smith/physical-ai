@@ -12,7 +12,7 @@ In a [Python 3.10+ virtual environment](guide/python-setup.md), install the [pub
 Use a separate environment if you already have another package named `pai`.
 
 ```sh
-pip install physical-ai-sdk==0.1.113rc12
+pip install physical-ai-sdk==0.1.113rc14
 ```
 
 The grouped commands in this guide require 0.1.113rc10 or later. Earlier releases, including rc9, use the previous commands. To use the named-robot CLI from this checkout, run `python -m pip install -e sdk/python` from the repository root. Run `hash -r` in zsh and verify with `pai robot ls`.
