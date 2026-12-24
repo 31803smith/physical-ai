@@ -42,7 +42,7 @@ Mirror shows the words from `pai say` and offers **Read aloud** in supported bro
 
 ## Use a named robot from Node
 
-Use matching builds of both SDKs from this checkout for these operations.
+These operations need 0.1.113-rc.11 or later and the same version of the Python SDK.
 Node uses the Python CLI for the registry and the Python SDK for local file checks
 and packaging. Set `PAI_PYTHON` to the interpreter with that SDK if needed.
 

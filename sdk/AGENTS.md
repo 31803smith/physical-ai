@@ -3,7 +3,7 @@
 You write Python that drives a desk lamp with a body (five joints), a light ring, a voice,
 senses and two brains. Programs reach it through its bridge (WebSocket, port 8765), from a
 laptop or deployed on the lamp. The published examples use `physical-ai-sdk` 0.1.113rc14 on
-the simulator. For the new CLI and SDK calls, use matching builds from this checkout.
+the simulator. Use the same version of the Python and JavaScript SDKs.
 The [operations table](reference/commands.md) lists each spelling.
 Use `pai.robot.ls()` to find names and `pai.connect("my-lamp")` for an interactive session.
 Use `pai.connect()` in deployed code so the runner can select the robot.

@@ -38,10 +38,21 @@ Run `pai env submit environments/porch-light --dry-run` to review the files, the
 `pai login` and `pai env submit environments/porch-light`. The site checks the
 files and that the room draws, which can take a few minutes, and says what to fix.
 Then only you can see it, signed in, until the site's team approves it. After that anyone
-can open it, practise in it and submit a program, which is scored by your goals. Its
+can open it, practise in it and submit a program. The site's AI judge scores each run out
+of 100: part for meeting your goals, the rest for how well it plays. Its
 goals and starter are public then. Its examples are never handed out.
 Submit it again to update it: everyone else keeps the approved version until the new
 one is approved. `pai env submit porch-light --remove` takes it off.
+
+The site plays new environments with the lamp, so keep `lamp` in `robots`. Stay within
+60 files and 20 MB, 12 scenarios including variations, and 10 minutes for all of them together.
+Give every scenario at least one goal. To say more on the environment's page, add these
+optional lines to a scenario in `challenge.json`:
+
+```json
+"goal": "Make a tired guest feel expected.",
+"happens": [["Maya walks in.", "It is late."], ["She rings the bell.", "That is your moment."]]
+```
 
 ### Verify the room in a browser
 
