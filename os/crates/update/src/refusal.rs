@@ -25,6 +25,7 @@ const NAMES: &[(&str, &[&str])] = &[
         ],
     ),
     ("updater_too_old", &[" needs updater "]),
+    ("hat_unsure", &["cannot tell a HAT v1 board from a v2"]),
     ("hatv2_hold", &["HAT v2"]),
     ("rollout_no_grant", &["waiting for a signed rollout grant"]),
     ("rollout_wave", &["waiting for this lamp's rollout wave"]),
@@ -432,6 +433,11 @@ mod tests {
             (
                 "HAT v2 reset kit present; rename held for its handoff",
                 "hatv2_hold",
+            ),
+            ("HAT v2 board; rename held", "hatv2_hold"),
+            (
+                "cannot tell a HAT v1 board from a v2; rename held: the pin is busy",
+                "hat_unsure",
             ),
             (
                 "first product rename requires the migration job",

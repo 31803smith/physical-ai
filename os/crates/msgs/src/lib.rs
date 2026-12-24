@@ -2587,11 +2587,12 @@ impl UpdateResult {
 
     /// The names `detail` may be; what each means is in
     /// `docs/updates.md`, "Why a round was refused".
-    pub const DETAILS: [&str; 101] = [
+    pub const DETAILS: [&str; 102] = [
         "job_start",
         "local_override",
         "needs_migration",
         "updater_too_old",
+        "hat_unsure",
         "hatv2_hold",
         "rollout_no_grant",
         "rollout_wave",

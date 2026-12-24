@@ -564,6 +564,7 @@ là `part_unwell` của bản 21233, dù kênh đang đưa bản mới hơn.
 | `local_override` | unit đi kèm có ghi đè cục bộ |
 | `needs_migration` | đổi tên sản phẩm cần tác vụ chuyển đổi, hoặc một tác vụ thủ công đã duyệt |
 | `updater_too_old` | bản dựng cần trình cập nhật mới hơn |
+| `hat_unsure` | đèn không phân biệt được bo mạch HAT v1 hay v2, nên giữ sản phẩm hiện tại |
 | `hatv2_hold` | bo mạch HAT v2 được giữ ở sản phẩm hiện tại |
 | `rollout_no_grant` | không đọc được quyền cập nhật có chữ ký |
 | `rollout_wave` | chưa tới đợt của đèn |

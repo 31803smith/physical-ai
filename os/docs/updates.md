@@ -1851,6 +1851,7 @@ same name before and after the grant reads apart.
 | `local_override` | a local override on a shipped unit |
 | `needs_migration` | the product rename requires the migration job, or a reviewed manual job |
 | `updater_too_old` | the build needs a newer updater |
+| `hat_unsure` | the lamp could not tell a HAT v1 board from a v2, so it keeps its product |
 | `hatv2_hold` | a HAT v2 board keeps its product |
 | `rollout_no_grant` | no signed rollout grant could be read |
 | `rollout_wave` | this lamp's wave has not come |
