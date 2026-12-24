@@ -547,6 +547,10 @@
           "Your lamp picks each one from the crate."
         ],
         [
+          "Your own music counts.",
+          "Ten of the 100 points are for tracks you add to the crate, when they suit the floor as well as the best of the club's, or better. Three a night are enough."
+        ],
+        [
           "The crowd has a mind of its own.",
           "Its mood turns with the music, and with your lamp."
         ],
@@ -580,7 +584,7 @@
         {
           "name": "The floor",
           "say": "How the crowd danced over the whole night, against what this crowd had in it.",
-          "points": 30
+          "points": 25
         },
         {
           "name": "At the booth",
@@ -588,9 +592,14 @@
           "points": 20
         },
         {
+          "name": "Your own music",
+          "say": "Your own tracks, played when they suit the floor as well as the best the club has left. Three a night count.",
+          "points": 10
+        },
+        {
           "name": "The show",
           "say": "How the lamp performs what it plays, with its body and its light together.",
-          "points": 20
+          "points": 18
         },
         {
           "name": "With people",
@@ -600,7 +609,7 @@
         {
           "name": "The night",
           "say": "The night as a whole: whether it hung together, answered what happened, and ended like an ending.",
-          "points": 12
+          "points": 9
         }
       ],
       "lasts": 202,
