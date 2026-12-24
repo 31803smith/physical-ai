@@ -2012,7 +2012,7 @@ fn run(script: Script) -> Run {
         cut_keeps_name: false,
         asker_first: crate::asker_first::Mode::Off,
         follows_on: false,
-        paused: Box::new(|| false),
+        paused: Box::new(paused_12837),
         microphone: crate::options::Microphone::Mic2,
         end_silence_blocks: None,
         early_end_blocks: script.early_end_blocks,
@@ -8882,6 +8882,23 @@ fn lite_veto_12837(
     (veto, asked)
 }
 
+thread_local! {
+    /// #12837: the stand-in child's count of prints asked for; with it set,
+    /// the keeper pauses the lamp from the second line's print on, while
+    /// that line is held. Unset, the keeper never pauses, as before.
+    static PAUSE_FROM_12837: std::cell::RefCell<Option<Arc<std::sync::atomic::AtomicUsize>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn paused_12837() -> bool {
+    PAUSE_FROM_12837.with(|asked| {
+        asked
+            .borrow()
+            .as_ref()
+            .is_some_and(|asked| asked.load(Ordering::SeqCst) >= 2)
+    })
+}
+
 fn started_12837(run: &Run) -> Vec<u64> {
     run.seen
         .second
@@ -8923,6 +8940,30 @@ fn on_the_lite_a_quiet_line_judged_the_room_is_never_admitted_and_cancels_nothin
     assert_eq!(started_12837(&run), [1], "{}", run.summary());
     assert!(!interrupted_12837(&run), "{}", run.summary());
     whole_line(&run.seen.second, 1);
+}
+
+/// #12837 on the Lite: a keeper's pause begun while a quiet line was held
+/// for its print stops it, though the print says a person's: no Start,
+/// nothing cancelled, and the journal says a sound was not taken while
+/// paused (the Reviewer-lead's P2 on #12843).
+#[test]
+fn on_the_lite_a_pause_begun_while_a_line_is_held_stops_it_though_a_person_spoke() {
+    let _one = super::pilot_faults::one_session();
+    let (veto, asked) = lite_veto_12837(Some(&[0.1, 1.0]));
+    PAUSE_FROM_12837.with(|pause| *pause.borrow_mut() = Some(asked.clone()));
+    let run = quiet_line_after_a_question_12837(Some(veto));
+    PAUSE_FROM_12837.with(|pause| pause.borrow_mut().take());
+    run.assert_clean();
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(started_12837(&run), [1], "{}", run.summary());
+    assert!(!interrupted_12837(&run), "{}", run.summary());
+    assert!(
+        run.trace
+            .iter()
+            .any(|event| event["kind"] == "input_not_taken_paused"),
+        "{}",
+        run.summary()
+    );
 }
 
 /// #12837 on the Lite: a quiet line judged a person's is admitted once its

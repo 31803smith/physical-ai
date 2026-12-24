@@ -10179,6 +10179,24 @@ fn conversation_with_gate_inner(
                     // A held line released by the ReSpeaker Lite's veto
                     // (#12837) passed these as it was first decided.
                     let lite_release = lite_released.take();
+                    // All but the keeper's pause, read again at the release
+                    // itself: one begun while the line was held for its
+                    // print stops it as it stops any new sound (the
+                    // Reviewer-lead's P2 on #12843). It is let go as the
+                    // room's is, never admitted.
+                    if lite_release.is_some() && (rig.paused)() {
+                        if lite_end.take().is_none() {
+                            admission.discard_stream_until_end(monotonic_us())?;
+                        }
+                        if !refused_while_paused {
+                            refused_while_paused = true;
+                            record(
+                                trace,
+                                json!({"kind":"input_not_taken_paused","at_us":at_us}),
+                            )?;
+                        }
+                        continue;
+                    }
                     if lite_release.is_none() {
                         if paused {
                             // Paused by the keeper: a new sound takes no turn,
