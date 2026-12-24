@@ -1906,7 +1906,11 @@ ký, mỗi mục gồm `variant`, `path`, `text`, `sha256` và `shipped`.
   giới hạn dưới của servo gật đầu trong mục 5 của `SERVO_CAL=`). Bo mạch đọc
   ra v1, hay bất cứ gì không rõ hoặc không đọc được, là không có part. Part
   được ghi vào `parts` của `state.json`, và đã ghi thì giữ luôn, để một lần
-  đọc không chắc về sau không lấy mất tệp của nó. Lượt cập nhật chuyển chúng
+  đọc không chắc hay không đọc được về sau không lấy mất tệp của nó, trừ một
+  trường hợp: `hat-v2` đã ghi bị bỏ khi bo mạch đọc ra v1
+  (`hardware::Reader::ruled_out`), vì đèn có lần đọc đầu không chắc với
+  `HAT=v2` lúc đó đã được biết là v1. Bo mạch vẫn không chắc hay không có
+  chip thì không bỏ gì, và `body-v2` không bao giờ bị bỏ. Lượt cập nhật chuyển chúng
   cho lamp-update-apply trong trường `parts` của yêu cầu, cạnh `image`. Không
   có part thì `parts` vắng mặt trong yêu cầu lẫn trạng thái, và tệp được ghi
   giống hệt từng byte như trước (`image::for_variant`). lamp-update-apply cũ

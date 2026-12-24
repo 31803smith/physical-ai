@@ -3760,8 +3760,11 @@ path it doesn't know, and ignores a field it doesn't know.
   arm is v2 (`ARM=`, else the head pitch servo's own lower limit in
   `SERVO_CAL=` entry 5). A board read of v1, and anything unknown or
   unread, is no part. They are recorded in `state.json`'s `parts`, and a
-  part once recorded stays, so a later unsure read never takes its files
-  away. The round stages them for lamp-update-apply in the request's
+  part once recorded stays, so a later unsure or unread look never takes
+  its files away, with one exception: a recorded `hat-v2` is dropped once
+  the board reads v1 (`hardware::Reader::ruled_out`), as a lamp whose first
+  look was unsure with `HAT=v2` is then known to be v1. A board that stays
+  unsure or has no chip drops nothing, and `body-v2` is never dropped. The round stages them for lamp-update-apply in the request's
   `parts` beside `image`; the apply writes `image::for_parts` of the
   variant and those parts. With no part, `parts` is left out of the
   request and the state, and the apply writes `image::for_variant`'s

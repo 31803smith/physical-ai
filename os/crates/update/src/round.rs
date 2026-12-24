@@ -2202,7 +2202,8 @@ impl Run<'_, '_> {
     /// The lamp's hardware parts, read only for a build that carries a
     /// part's image files with the image switch on (#12862): those
     /// recorded, and those the hardware reads now
-    /// (crate::hardware::Reader::parts), a new one recorded at once. Any
+    /// (crate::hardware::Reader::parts), a new one recorded at once; a
+    /// recorded `hat-v2` is dropped once the board reads v1. Any
     /// other build: none, and nothing is read.
     fn parts_of(&mut self, state: &mut State, manifest: &Manifest) -> Vec<String> {
         if !self.config.image
@@ -2215,7 +2216,7 @@ impl Run<'_, '_> {
         }
         let mut reader = crate::hardware::Reader::new(&self.config.root);
         reader.look();
-        let parts = image::kept_parts(&state.parts, &reader.parts());
+        let parts = image::kept_parts(&state.parts, &reader.parts(), &reader.ruled_out());
         if parts != state.parts && self.config.apply {
             self.say(&format!("this lamp's hardware parts: {}", parts.join(", ")));
             state.parts.clone_from(&parts);

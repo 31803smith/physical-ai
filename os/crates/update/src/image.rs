@@ -107,11 +107,13 @@ pub fn for_parts(
 /// The parts a lamp has: those recorded, and those `found` now
 /// (crate::hardware::Reader::parts), in [`PARTS`]' order. A part once
 /// recorded stays, so a later unsure or unread look never takes its files
-/// away; a name not one of [`PARTS`] is dropped.
-pub fn kept_parts(recorded: &[String], found: &[String]) -> Vec<String> {
+/// away, unless the look rules it out (crate::hardware::Reader::ruled_out:
+/// `hat-v2` when the board reads v1); a name not one of [`PARTS`] is dropped.
+pub fn kept_parts(recorded: &[String], found: &[String], ruled_out: &[String]) -> Vec<String> {
     PARTS
         .iter()
         .filter(|part| recorded.iter().chain(found).any(|p| p == *part))
+        .filter(|part| !ruled_out.iter().any(|p| p == *part))
         .map(|part| (*part).to_owned())
         .collect()
 }
@@ -690,7 +692,7 @@ mod tests {
             (&["pro"], &["hat-v3"], &[]),
         ] {
             assert_eq!(
-                kept_parts(&names(recorded), &names(found)),
+                kept_parts(&names(recorded), &names(found), &[]),
                 names(kept),
                 "{recorded:?} {found:?}"
             );

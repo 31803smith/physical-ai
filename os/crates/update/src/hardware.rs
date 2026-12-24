@@ -129,6 +129,16 @@ impl Reader {
         self.parts.clone()
     }
 
+    /// The parts the last look rules out, so a recorded one is dropped
+    /// (crate::image::kept_parts): `hat-v2` when the board answered v1. An
+    /// unsure board, no chip or no look rules nothing out.
+    pub fn ruled_out(&self) -> Vec<String> {
+        match self.board {
+            Some(Board::V1) => vec!["hat-v2".to_owned()],
+            _ => Vec::new(),
+        }
+    }
+
     /// What the last look found, with the sound cards there now; none
     /// before the first look.
     pub fn found(&self) -> Option<Hardware> {
@@ -485,6 +495,27 @@ mod tests {
             ("", Board::NoChip, &[]),
         ] {
             assert_eq!(parts(record, board.clone()), want, "{record:?} {board:?}");
+        }
+    }
+
+    /// A recorded `hat-v2` (a first look that was unsure, with `HAT=v2`) is
+    /// dropped once the board reads v1, and kept while it is unsure or
+    /// absent; a recorded `body-v2` is kept whatever the board says.
+    #[test]
+    fn a_board_read_of_v1_drops_a_recorded_hat_v2() {
+        let recorded = ["hat-v2".to_owned(), "body-v2".to_owned()];
+        for (board, kept) in [
+            (Board::V1, &["body-v2"][..]),
+            (Board::Unsure("busy".into()), &["hat-v2", "body-v2"]),
+            (Board::NoChip, &["hat-v2", "body-v2"]),
+            (Board::V2, &["hat-v2", "body-v2"]),
+        ] {
+            let root = lamp(Some(b"HAT=v2\n"));
+            let mut reader = Reader::asking(root.path(), move |_| board.clone());
+            assert!(reader.ruled_out().is_empty());
+            reader.look();
+            let parts = crate::image::kept_parts(&recorded, &reader.parts(), &reader.ruled_out());
+            assert_eq!(parts, kept, "{:?}", reader.board);
         }
     }
 
