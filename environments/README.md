@@ -1,7 +1,7 @@
 # Robot environments
 
 Try [FILAMENT](dj-club/) as a DJ. In a fresh Python 3.12 virtual environment,
-install the SDK and start a virtual lamp named `desk`. Have Chrome ready.
+install the SDK and start a virtual lamp named `my-lamp`. Have Chrome ready.
 
 ```sh
 python -m pip install -U physical-ai-sdk
@@ -21,6 +21,9 @@ Use `pai robot ls` to reuse a name on your next visit.
 **Submit for a score.** In a scored environment, run `pai env submit --dry-run`
 and review the files. Remove private data, then run `pai login` and `pai env submit`.
 Official runs play in real time with a different crowd. Local practice needs no account.
+
+**Put your own on the site.** Run `pai env submit environments/my-room`. See
+[Put it on the site](../sdk/guide/create-environment.md#put-it-on-the-site).
 
 **Fork FILAMENT.** Return to the parent directory and choose an unused name.
 
@@ -76,7 +79,7 @@ digits and single hyphens between words. Use UTF-8 throughout.
 | --- | --- |
 | [environment.json](photo-booth/environment.json) | `name` matches the folder, `title` labels it, `teaser` describes the task, `author` credits its creator and `version` is a semantic version. |
 | `environment.json` → `robots` | Nonempty ordered list of unique robot IDs, e.g. `["lamp", "reachy-mini"]`. This takes precedence over the legacy `robot` string. With neither field the SDK assumes `lamp`. |
-| `environment.json` → `scored_by` | Use `"judge"` for official scoring against a rubric or `"goals"` for local practice goals. The format leaves room for future rules such as fastest time. |
+| `environment.json` → `scored_by` | Use `"judge"` for official scoring against a rubric or `"goals"` for local practice goals. An environment sent with `pai env submit` gets the site's own rubric either way. The format leaves room for future rules such as fastest time. |
 | [scene.json](photo-booth/scene.json) | Complete simulator scene with `scene` set to 1, matching `name`, a `title`, the full `place` and an array of public `moments` (usually empty). Include all people, spots and place overrides here. |
 | [challenge.json](photo-booth/challenge.json) | One job with `room` equal to the slug, `starter` set to `starter/`, default `facts` and an ordered `practice` array. Each entry contains a problem, a simulator moment and public scoring criteria (`name`, `say`, `points`) or local practice goals. |
 | [room/](photo-booth/room/) | `<name>.ts` exports `build(ctx)` using the viewer's shared `./index` types and `./kit`. Keep art alongside it and prefix asset names with the slug. Use `/mirror/rooms/<filename>` in the viewer. |

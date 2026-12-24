@@ -39,11 +39,12 @@ For rooms with a second scenario, select it with `pai env test --variation 1`.
 
 **Submit a scored run.** Check the files with `pai env submit --dry-run`.
 Remove private data. Run `pai login`, then `pai env submit`. Official runs
-play in real time. An environment that someone submitted is scored by its goals.
+play in real time and are scored out of 100 by the site's AI judge. In an environment
+that someone submitted, meeting its goals earns part of the score.
 
 **Submit an environment you made.** Run `pai env submit environments/my-room`. The site
 checks it and that its room draws. Only you can see it, signed in, until the site's team approves
-it. Then anyone can open it, practise in it and submit programs. Submit it again to update it. `pai env submit my-room --remove` takes it off. Open somebody else's with
+it. Then anyone can open it, practise in it and submit programs for a score. Submit it again to update it. `pai env submit my-room --remove` takes it off. Open somebody else's with
 `pai env open their-room --trust`, after you decide to trust its code.
 
 **Switch robots.** [Install Reachy Mini support](../python/README.md#local-practice-with-reachy-mini). Run `cd ..` and `pai robot new reachy-mini pip`. Reopen with

@@ -1,6 +1,6 @@
 # The `pai` command
 
-Run `pai --version` first. These commands require 0.1.113rc10 or later. If you have rc9 or earlier, follow the [checkout instructions](../README.md#1-set-up).
+Run `pai --version` first. These commands require 0.1.113rc10 or later. If you have an earlier one, [install the current release](../README.md#1-set-up).
 Use `pai COMMAND --help` for options. Start with `pai robot ls` to see your robots.
 
 ## Choose a robot
@@ -453,13 +453,21 @@ Run `pai skill check desk-greeter` locally. When ready to send it for review,
 run `pai skill publish desk-greeter`. Publishing packs the folder and asks for
 an emailed code on first use. Keep credentials out of the package.
 
-## Submit an environment program
+## Submit a program or an environment
 
 In a scored working folder, run `pai env submit --dry-run` and inspect every
 file. Keep the upload within 60 files and 5,000,000 bytes before compression.
 Remove secrets. `pai login` signs in to robot.autonomous.ai with a browser code.
 Run `pai env submit` to send the program. Keep the run link to see the score,
 reasons and rank even if you interrupt the wait. Official runs play in real time.
+
+To [submit an environment you made](create-environment.md#put-it-on-the-site), give its source
+folder. Add `--dry-run` to review the files first. `--remove` takes it off the site.
+
+```sh
+pai env submit environments/night-desk
+pai env submit night-desk --remove
+```
 
 `pai logout` forgets both the site and Store sign-ins.
 
