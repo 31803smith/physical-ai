@@ -1096,7 +1096,7 @@ từ các card trong `/proc/asound` (`hatv2_buttons::sound`):
 - **ReSpeaker Lite** (card `Lite`): máy chưa có
   `/etc/autonomous/hardware-profile` được ghi `pro-respeaker-lite`, như bộ
   công cụ ghi, để OS mới ghi các tệp image của ReSpeaker.
-- **Bản Basic** (DAC của bộ công cụ, card `lamp_dac`): không ghi profile, vì
+- **Bản Basic** (DAC của nó, USB ID `001f:0b23`, card tên gì cũng được: `lamp_dac` của bộ công cụ, `Audio` của bản bộ công cụ cũ, hay tên của nhà sản xuất trên đèn chưa qua bộ công cụ; không bao giờ là một card lạ): không ghi profile, vì
   bộ công cụ không ghi. Bản này chưa có biến thể image riêng, nên máy vẫn là
   `standard` và `asound.conf` do bộ công cụ ghi vẫn là của máy.
 - **Không có cả hai:** máy giữ sản phẩm của mình, "early HAT v2 lamp with

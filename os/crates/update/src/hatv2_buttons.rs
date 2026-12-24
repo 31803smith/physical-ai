@@ -14,6 +14,7 @@
 //! ([`kit_dev_drop_in`]): that drop-in copies the kit's pins
 //! ([`KIT_PINS`]) over Controls' before each start, so those gain the
 //! section too, or the next start would undo it.
+use pai_msgs::SoundCard;
 use serde_json::{Map, Value, json};
 use std::{fs, path::Path};
 
@@ -59,27 +60,36 @@ const DEV_PRIVACY_SHA256: &str = "e27f829094f4474d9dc0dc99d59ed461701ac4a2c93bf5
 pub const PROFILE_TEXT: &str = "pro-respeaker-lite\n";
 
 /// HAT v2's sound board, by the lamp's ALSA cards, as the kit's
-/// `hatv2-setup.sh` tells its two variants apart.
+/// `hatv2-setup.sh` tells its two variants apart, and the Basic board by its
+/// DAC's USB ID too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sound {
     /// The ReSpeaker Lite: its card `Lite`. Lamps set up lampOS's own way
     /// carry [`PROFILE_TEXT`].
     ReSpeaker,
-    /// The Basic variant: a USB DAC the kit named `lamp_dac`, with a
-    /// separate microphone. It has no image variant of its own yet, so the
-    /// kit writes no profile and its `asound.conf` stays the lamp's own.
+    /// The Basic variant: a USB DAC (an AB17X), with a separate
+    /// microphone. It has no image variant of its own yet, so the kit
+    /// writes no profile and its `asound.conf` stays the lamp's own.
     Basic,
-    /// Neither card: the switch cannot tell which sound files the lamp
-    /// needs, so an early lamp keeps its product.
+    /// Neither: the switch cannot tell which sound files the lamp needs, so
+    /// an early lamp keeps its product. A card it does not know is never
+    /// taken for Basic: a lamp whose sound board is missing stays too.
     Unknown,
 }
 
-/// The sound board of the lamp under `root`, read from `/proc/asound`'s
-/// card folders: `Lite` first, as the kit does, then `lamp_dac`.
+/// The sound board of the lamp under `root`, read from `/proc/asound`:
+/// the card `Lite` first, as the kit does, then the Basic board's DAC, an
+/// AB17X, by its card `lamp_dac` or by its USB ID ([`hardware`]'s list), the
+/// same on every Basic board built whatever its card is named. The kit names
+/// it `lamp_dac`, four shipped lamps set up with an early copy of the kit
+/// still call it `Audio`, and a lamp that never had the kit has the maker's
+/// own name (hw-first, c8027860617 on #12862).
+///
+/// [`hardware`]: crate::hardware
 pub fn sound(root: &Path) -> Sound {
     if has_card(root, "Lite") {
         Sound::ReSpeaker
-    } else if has_card(root, "lamp_dac") {
+    } else if crate::hardware::has_sound_card(root, SoundCard::BasicDac) {
         Sound::Basic
     } else {
         Sound::Unknown
@@ -267,6 +277,47 @@ mod tests {
     }
 
     use super::*;
+
+    /// The Basic board is told by its DAC's USB ID whatever its card's name,
+    /// and an unknown card is never Basic (hw-first, c8027860617).
+    #[test]
+    fn the_basic_board_is_told_by_its_usb_id() {
+        let at = |cards: &[(&str, Option<&str>)]| {
+            let tmp = tempfile::tempdir().unwrap();
+            for (name, usbid) in cards {
+                let dir = tmp.path().join("proc/asound").join(name);
+                fs::create_dir_all(&dir).unwrap();
+                if let Some(id) = usbid {
+                    fs::write(dir.join("usbid"), format!("{id}\n")).unwrap();
+                }
+            }
+            sound(tmp.path())
+        };
+        // lamp-bde1's cards: the kit's name and the DAC's ID.
+        let bde1 = [
+            ("card0", Some("")),
+            ("card2", Some("001f:0b23")),
+            ("lamp_dac", None),
+            ("card3", Some("01da:5875")),
+        ];
+        assert_eq!(at(&bde1), Sound::Basic);
+        // An early kit's `Audio`, or the maker's name: the ID alone.
+        assert_eq!(
+            at(&[("card1", Some("001f:0b23")), ("Audio", None)]),
+            Sound::Basic
+        );
+        // The kit's name alone, as before.
+        assert_eq!(at(&[("lamp_dac", None)]), Sound::Basic);
+        // Another USB card, the ID outside a card folder, or none at all.
+        assert_eq!(at(&[("card1", Some("01da:5875"))]), Sound::Unknown);
+        assert_eq!(at(&[("Audio", Some("001f:0b23"))]), Sound::Unknown);
+        assert_eq!(at(&[]), Sound::Unknown);
+        // The ReSpeaker Lite first, as the kit reads them.
+        assert_eq!(
+            at(&[("Lite", None), ("card2", Some("001f:0b23"))]),
+            Sound::ReSpeaker
+        );
+    }
 
     fn v2_pins() -> Map<String, Value> {
         json!({
