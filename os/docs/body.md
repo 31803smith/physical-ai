@@ -1241,9 +1241,33 @@ off. The pitch servo must store limits of its own with the stand inside
 them, less 20 counts (the V1 calibration writes them), or the measure
 refuses it, as the body would.
 
-A lamp the factory tested as v2 but left on the v1 stand gets the low stand by
+A lamp with the v2 arm (its head pitch servo's own stored limits hold the low stand) left on the v1 stand gets the low stand by
 an update, once no return to 21233 can run ([updates.md](updates.md), "Lamp
 body v2's low stand for a lamp the factory left on the v1 stand (#12860)").
+
+### The elbow's support (lamp body v2)
+
+Lamp body v2's elbow comes down onto a support at its fold, and going lower
+breaks the arm (the Lead, 24 Dec 2026, Leo's word; #12860). With `--body v2`
+no elbow goal is written past the folded elbow, `--folded-arm`'s second
+number, the lamp's own measurement; there is no other fixed number. The guard
+sits where every goal goes out, the one sync write of all five
+(`Bus::write_goals`), so a stand, a settle or a sag at rest, a fold, the
+power-up recovery, a lease's look and every gesture (those cut from V1
+recordings too) have an elbow goal past it written at the fold, and the
+journal says so each time that begins. A move (a skill's, a `--moves`
+file's or a computer's) any frame of which, laid over the pose the lamp is
+in, would take the elbow past it is dropped whole before it plays, said as
+`dropped: it would lower the elbow past its support`, as a move past the
+lamp's reach is. A goal by itself, a hold where a joint is read as it is
+taken hold of, is not motion and is written as before. Without `--body v2`
+nothing changes.
+
+Lowering onto the support is taken as the elbow's counts going under its
+fold: on lamp-bde1 the fold is 1956,2051, the v1 stand's elbow 2587 and the
+v2 low stand's 2052. The hardware lead has not yet confirmed that direction
+(asked on #12860); it is written in one place, `on_elbow_support` in
+`crates/body/src/body.rs`, and flips there with a one-line change.
 
 ### Let go at rest (lamp body v2)
 

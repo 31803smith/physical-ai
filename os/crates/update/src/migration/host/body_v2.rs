@@ -247,28 +247,43 @@ pub(crate) struct Pending {
     /// Written by this call, not found from an earlier cut round.
     pub new: bool,
 }
-const SHIPPED_NOTE: &str = "# lamp body v2: the low stand the factory tested this body for (factory.env SERVO_STRESS_BODY=v2), given by an update.";
+const SHIPPED_NOTE: &str = "# lamp body v2: the low stand, which its head pitch servo's own stored limits hold (factory.env SERVO_CAL), given by an update.";
 
-/// The factory tested this lamp as body v2: the last `SERVO_STRESS_BODY`
-/// in its record is `v2` (`v2: rest -> lower ...` as the kit writes it).
-fn factory_v2(root: &Path) -> bool {
-    regular_file::read(&root.join(FACTORY_ENV), MOST_FACTORY_ENV)
+/// pai-body's own margin inside a servo's stored limits (body.rs
+/// `OWN_RANGE_MARGIN`): a stand nearer them is refused at its start.
+const OWN_RANGE_MARGIN: i64 = 20;
+
+/// The head pitch servo's own stored limits as the factory calibrated them:
+/// the fifth entry, `5:<offset>/<min>-<max>`, of the record's last
+/// `SERVO_CAL=` line (a reset keeps the record). None: no record, or not
+/// read as that.
+fn pitch_limits(root: &Path) -> Option<(i64, i64)> {
+    let text = regular_file::read(&root.join(FACTORY_ENV), MOST_FACTORY_ENV)
         .ok()
-        .and_then(|b| String::from_utf8(b).ok())
-        .and_then(|t| {
-            t.lines()
-                .filter_map(|l| l.strip_prefix("SERVO_STRESS_BODY="))
-                .next_back()
-                .map(|v| v == "v2" || v.starts_with("v2:") || v.starts_with("v2 "))
-        })
-        .unwrap_or(false)
+        .and_then(|b| String::from_utf8(b).ok())?;
+    let cal = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("SERVO_CAL="))
+        .next_back()?;
+    let (min, max) = cal
+        .split(' ')
+        .find_map(|entry| entry.strip_prefix("5:"))?
+        .split_once('/')?
+        .1
+        .split_once('-')?;
+    Some((min.parse().ok()?, max.parse().ok()?))
 }
 
 /// The kit's (5739be198d) lower stand from `lamp.env`'s poses line: pitch
 /// from `--home`, roll and yaw as the stand has them, shoulder and elbow
 /// from `--folded-arm`, each with the kit's offset. Only for a stand that
-/// is still v1's, on a body not yet told what it is.
-fn shipped_stand(line: &str) -> Option<String> {
+/// is still v1's, on a body not yet told what it is, and only when the head
+/// pitch servo's own `limits` hold the lower pitch as pai-body needs them
+/// to (inside, less its margin): that is a v2 arm. A v1 arm's lower limit
+/// (1172 to 1441 in the factory's records) is far over home − 994, a v2
+/// arm's (738 to 892) under it (hw-first, c8025756195), so no new number
+/// tells them apart and the body never refuses the stand it gets.
+fn shipped_stand(line: &str, limits: (i64, i64)) -> Option<String> {
     if line.split([' ', '"']).any(|w| w == "--body") {
         return None;
     }
@@ -276,6 +291,10 @@ fn shipped_stand(line: &str) -> Option<String> {
     let arm = counts(first_list(line, "--folded-arm")?.1, 2)?;
     let now = counts(first_list(line, "--stand")?.1, 5)?;
     if now[0] != V1_STAND_PITCH {
+        return None;
+    }
+    let (min, max) = limits;
+    if !(min + OWN_RANGE_MARGIN..=max - OWN_RANGE_MARGIN).contains(&(home[0] + LOWER_PITCH)) {
         return None;
     }
     let pose = [
@@ -290,8 +309,8 @@ fn shipped_stand(line: &str) -> Option<String> {
         .then(|| pose.map(|c| c.to_string()).join(","))
 }
 
-/// A lamp body v2 the factory tested that still stands on the v1 stand
-/// (#12860, hw-first c8020450421): its renamed `lamp.env` gets the kit's
+/// A lamp body v2 that still stands on the v1 stand (#12860, hw-first
+/// c8020450421, c8026799460), told by its head pitch servo's own limits: its renamed `lamp.env` gets the kit's
 /// lower stand and `--body v2`, the old file kept at [`BEFORE_LOW_STAND`].
 /// The caller runs it only once no return can run (`job::return_gone`):
 /// 20540's and 21233's lamp-body has no `--body` and would not start on it,
@@ -311,8 +330,10 @@ pub(crate) fn give_low_stand(root: &Path) -> Result<Option<Pending>, String> {
             new: false,
         }));
     }
-    if !factory_v2(root) || std::fs::symlink_metadata(path(root, LOW_STAND_REFUSED, false)?).is_ok()
-    {
+    let Some(limits) = pitch_limits(root) else {
+        return Ok(None);
+    };
+    if std::fs::symlink_metadata(path(root, LOW_STAND_REFUSED, false)?).is_ok() {
         return Ok(None);
     }
     let Some(lamp_env) = text(root, NEW_ENV, manifest::MOST_SETTINGS_BYTES)? else {
@@ -326,7 +347,7 @@ pub(crate) fn give_low_stand(root: &Path) -> Result<Option<Pending>, String> {
         .strip_prefix("BODY_POSES=\"")
         .and_then(|v| v.strip_suffix('"'))
         .is_some_and(|v| !v.contains(['"', '\\', '$', '`']));
-    let Some(low) = shipped_stand(line).filter(|_| literal) else {
+    let Some(low) = shipped_stand(line, limits).filter(|_| literal) else {
         return Ok(None);
     };
     let lowered = with_stand(line, &low).ok_or("no --stand")?;
@@ -533,7 +554,8 @@ pub(crate) mod tests {
 
     pub(crate) const POSES_V1_BDE1: &str = "BODY_POSES=\"--home 2017,2006,2045 --folded-arm 1956,2051 --stand 1772,2006,2045,2643,2587 --pitch-window 1740,2030 --torque on --gaze 755,555\"";
     const POSES_V2_BDE1: &str = "BODY_POSES=\"--home 2017,2006,2045 --folded-arm 1956,2051 --stand 1023,2006,2045,2387,2052 --pitch-window 1740,2030 --torque on --gaze 755,555 --body v2\"";
-    pub(crate) const FACTORY_V2: &str = "HAT=v2 (PL4 wired, PL5 wired)\nSERVO_STRESS_BODY=v2: rest -> lower 2387/2052/1023 -> high 2657/2393/1207 (shoulder/elbow/pitch)\n";
+    /// lamp-bde1's factory record's calibration line (a v2 arm: pitch 765-2383).
+    pub(crate) const FACTORY_V2: &str = "HAT=v2 (PL4 wired, PL5 wired)\nSERVO_CAL=1:470/807-3272 2:1543/0-4095 3:1954/0-4095 4:-75/690-3413 5:51/765-2383 (2026-12-22 17:11:44 +0700)\n";
 
     pub(crate) fn lamp_env_with(poses: &str) -> String {
         format!("# lamp body\n{poses}\nOTHER=1\n")
@@ -599,20 +621,35 @@ pub(crate) mod tests {
         assert_eq!(fs::read_to_string(&kept).unwrap(), before);
     }
 
-    /// Only a factory record whose last SERVO_STRESS_BODY is v2 counts.
+    /// Only a head pitch servo whose own stored limits hold the lower
+    /// pitch (less pai-body's margin) is a v2 arm; the last SERVO_CAL counts.
     #[test]
-    fn a_lamp_the_factory_did_not_test_as_v2_is_left_alone() {
+    fn a_lamp_whose_pitch_limits_do_not_hold_the_low_stand_is_left_alone() {
         let env = lamp_env_with(POSES_V1_BDE1);
+        let cal = |five: &str| format!("SERVO_CAL=1:470/807-3272 4:-75/690-3413 5:{five} (t)\n");
         assert_declined(None, Some(&env));
-        assert_declined(Some("SERVO_STRESS_BODY=v1: rest -> lower\n"), Some(&env));
+        assert_declined(Some("HAT=v2\nSERVO_STRESS_BODY=v2: a\n"), Some(&env));
+        // A v1 arm: lower limit 1172 over home 2017 - 994 = 1023.
+        assert_declined(Some(&cal("51/1172-3000")), Some(&env));
+        // Just inside the limit but not its margin: 1023 - 20 < 1004.
+        assert_declined(Some(&cal("51/1004-2383")), Some(&env));
+        // The last line counts.
         assert_declined(
-            Some("SERVO_STRESS_BODY=v2: a\nSERVO_STRESS_BODY=v1: b\n"),
+            Some(&format!("{}{}", cal("51/765-2383"), cal("51/1172-3000"))),
             Some(&env),
         );
-        assert_declined(Some("SERVO_STRESS_BODY=v20\n"), Some(&env));
+        assert_declined(Some(&cal("51/x-2383")), Some(&env));
+        assert_declined(Some("SERVO_CAL=1:470/807-3272 (t)\n"), Some(&env));
     }
 
-    /// Any lamp.env that is not exactly one v1 literal poses line is kept.
+    /// The margin's edge: 1023 - 20 = 1003 is the highest lower limit taken.
+    #[test]
+    fn a_lower_limit_at_the_margin_is_a_v2_arm() {
+        let env = lamp_env_with(POSES_V1_BDE1);
+        let (_tmp, root) = low_root(Some("SERVO_CAL=5:51/1003-2383\n"), Some(&env));
+        assert!(give_low_stand(&root).unwrap().unwrap().new);
+    }
+
     #[test]
     fn a_lamp_env_that_is_not_one_plain_v1_stand_is_left_alone() {
         let lowered = POSES_V1_BDE1.replace("1772,", "1023,");
