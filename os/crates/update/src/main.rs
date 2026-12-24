@@ -2621,7 +2621,7 @@ mod migration_detail_tests {
                 "HAT v2 reset kit present; rename held for its handoff",
                 "hatv2_hold",
             ),
-            ("cannot keep /var/lib/x/previous product", "other"),
+            ("/var/lib/x did something new", "other"),
         ] {
             let status = deferred(why, false);
             let text = serde_json::to_string(&status).unwrap();

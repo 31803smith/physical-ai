@@ -392,6 +392,7 @@ mod tests {
                 sequence: Some(2),
                 at_unix_ms: began + 60_000,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: Some(began),
             }),
             ..switching(None, None, began)

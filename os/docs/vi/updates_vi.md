@@ -560,25 +560,110 @@ là `part_unwell` của bản 21233, dù kênh đang đưa bản mới hơn.
 
 | `detail` | Điều đã dừng lượt cập nhật |
 |---|---|
-| `local_override` | có tệp ghi đè tại chỗ trên một unit đi kèm (`head touch mode has a local override …`) |
-| `needs_migration` | lần đổi tên sản phẩm đầu tiên cần tác vụ chuyển đổi, hoặc một tác vụ thủ công đã duyệt |
+| `job_start` | không khởi chạy được tác vụ chuyển đổi |
+| `local_override` | unit đi kèm có ghi đè cục bộ |
+| `needs_migration` | đổi tên sản phẩm cần tác vụ chuyển đổi, hoặc một tác vụ thủ công đã duyệt |
 | `updater_too_old` | bản dựng cần trình cập nhật mới hơn |
 | `hatv2_hold` | bo mạch HAT v2 được giữ ở sản phẩm hiện tại |
-| `rollout_no_grant`, `rollout_wave`, `rollout_refused` | không đọc được quyền cập nhật có chữ ký; chưa tới đợt của đèn; quyền không cho đèn hoặc bản phát hành này |
-| `feed_unreachable`, `file_missing` | không đọc được kênh; kênh không có tệp đó |
-| `checksum_mismatch`, `manifest_rejected` | tệp khác mã SHA-256; bản kê có chữ ký không được chấp nhận |
-| `wrong_channel`, `older_build` | bản dựng của kênh khác, hoặc cũ hơn bản đang chạy |
-| `build_put_back`, `retry_spent` | bản dựng từng bị trả về trên đèn này; lượt thử lại khi khởi động đã dùng |
+| `rollout_no_grant` | không đọc được quyền cập nhật có chữ ký |
+| `rollout_wave` | chưa tới đợt của đèn |
+| `rollout_grant_invalid` | chính quyền cập nhật sai dạng, sai chữ ký hoặc bị lùi |
+| `rollout_identity` | thiếu, sai hoặc đổi định danh của đèn dùng cho đợt cập nhật |
+| `rollout_record` | bản ghi hoặc biên nhận đợt cập nhật đã lưu không dùng được |
+| `rollout_refused` | quyền không cho đèn hoặc bản phát hành này |
+| `feed_unreachable` | không đọc được kênh |
+| `file_missing` | kênh không có tệp đó |
+| `checksum_mismatch` | tệp khác mã SHA-256 |
+| `release_policy` | bản phát hành trái quy tắc của bản phát hành theo đợt, đã đổi tên |
+| `feed_unapproved` | kênh không phải loại mà việc chuyển đổi tự động chấp nhận |
+| `manifest_rejected` | bản kê có chữ ký không được chấp nhận |
+| `wrong_channel` | bản dựng hoặc kênh khác loại |
+| `older_build` | cũ hơn bản đang chạy |
+| `build_put_back` | bản dựng từng bị trả về trên đèn này |
+| `retry_spent` | lượt thử lại khi khởi động đã dùng |
 | `own_switch_unconfirmed` | lần tự chuyển của `lamp-update` chưa được xác nhận |
-| `migration_held`, `migration_running`, `migration_fenced`, `migration_unavailable`, `migration_blocked`, `recovery_pending`, `recovery_not_ready` | trạng thái của việc chuyển đổi sản phẩm hoặc khôi phục |
-| `product_layout`, `unsupported_product`, `not_rename_build` | sản phẩm đã cài và bản dựng không khớp |
-| `head_pins`, `settings_writer`, `unit_start_mismatch`, `skills_incompatible` | chân cảm ứng đầu, trình ghi cài đặt, unit hoặc kỹ năng của bản dựng |
-| `disk_full`, `part_unwell` | không đủ chỗ trống; một thành phần không khỏe |
-| `auto_update_off`, `setup_walk`, `reset_hold`, `no_quiet_moment`, `updater_busy` | tự cập nhật đang tắt; đang thiết lập; đang đặt lại hoặc vừa khởi động; không có lúc yên lặng; một `lamp-update` khác đang chạy |
-| `stepup_refused`, `stepup_failed` | bước lên bản 21233 từng bị từ chối, hoặc không hoàn tất |
-| `updater_not_confirmed`, `updater_not_current` | trình cập nhật phải chuyển sản phẩm chưa được xác nhận, hoặc không phải bản đang chạy |
+| `migration_held` | một lần chuyển đổi đang chờ xem xét |
+| `migration_running` | tác vụ chuyển đổi đang chạy |
+| `migration_fenced` | việc chuyển đổi sản phẩm còn đang bị rào |
+| `product_layout` | không xác định được bố cục thư mục sản phẩm |
+| `head_pins` | chân cảm ứng đầu của bản dựng |
+| `settings_writer` | trình ghi cài đặt thiếu, chưa dừng hẳn hoặc chưa xác minh được |
+| `unit_start_mismatch` | unit không khởi chạy đúng thứ bản dựng mang theo |
+| `disk_full` | không đủ chỗ trống |
+| `skills_incompatible` | bản dựng không nạp được các kỹ năng này |
+| `unit_failed` | một unit bị lỗi, đang khởi động lại hoặc bị giữ |
+| `target_inactive` | một target không hoạt động |
+| `unit_result` | một unit kết thúc không thành công |
+| `unit_not_ready` | unit kích hoạt chưa sẵn sàng |
+| `unit_restarted` | một unit đã khởi động lại |
+| `unit_skipped` | một unit bị bỏ qua do điều kiện |
+| `unit_no_process` | một unit không có tiến trình đang chạy hay kết thúc sạch |
+| `lamp_part_missing` | thiếu một thành phần của đèn hoặc dấu của nó |
+| `part_unwell` | một thành phần không khỏe (không có tên hẹp hơn) |
+| `auto_update_off` | tự cập nhật đang tắt |
+| `setup_walk` | đang thiết lập |
+| `reset_hold` | đang đặt lại hoặc vừa khởi động |
+| `no_quiet_moment` | không có lúc yên lặng |
+| `updater_busy` | một `lamp-update` khác đang chạy |
+| `migration_unavailable` | lượt chạy này không thuộc việc chuyển đổi tự động |
+| `migration_blocked` | đang chờ lần chuyển trình cập nhật hoặc lần chuyển đổi trước |
+| `target_state` | target của sản phẩm cũ không ở trạng thái việc chuyển đổi cần |
+| `activation_receipt` | biên nhận kích hoạt có unit không mong đợi |
+| `dormant_unit` | unit phải nằm yên không giữ được như vậy |
+| `unit_not_started` | một unit bắt buộc không khởi động |
+| `runtime_path` | một đường dẫn dưới `/run` không như đã duyệt |
+| `unreviewed_baseline` | bản đã cài không phải bản được chuyển từ đó |
+| `activation_without_unit` | liên kết kích hoạt không có unit đã cài |
+| `unit_inventory` | unit đã cài thiếu, không an toàn hoặc chưa duyệt |
+| `unknown_activation` | liên kết kích hoạt mà sản phẩm không biết |
+| `model_inventory` | mô hình khác với trình cập nhật đã ký |
+| `sysstat_condition` | điều kiện sysstat của sản phẩm cũ không như lúc giao |
+| `unit_overrides` | unit bị đổi, cũ hoặc có ghi đè lạ |
+| `units_changed` | unit hoặc liên kết kích hoạt khác với lúc ghi lại |
+| `agent_entry` | điểm vào của agent không như mong đợi |
+| `harness_unit` | unit hoặc trình khởi chạy Harness |
+| `robot_profile` | hồ sơ robot |
+| `control_settings` | cài đặt điều khiển lạ hoặc đang đổi |
+| `developer_access` | quyền nhà phát triển khác hoặc thiếu biên nhận |
+| `lamp_body_v2` | cài đặt thân đèn v2 |
+| `setting_path` | đường dẫn cài đặt không an toàn hoặc đã bị chiếm |
+| `settings_unverified` | một cài đặt khác không như mong đợi |
+| `sdk_contents` | nội dung thư mục SDK |
+| `late_install` | unit cài sau đang cản |
+| `systemctl_query` | không hỏi được systemd về các unit |
+| `unit_snapshot` | có unit lạ, chưa nạp hoặc không quan sát được |
+| `observation_incomplete` | không thấy đủ các unit đang chạy hoặc unit sức khỏe |
+| `gateway_unit` | gateway được chọn vắng mặt hoặc chưa sẵn sàng |
+| `unit_not_loaded` | một unit chưa được nạp |
+| `product_files` | thiếu hoặc sai tệp sản phẩm hay dấu thiết lập |
+| `executable_wrong` | unit chạy chương trình thiếu hoặc sai |
+| `bridge_inconsistent` | cầu nối không khớp cài đặt của chủ đèn |
+| `health_missing` | không có báo cáo sức khỏe mới |
+| `health_invalid` | không đọc được báo cáo sức khỏe |
+| `health_degraded` | thành phần từng khỏe bị thiếu hoặc suy giảm |
+| `ask_unsaved` | không lưu được lệnh Cập nhật ngay của chủ đèn |
+| `recovery_not_ready` | khôi phục độc lập chưa sẵn sàng |
+| `stepup_inputs` | không xác minh hoặc chuẩn bị được tệp của bước lên bản 21233 |
+| `stepup_intent` | không lưu được ý định của bước lên |
+| `stepup_previous` | không giữ hoặc khôi phục được sản phẩm để quay lại |
+| `stepup_not_settled` | bước lên chưa ngã ngũ |
+| `stepup_receipt` | không có biên nhận bản 21233 sau bước lên |
+| `rename_changed` | bản được đưa ra đổi trong lúc đang thử |
+| `recovery_pending` | đang chờ khôi phục hoặc nhật ký sản phẩm |
+| `stepup_refused` | bước lên bản 21233 từng bị từ chối |
+| `stepup_failed` | bước lên bản 21233 không hoàn tất |
+| `updater_not_confirmed` | trình cập nhật phải chuyển sản phẩm chưa được xác nhận |
+| `updater_not_current` | trình cập nhật đang chạy không phải bản đã xác nhận |
+| `not_rename_build` | bản được đưa ra không phải bản đổi tên |
+| `unsupported_product` | biên nhận của sản phẩm đã cài không được hỗ trợ |
+| `product_missing` | không ghi nhận sản phẩm đã cài |
+| `legacy_not_set_up` | sản phẩm cũ chưa thiết lập và ổn định |
+| `image_journal_layout` | bố cục nhật ký ảnh không như mong đợi |
 | `models_off` | mô hình của bản dựng khác và công tắc mô hình đang tắt |
 | `other` | mọi trường hợp khác |
+
+`last.reason` cho biết lượt thử đã đi tới đâu (`checking`, `fetching`,
+`switching`), nên cùng một tên trước và sau khi có quyền đọc được khác nhau.
 
 **Cấp 19** (`rollout::LEVEL`) là trình cập nhật đầu tiên gửi `detail`. Mọi
 bản dựng đổi tên đều yêu cầu cấp này, nên đèn ở cấp 17 hoặc 18 nhận trình cập

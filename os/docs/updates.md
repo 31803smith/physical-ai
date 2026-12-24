@@ -1841,27 +1841,111 @@ the journal. The name is read off that text (`crates/update/src/refusal.rs`,
 where each name's journal wording is listed), so a changed journal line
 changes its row there too. Only refused, unreachable and no-quiet-moment
 ends have one; a line with no name of its own is `other`. An older
-lamp-update says none, and an older reader passes it over.
+lamp-update says none, and an older reader passes it over. `last.reason`
+says how far the try had got (`checking`, `fetching`, `switching`), so the
+same name before and after the grant reads apart.
 
 | `detail` | What stopped the round |
 |---|---|
-| `local_override` | a local override on a shipped unit (`head touch mode has a local override …`) |
-| `needs_migration` | the first product rename requires the migration job, or a reviewed manual job |
+| `job_start` | the migration job could not be started |
+| `local_override` | a local override on a shipped unit |
+| `needs_migration` | the product rename requires the migration job, or a reviewed manual job |
 | `updater_too_old` | the build needs a newer updater |
 | `hatv2_hold` | a HAT v2 board keeps its product |
-| `rollout_no_grant`, `rollout_wave`, `rollout_refused` | no signed rollout grant could be read; this lamp's wave has not come; the grant does not admit this lamp or release |
-| `feed_unreachable`, `file_missing` | the channel could not be read; it has no such file |
-| `checksum_mismatch`, `manifest_rejected` | a file differs from its SHA-256; the signed manifest is not accepted |
-| `wrong_channel`, `older_build` | a build of another channel, or older than the one running |
-| `build_put_back`, `retry_spent` | the build was put back here before; its startup retry is spent |
+| `rollout_no_grant` | no signed rollout grant could be read |
+| `rollout_wave` | this lamp's wave has not come |
+| `rollout_grant_invalid` | the grant itself is malformed, badly signed or went backwards |
+| `rollout_identity` | the lamp's rollout identity is missing, invalid or changed |
+| `rollout_record` | the saved rollout record or receipt cannot be used |
+| `rollout_refused` | the grant does not admit this lamp or release |
+| `feed_unreachable` | the channel could not be read |
+| `file_missing` | the channel has no such file |
+| `checksum_mismatch` | a file differs from its SHA-256 |
+| `release_policy` | the release breaks the rules of a staged, renamed release |
+| `feed_unapproved` | the feed is not one the automatic migration takes |
+| `manifest_rejected` | the signed manifest is not accepted |
+| `wrong_channel` | a build or feed of another channel |
+| `older_build` | older than the build running |
+| `build_put_back` | the build was put back here before |
+| `retry_spent` | its startup retry is spent |
 | `own_switch_unconfirmed` | lamp-update's own switch is not confirmed |
-| `migration_held`, `migration_running`, `migration_fenced`, `migration_unavailable`, `migration_blocked`, `recovery_pending`, `recovery_not_ready` | the state of a product migration or its recovery |
-| `product_layout`, `unsupported_product`, `not_rename_build` | the installed product and the build do not fit |
-| `head_pins`, `settings_writer`, `unit_start_mismatch`, `skills_incompatible` | the build's head pins, settings writer, units or skills |
-| `disk_full`, `part_unwell` | not enough free room; a part is not healthy |
-| `auto_update_off`, `setup_walk`, `reset_hold`, `no_quiet_moment`, `updater_busy` | Auto update is off; setup is under way; a reset or a fresh boot; no quiet moment; another lamp-update at work |
-| `stepup_refused`, `stepup_failed` | the step up to build 21233 was refused before, or did not go through |
-| `updater_not_confirmed`, `updater_not_current` | the updater that must move the product is not confirmed, or not the one running |
+| `migration_held` | a migration is held for review |
+| `migration_running` | the migration job is already running |
+| `migration_fenced` | the product migration is still fenced |
+| `product_layout` | the product folders on disk cannot be read as one layout |
+| `head_pins` | the build's head touch pins |
+| `settings_writer` | the settings writer is missing, unsettled or unverified |
+| `unit_start_mismatch` | a unit does not start what the build ships |
+| `disk_full` | not enough free room |
+| `skills_incompatible` | the build would not load these skills |
+| `unit_failed` | a unit is failed, restarting or held |
+| `target_inactive` | a target is not active |
+| `unit_result` | a unit ended unsuccessfully |
+| `unit_not_ready` | an activation unit is not ready |
+| `unit_restarted` | a unit has restarted |
+| `unit_skipped` | a unit was skipped by a condition |
+| `unit_no_process` | a unit has no live process or clean completion |
+| `lamp_part_missing` | a part of the lamp or its marker is missing |
+| `part_unwell` | a part is not healthy (no narrower name) |
+| `auto_update_off` | Auto update is off |
+| `setup_walk` | setup is under way |
+| `reset_hold` | a reset or a fresh boot |
+| `no_quiet_moment` | no quiet moment |
+| `updater_busy` | another lamp-update is at work |
+| `migration_unavailable` | the automatic migration does not apply to this run |
+| `migration_blocked` | an updater switch or an earlier migration is pending |
+| `target_state` | the old product's targets are not in the state the move needs |
+| `activation_receipt` | the activation receipt holds an unexpected unit |
+| `dormant_unit` | a unit that should stay dormant cannot be kept so |
+| `unit_not_started` | a required unit did not start |
+| `runtime_path` | a path under `/run` is not as reviewed |
+| `unreviewed_baseline` | the installed build is not one the move starts from |
+| `activation_without_unit` | an activation link has no installed unit |
+| `unit_inventory` | an installed unit is missing, unsafe or not reviewed |
+| `unknown_activation` | an activation the product does not know |
+| `model_inventory` | the models differ from the signed updater's |
+| `sysstat_condition` | the old product's sysstat condition is not as shipped |
+| `unit_overrides` | a unit is changed, stale or has an unknown override |
+| `units_changed` | the installed units or activations differ from those captured |
+| `agent_entry` | an agent's entry point is not as expected |
+| `harness_unit` | the Harness unit or launcher |
+| `robot_profile` | the robot profile |
+| `control_settings` | a control setting is unexpected or changing |
+| `developer_access` | developer access differs or has no receipt |
+| `lamp_body_v2` | the lamp body v2 settings |
+| `setting_path` | a setting path is unsafe or occupied |
+| `settings_unverified` | another setting is not as expected |
+| `sdk_contents` | the SDK folder's contents |
+| `late_install` | a unit installed later is in the way |
+| `systemctl_query` | systemd could not be asked about the units |
+| `unit_snapshot` | a unit is unknown, unloaded or could not be observed |
+| `observation_incomplete` | the running units or the health unit were not all seen |
+| `gateway_unit` | the selected gateway is absent or not ready |
+| `unit_not_loaded` | a unit is not loaded |
+| `product_files` | a product file or the setup marker is missing or wrong |
+| `executable_wrong` | a unit runs a missing or wrong program |
+| `bridge_inconsistent` | the bridge disagrees with the owner's setting |
+| `health_missing` | no fresh health report |
+| `health_invalid` | the health report cannot be read |
+| `health_degraded` | a part that was healthy is missing or degraded |
+| `ask_unsaved` | the owner's Update now could not be saved |
+| `recovery_not_ready` | independent recovery is not ready |
+| `stepup_inputs` | the files of the step up to build 21233 cannot be verified or staged |
+| `stepup_intent` | the step up's intent cannot be saved |
+| `stepup_previous` | the product to return to cannot be kept or restored for the step up |
+| `stepup_not_settled` | the step up did not settle |
+| `stepup_receipt` | no receipt of build 21233 after the step up |
+| `rename_changed` | the offered release changed during the try |
+| `recovery_pending` | a recovery or a product journal waits |
+| `stepup_refused` | the step up to build 21233 was refused before |
+| `stepup_failed` | the step up to build 21233 did not go through |
+| `updater_not_confirmed` | the updater that must move the product is not confirmed |
+| `updater_not_current` | the updater running is not the confirmed one |
+| `not_rename_build` | the build offered is not a rename candidate |
+| `unsupported_product` | the installed product's receipt is not supported |
+| `product_missing` | no installed product is recorded |
+| `legacy_not_set_up` | the old product is not set up and settled |
+| `image_journal_layout` | the image journal's layout is unexpected |
 | `models_off` | the build's models differ and the models switch is off |
 | `other` | anything else |
 
