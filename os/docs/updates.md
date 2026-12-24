@@ -3569,6 +3569,17 @@ path it doesn't know, and ignores a field it doesn't know.
   (`image::tests`) fails the same way: change a file in `robots/lamp`, add
   its new SHA-256, never remove one. A lamp's file that is none of them
   and not what an update recorded is the lamp's own: kept and said.
+- **Parts** (#12862, not yet published nor written). A lamp may have
+  hardware parts beside its variant: `hat-v2` and `body-v2`
+  (`image::PARTS`), each under `robots/lamp/overrides/<part>/rootfs` and
+  never a variant (a hardware profile naming one names no variant). Their
+  SHA-256s are in `deploy/image/parts.json`, apart from `shipped.json`,
+  with the factory kit's own bytes listed too. `image::parts_from_tree`
+  reads only each part's own files, so a lamp with no part is given
+  byte for byte its variant's files; `image::for_parts` lays a lamp's
+  parts over its variant in that order. So far `hat-v2` carries
+  `lamp-amp-auto.service.d/zz-hatv2.conf`, the kit's gpiod stand-in path
+  and `LAMP_AMP_CARDS=Lite,lamp_dac`.
 - **Written** by `lamp-update-apply` with the settings, by the same rule,
   when the round's request says `image` (only with the switch on). Each
   unit (not a drop-in) is first staged in `/run/lampos-update-apply/` and
