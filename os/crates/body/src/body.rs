@@ -1414,6 +1414,16 @@ pub struct Limits {
     /// holds, as before.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub rest_lets_go: bool,
+    /// `--body v2` too (#12860, the Lead on 24 Dec 2026, Leo's word; the
+    /// hardware lead confirmed it there): lamp body v2's arm folds down onto
+    /// a support, and going lower breaks it. Every shoulder and elbow goal
+    /// written is held at its folded count (`--folded-arm`, the lamp's own
+    /// measurement), at the one sync write all goals go out in
+    /// ([`on_arm_support`]), and a move (a skill's, a `--moves` file's or a
+    /// computer's) whose frames, laid over the pose, would take either under
+    /// it is dropped whole, said. Goals only, never readings. Off: as before.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub arm_support: bool,
     /// `--folded-arm` given alone with `let_go_at_stop` (#1682): the
     /// shoulder and elbow counts a person confirmed folded, never this run's
     /// own read of where the arm is. A let-go run found outside its start
@@ -1685,6 +1695,7 @@ impl Limits {
         limp: false,
         let_go_at_stop: false,
         rest_lets_go: false,
+        arm_support: false,
         let_go_folded_arm: None,
         refused_let_go: false,
         rest_glance: false,
@@ -2630,6 +2641,18 @@ pub fn app_reach_mapped(
 /// `ARM_WINDOW_MARGIN` either side.
 /// The shoulder's and the elbow's windows: from folded to stood up, and a
 /// margin each way; the whole turn on a lamp that may not stand.
+/// Lamp body v2's arm support (`Limits::arm_support`, #12860): a shoulder
+/// or elbow goal `goal` as it may be written over a support at `floor`, that
+/// joint's folded count: as it is, or `floor` for one that would lower the
+/// arm past it. The ONE place the direction is written: lowering onto the
+/// support is the counts going under the fold (lamp-bde1's fold 1956,2051,
+/// its v1 stand's elbow 2587, its v2 low stand's 2052), as the hardware lead
+/// confirmed on #12860; were it ever the other way, `max` here becomes `min`
+/// and nothing else changes.
+pub fn on_arm_support(goal: u16, floor: u16) -> u16 {
+    goal.max(floor)
+}
+
 pub fn arm_windows(standing: Option<Standing>) -> [(u16, u16); 2] {
     std::array::from_fn(|index| match standing {
         Some(up) => {
@@ -2671,6 +2694,12 @@ struct Bus<'a, P, R> {
     ranges: [(u16, u16); 5],
     /// An arm goal refused before it was written: the run ends on it.
     refused: Option<Stop>,
+    /// The folded shoulder and elbow with `Limits::arm_support`: no arm goal
+    /// is written past them (`on_arm_support`). `None` is the body as before.
+    arm_floor: Option<[u16; 2]>,
+    /// The last arm goals written were held at `arm_floor`: said once each
+    /// time that begins.
+    on_support: bool,
     /// When positions were last read, each joint's last good position,
     /// whether that was within `ARM_GOAL_STEP` of the good one before it,
     /// the goal last written to it, its bad reads in all and in a row
@@ -2743,6 +2772,8 @@ impl<'a, P: PortIo, R: Runtime> Bus<'a, P, R> {
             windows: [(0, 4_095); 5],
             ranges: [(0, 4_095); 5],
             refused: None,
+            arm_floor: None,
+            on_support: false,
             read_at: None,
             good: [None; 5],
             steady: [true; 5],
@@ -3259,6 +3290,22 @@ impl<P: PortIo, R: Runtime> Bus<'_, P, R> {
         arm: Option<[u16; 2]>,
         refused: fn(&Self, Joint, u16) -> Option<Stop>,
     ) -> Result<(), String> {
+        // Lamp body v2's arm support: every goal of all five goes out here,
+        // so no shoulder or elbow goal, a move's or a hold's, is written past
+        // it. Clamped before any check below, which would end the run.
+        let arm = match (arm, self.arm_floor) {
+            (Some(asked), Some(floor)) => {
+                let held = [0, 1].map(|index| on_arm_support(asked[index], floor[index]));
+                if held != asked && !self.on_support {
+                    eprintln!(
+                        "pai-body: the arm's goals {asked:?} would lower it past its support (body v2): held at {held:?}, its fold"
+                    );
+                }
+                self.on_support = held != asked;
+                Some(held)
+            }
+            _ => arm,
+        };
         if let Some(stop) = COMMANDED
             .into_iter()
             .zip(goals)
@@ -5891,6 +5938,7 @@ fn run_until_stopped(
 ) -> BodyReport {
     let mut bus = Bus::new(io, runtime, standing);
     bus.settle_steps = limits.temperature_steps.max(1);
+    bus.arm_floor = standing.filter(|_| limits.arm_support).map(|up| up.folded);
     let mut report = run_on(
         &mut bus, limits, home, standing, looking, &mut news, &mut asked, &mut watch, 0,
     );
@@ -9433,6 +9481,41 @@ fn run_on_dyn<P: PortIo, R: Runtime>(
                         } else {
                             "dropped: this lamp's reach is not known (its servos' ranges were not read)"
                         },
+                    ),
+                    Told {
+                        source: playing_by.1,
+                        by: None,
+                    },
+                );
+            }
+        }
+        // Lamp body v2's arm support (`Limits::arm_support`): a move (a
+        // skill's, a `--moves` file's, a computer's) any frame of which, laid
+        // over the pose the lamp is in, would lower the shoulder or the elbow
+        // past its support is dropped whole, said, never played held at it.
+        // The body's own gestures are held at the support as they play.
+        if let Some(floor) = bus.arm_floor
+            && let Some((clip, since)) = playing
+            && since == now
+            && crate::moves::is_move(clip)
+        {
+            let arm = match carry {
+                Some((_, began, looked)) if began == now => [looked.base[3], looked.base[4]],
+                _ => arm_written,
+            };
+            if clip.frames.iter().any(|frame| {
+                (0..2).any(|index| {
+                    let at = (i32::from(arm[index]) + i32::from(frame[3 + index])).clamp(0, 4_095)
+                        as u16;
+                    on_arm_support(at, floor[index]) != at
+                })
+            }) {
+                playing = None;
+                report.gestures_dropped += 1;
+                gesture_fates.push_told(
+                    (
+                        clip.name,
+                        "dropped: it would lower the arm past its support",
                     ),
                     Told {
                         source: playing_by.1,

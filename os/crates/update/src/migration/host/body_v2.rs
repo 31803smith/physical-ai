@@ -16,7 +16,7 @@
 //! same way but not carried: that lamp's Body runs the poses its `lamp.env`
 //! has.
 use super::helpers::{path, read};
-use crate::{manifest, regular_file};
+use crate::{manifest, records, regular_file};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -40,7 +40,7 @@ const TEST_BODY: Option<&[u8]> = None;
 const UNIT: &str = "/etc/systemd/system/lamp-body.service";
 /// The lamp's own `lamp.env`, before the rename and after the store move.
 const OLD_ENV: &str = "/etc/lampOS/body/lamp.env";
-pub(super) const NEW_ENV: &str = "/etc/pai/body/lamp.env";
+pub(crate) const NEW_ENV: &str = "/etc/pai/body/lamp.env";
 /// The kit's low stand from rest (its `LOWER_*`, the hardware lead's pose
 /// of 14 Dec 2026), the same as `pai-body-measure --low-stand`'s.
 const LOWER_PITCH: i64 = -994;
@@ -221,8 +221,197 @@ fn recognise_why(root: &Path) -> Result<Option<Carried>, String> {
     }))
 }
 
+/// The factory's own record, which a reset leaves (hardware-process.md).
+const FACTORY_ENV: &str = "var/lib/lamp-test/factory.env";
+const MOST_FACTORY_ENV: u64 = 1024 * 1024;
+/// The v1 stand's pitch, lamp-4ace's (pai-body's `poses::STAND_PITCH`): a
+/// v2 lamp still standing on it faces the table (hw-first, c8020450421).
+const V1_STAND_PITCH: i64 = 1772;
+/// Kept beside the lamp's `lamp.env` before its stand is lowered.
+pub(crate) const BEFORE_LOW_STAND: &str = "/etc/pai/body/lamp.env.before-v2-stand";
+/// Left when pai-body refused the low stand and the lamp's own `lamp.env`
+/// was put back ([`settle`]): never lowered again by an update.
+pub(crate) const LOW_STAND_REFUSED: &str = "/etc/pai/body/lamp.env.v2-stand-refused";
+/// Written before the low stand is, and gone once the body's start was read
+/// ([`settle`]): when it was written, then the `lamp.env` it replaced. A
+/// cut before that read leaves it, so the next round reads again.
+pub(crate) const LOW_STAND_PENDING: &str = "/etc/pai/body/lamp.env.v2-stand-pending";
+
+/// A low stand written whose start the body has not been read on yet.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Pending {
+    /// When it was written, seconds since the epoch: the journal's `--since`.
+    pub since: u64,
+    /// The lamp's own `lamp.env` it replaced.
+    pub was: String,
+    /// Written by this call, not found from an earlier cut round.
+    pub new: bool,
+}
+const SHIPPED_NOTE: &str = "# lamp body v2: the low stand, which its head pitch servo's own stored limits hold (factory.env SERVO_CAL), given by an update.";
+
+/// pai-body's own margin inside a servo's stored limits (body.rs
+/// `OWN_RANGE_MARGIN`): a stand nearer them is refused at its start.
+const OWN_RANGE_MARGIN: i64 = 20;
+
+/// The head pitch servo's own stored limits as the factory calibrated them:
+/// the fifth entry, `5:<offset>/<min>-<max>`, of the record's last
+/// `SERVO_CAL=` line (a reset keeps the record). None: no record, or not
+/// read as that.
+fn pitch_limits(root: &Path) -> Option<(i64, i64)> {
+    let text = regular_file::read(&root.join(FACTORY_ENV), MOST_FACTORY_ENV)
+        .ok()
+        .and_then(|b| String::from_utf8(b).ok())?;
+    let cal = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("SERVO_CAL="))
+        .next_back()?;
+    let (min, max) = cal
+        .split(' ')
+        .find_map(|entry| entry.strip_prefix("5:"))?
+        .split_once('/')?
+        .1
+        .split_once('-')?;
+    Some((min.parse().ok()?, max.parse().ok()?))
+}
+
+/// The kit's (5739be198d) lower stand from `lamp.env`'s poses line: pitch
+/// from `--home`, roll and yaw as the stand has them, shoulder and elbow
+/// from `--folded-arm`, each with the kit's offset. Only for a stand that
+/// is still v1's, on a body not yet told what it is, and only when the head
+/// pitch servo's own `limits` hold the lower pitch as pai-body needs them
+/// to (inside, less its margin): that is a v2 arm. A v1 arm's lower limit
+/// (1172 to 1441 in the factory's records) is far over home − 994, a v2
+/// arm's (738 to 892) under it (hw-first, c8025756195), so no new number
+/// tells them apart and the body never refuses the stand it gets.
+fn shipped_stand(line: &str, limits: (i64, i64)) -> Option<String> {
+    if line.split([' ', '"']).any(|w| w == "--body") {
+        return None;
+    }
+    let home = counts(first_list(line, "--home")?.1, 3)?;
+    let arm = counts(first_list(line, "--folded-arm")?.1, 2)?;
+    let now = counts(first_list(line, "--stand")?.1, 5)?;
+    if now[0] != V1_STAND_PITCH {
+        return None;
+    }
+    let (min, max) = limits;
+    if !(min + OWN_RANGE_MARGIN..=max - OWN_RANGE_MARGIN).contains(&(home[0] + LOWER_PITCH)) {
+        return None;
+    }
+    let pose = [
+        home[0] + LOWER_PITCH,
+        now[1],
+        now[2],
+        arm[0] + LOWER_SHOULDER,
+        arm[1] + LOWER_ELBOW,
+    ];
+    pose.iter()
+        .all(|c| (0..=4095).contains(c))
+        .then(|| pose.map(|c| c.to_string()).join(","))
+}
+
+/// A lamp body v2 that still stands on the v1 stand (#12860, hw-first
+/// c8020450421, c8026799460), told by its head pitch servo's own limits: its renamed `lamp.env` gets the kit's
+/// lower stand and `--body v2`, the old file kept at [`BEFORE_LOW_STAND`].
+/// The caller runs it only once no return can run (`job::return_gone`):
+/// 20540's and 21233's lamp-body has no `--body` and would not start on it,
+/// and a body that reads `/etc/pai/body/lamp.env` is 23970's or later,
+/// which has it. What it wrote over, when it wrote: the caller restarts
+/// pai-body then, and [`settle`]s it once the body's start is read. A
+/// pending one from a cut round comes back as it is, not written again. Not
+/// on a lamp whose body refused it once ([`LOW_STAND_REFUSED`]).
+pub(crate) fn give_low_stand(root: &Path) -> Result<Option<Pending>, String> {
+    if let Some(text) = text(root, LOW_STAND_PENDING, manifest::MOST_SETTINGS_BYTES)? {
+        let (since, was) = text.split_once('\n').ok_or("a pending low stand unread")?;
+        let since = since.parse().map_err(|_| "a pending low stand unread")?;
+        let was = was.to_owned();
+        return Ok(Some(Pending {
+            since,
+            was,
+            new: false,
+        }));
+    }
+    let Some(limits) = pitch_limits(root) else {
+        return Ok(None);
+    };
+    if std::fs::symlink_metadata(path(root, LOW_STAND_REFUSED, false)?).is_ok() {
+        return Ok(None);
+    }
+    let Some(lamp_env) = text(root, NEW_ENV, manifest::MOST_SETTINGS_BYTES)? else {
+        return Ok(None);
+    };
+    let mut poses = lamp_env.lines().filter(|l| l.starts_with("BODY_POSES="));
+    let (Some(line), None) = (poses.next(), poses.next()) else {
+        return Ok(None);
+    };
+    let literal = line
+        .strip_prefix("BODY_POSES=\"")
+        .and_then(|v| v.strip_suffix('"'))
+        .is_some_and(|v| !v.contains(['"', '\\', '$', '`']));
+    let Some(low) = shipped_stand(line, limits).filter(|_| literal) else {
+        return Ok(None);
+    };
+    let lowered = with_stand(line, &low).ok_or("no --stand")?;
+    let lowered = format!("{} --body v2\"", &lowered[..lowered.len() - 1]);
+    let mut converted = String::with_capacity(lamp_env.len() + SHIPPED_NOTE.len() + 16);
+    for piece in lamp_env.split_inclusive('\n') {
+        if piece.trim_end_matches('\n') == line {
+            converted.push_str(SHIPPED_NOTE);
+            converted.push('\n');
+            converted.push_str(&lowered);
+            if piece.ends_with('\n') {
+                converted.push('\n');
+            }
+        } else {
+            converted.push_str(piece);
+        }
+    }
+    let live = path(root, NEW_ENV, false)?;
+    let kept = path(root, BEFORE_LOW_STAND, false)?;
+    // The first old file is kept: a cut between the two writes leaves it,
+    // and the next round writes again from the same lamp.env.
+    if std::fs::symlink_metadata(&kept).is_err() {
+        records::write_whole(&kept, lamp_env.as_bytes(), 0o644)
+            .map_err(|e| format!("{BEFORE_LOW_STAND}: {e}"))?;
+    }
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    records::write_whole(
+        &path(root, LOW_STAND_PENDING, false)?,
+        format!("{since}\n{lamp_env}").as_bytes(),
+        0o644,
+    )
+    .map_err(|e| format!("{LOW_STAND_PENDING}: {e}"))?;
+    records::write_whole(&live, converted.as_bytes(), 0o644)
+        .map_err(|e| format!("{NEW_ENV}: {e}"))?;
+    Ok(Some(Pending {
+        since,
+        was: lamp_env,
+        new: true,
+    }))
+}
+
+/// The body's start on the low stand was read: refused (its pitch servo's
+/// stored limits do not hold it, body.md "The low stand") puts the lamp's
+/// own `lamp.env`, `was`, back and leaves [`LOW_STAND_REFUSED`] so no later
+/// round lowers it again; either way [`LOW_STAND_PENDING`] goes last.
+pub(crate) fn settle(root: &Path, refused: bool, was: &str) -> Result<(), String> {
+    if refused {
+        records::write_whole(&path(root, NEW_ENV, false)?, was.as_bytes(), 0o644)
+            .map_err(|e| format!("{NEW_ENV}: {e}"))?;
+        records::write_whole(
+            &path(root, LOW_STAND_REFUSED, false)?,
+            b"pai-body refused the low stand; lamp.env put back\n",
+            0o644,
+        )
+        .map_err(|e| format!("{LOW_STAND_REFUSED}: {e}"))?;
+    }
+    std::fs::remove_file(path(root, LOW_STAND_PENDING, false)?)
+        .map_err(|e| format!("{LOW_STAND_PENDING}: {e}"))
+}
+
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::records;
     use std::{fs, os::unix::fs::PermissionsExt};
@@ -361,5 +550,158 @@ pub(super) mod tests {
         let root = tmp.path().canonicalize().unwrap();
         assert_eq!(recognise_why(&root).unwrap(), None);
         assert_eq!(recognise(&root), None);
+    }
+
+    pub(crate) const POSES_V1_BDE1: &str = "BODY_POSES=\"--home 2017,2006,2045 --folded-arm 1956,2051 --stand 1772,2006,2045,2643,2587 --pitch-window 1740,2030 --torque on --gaze 755,555\"";
+    const POSES_V2_BDE1: &str = "BODY_POSES=\"--home 2017,2006,2045 --folded-arm 1956,2051 --stand 1023,2006,2045,2387,2052 --pitch-window 1740,2030 --torque on --gaze 755,555 --body v2\"";
+    /// lamp-bde1's factory record's calibration line (a v2 arm: pitch 765-2383).
+    pub(crate) const FACTORY_V2: &str = "HAT=v2 (PL4 wired, PL5 wired)\nSERVO_CAL=1:470/807-3272 2:1543/0-4095 3:1954/0-4095 4:-75/690-3413 5:51/765-2383 (2026-12-22 17:11:44 +0700)\n";
+
+    pub(crate) fn lamp_env_with(poses: &str) -> String {
+        format!("# lamp body\n{poses}\nOTHER=1\n")
+    }
+
+    /// Writes `bytes` at `name` under `root` (0644, parents 0755).
+    fn put_file(root: &Path, name: &str, bytes: &str) {
+        let file = root.join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::set_permissions(file.parent().unwrap(), fs::Permissions::from_mode(0o755)).unwrap();
+        records::write_whole(&file, bytes.as_bytes(), 0o644).unwrap();
+    }
+
+    /// A root holding factory.env `factory` (if any) and lamp.env `env` (if any).
+    pub(crate) fn low_root(
+        factory: Option<&str>,
+        env: Option<&str>,
+    ) -> (tempfile::TempDir, std::path::PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        if let Some(f) = factory {
+            put_file(&root, FACTORY_ENV, f);
+        }
+        if let Some(e) = env {
+            put_file(&root, &NEW_ENV[1..], e);
+        }
+        (tmp, root)
+    }
+
+    /// Asserts `give_low_stand` declines and leaves lamp.env and no backup.
+    fn assert_declined(factory: Option<&str>, env: Option<&str>) {
+        let (_tmp, root) = low_root(factory, env);
+        assert_eq!(give_low_stand(&root), Ok(None));
+        match env {
+            Some(e) => assert_eq!(fs::read_to_string(root.join(&NEW_ENV[1..])).unwrap(), e),
+            None => assert!(!root.join(&NEW_ENV[1..]).exists()),
+        }
+        assert!(!root.join(&BEFORE_LOW_STAND[1..]).exists());
+    }
+
+    /// lamp-bde1's v1 stand is lowered as kit 5739be198d wrote it, once.
+    #[test]
+    fn a_v2_lamp_on_the_v1_stand_is_lowered_once() {
+        let before = lamp_env_with(POSES_V1_BDE1);
+        let (_tmp, root) = low_root(Some(FACTORY_V2), Some(&before));
+        let pending = give_low_stand(&root).unwrap().unwrap();
+        assert_eq!((pending.was.as_str(), pending.new), (before.as_str(), true));
+        // A cut before the body's start was read: the next round reads it.
+        let again = give_low_stand(&root).unwrap().unwrap();
+        assert_eq!(
+            (again.since, again.was.as_str(), again.new),
+            (pending.since, before.as_str(), false)
+        );
+        settle(&root, false, &again.was).unwrap();
+        assert!(!root.join(&LOW_STAND_PENDING[1..]).exists());
+        let live = root.join(&NEW_ENV[1..]);
+        let expected = format!("# lamp body\n{SHIPPED_NOTE}\n{POSES_V2_BDE1}\nOTHER=1\n");
+        assert_eq!(fs::read_to_string(&live).unwrap(), expected);
+        let kept = root.join(&BEFORE_LOW_STAND[1..]);
+        assert_eq!(fs::read_to_string(&kept).unwrap(), before);
+        assert_eq!(give_low_stand(&root), Ok(None));
+        assert_eq!(fs::read_to_string(&live).unwrap(), expected);
+        assert_eq!(fs::read_to_string(&kept).unwrap(), before);
+    }
+
+    /// Only a head pitch servo whose own stored limits hold the lower
+    /// pitch (less pai-body's margin) is a v2 arm; the last SERVO_CAL counts.
+    #[test]
+    fn a_lamp_whose_pitch_limits_do_not_hold_the_low_stand_is_left_alone() {
+        let env = lamp_env_with(POSES_V1_BDE1);
+        let cal = |five: &str| format!("SERVO_CAL=1:470/807-3272 4:-75/690-3413 5:{five} (t)\n");
+        assert_declined(None, Some(&env));
+        assert_declined(Some("HAT=v2\nSERVO_STRESS_BODY=v2: a\n"), Some(&env));
+        // A v1 arm: lower limit 1172 over home 2017 - 994 = 1023.
+        assert_declined(Some(&cal("51/1172-3000")), Some(&env));
+        // Just inside the limit but not its margin: 1023 - 20 < 1004.
+        assert_declined(Some(&cal("51/1004-2383")), Some(&env));
+        // The last line counts.
+        assert_declined(
+            Some(&format!("{}{}", cal("51/765-2383"), cal("51/1172-3000"))),
+            Some(&env),
+        );
+        assert_declined(Some(&cal("51/x-2383")), Some(&env));
+        assert_declined(Some("SERVO_CAL=1:470/807-3272 (t)\n"), Some(&env));
+    }
+
+    /// The margin is pai-body's own, so the updater never lowers a stand
+    /// the body would refuse (Reviewer-lead, #12865).
+    #[test]
+    fn the_margin_is_the_bodys() {
+        let body = include_str!("../../../../body/src/body.rs");
+        assert!(body.contains(&format!(
+            "const OWN_RANGE_MARGIN: u16 = {OWN_RANGE_MARGIN};"
+        )));
+    }
+
+    /// The margin's edge: 1023 - 20 = 1003 is the highest lower limit taken.
+    #[test]
+    fn a_lower_limit_at_the_margin_is_a_v2_arm() {
+        let env = lamp_env_with(POSES_V1_BDE1);
+        let (_tmp, root) = low_root(Some("SERVO_CAL=5:51/1003-2383\n"), Some(&env));
+        assert!(give_low_stand(&root).unwrap().unwrap().new);
+    }
+
+    #[test]
+    fn a_lamp_env_that_is_not_one_plain_v1_stand_is_left_alone() {
+        let lowered = POSES_V1_BDE1.replace("1772,", "1023,");
+        let v1_body = POSES_V1_BDE1.replace("555\"", "555 --body v1\"");
+        let dollar = POSES_V1_BDE1.replace("--torque on", "--torque $T");
+        let two = format!("{POSES_V1_BDE1}\n{POSES_V1_BDE1}");
+        for poses in [lowered, v1_body, dollar, two] {
+            assert_declined(Some(FACTORY_V2), Some(&lamp_env_with(&poses)));
+        }
+        assert_declined(Some(FACTORY_V2), None);
+    }
+
+    /// A backup already there is the first old file and stays as it is.
+    #[test]
+    fn an_existing_backup_is_kept() {
+        let (_tmp, root) = low_root(Some(FACTORY_V2), Some(&lamp_env_with(POSES_V1_BDE1)));
+        put_file(&root, &BEFORE_LOW_STAND[1..], "older\n");
+        assert!(give_low_stand(&root).unwrap().is_some());
+        let kept = root.join(&BEFORE_LOW_STAND[1..]);
+        assert_eq!(fs::read_to_string(kept).unwrap(), "older\n");
+    }
+
+    /// A refused stand puts the lamp's own lamp.env back, and no later
+    /// round lowers it again.
+    #[test]
+    fn a_refused_low_stand_is_put_back_for_good() {
+        let before = lamp_env_with(POSES_V1_BDE1);
+        let (_tmp, root) = low_root(Some(FACTORY_V2), Some(&before));
+        let was = give_low_stand(&root).unwrap().unwrap().was;
+        settle(&root, true, &was).unwrap();
+        assert!(!root.join(&LOW_STAND_PENDING[1..]).exists());
+        let live = root.join(&NEW_ENV[1..]);
+        assert_eq!(fs::read_to_string(&live).unwrap(), before);
+        assert!(root.join(&LOW_STAND_REFUSED[1..]).is_file());
+        assert_eq!(give_low_stand(&root), Ok(None));
+        assert_eq!(fs::read_to_string(&live).unwrap(), before);
+    }
+
+    /// A lower stand outside 0..=4095 is not written.
+    #[test]
+    fn a_pose_out_of_range_is_left_alone() {
+        let poses = POSES_V1_BDE1.replace("--home 2017,", "--home 900,");
+        assert_declined(Some(FACTORY_V2), Some(&lamp_env_with(&poses)));
     }
 }
