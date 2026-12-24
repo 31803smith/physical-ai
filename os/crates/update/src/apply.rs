@@ -135,6 +135,13 @@ pub enum Op {
     Apply,
     /// What the apply of that build wrote put back.
     Back,
+    /// No setting: only [`host_steps`], by the writer of the build the
+    /// lamp now runs. The round that switched the lamp to a build ran the
+    /// writer it had, so the first round of the new build's own updater
+    /// asks this of its writer (#12860, R15a on lamp-bde1). A writer older
+    /// than this op reads no request, so only a writer of the round's own
+    /// build is asked.
+    Host,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -747,20 +754,48 @@ pub fn run(
     match request.op {
         Op::Apply => {
             apply(root, &folder, records, key, &request, &mut guarded, say)?;
-            // Once no return can run, the old settings names lead to the
-            // new ones (Names goal 3, the PM's ruling, #9961 c7860464150):
-            // here, as only this writer may write /etc; the round's
-            // sandbox can't (tests-9674 on lamp-dbda, c7861888364).
-            if crate::migration::job::return_gone_at(records, key) {
-                for line in crate::migration::settings_links::forward(root) {
-                    say(&line);
-                }
-                amp_drop_in(root, &mut guarded, say);
-                low_stand(root, &mut guarded, say);
-            }
+            let gone = crate::migration::job::return_gone_at(records, key);
+            host_steps(root, gone, &mut guarded, say);
             Ok(())
         }
         Op::Back => back(root, &folder, request.sequence, &mut guarded, say),
+        Op::Host => {
+            let gone = crate::migration::job::return_gone_at(records, key);
+            host_steps(root, gone, &mut guarded, say);
+            write_json(
+                &folder.join(DONE),
+                &Done {
+                    version: VERSION,
+                    op: Op::Host,
+                    sequence: request.sequence,
+                    records: BTreeMap::new(),
+                },
+            )
+            .map_err(|error| format!("{DONE}: {error}"))
+        }
+    }
+}
+
+/// What this writer does to the lamp itself once no return can run, as
+/// only it may write /etc; the round's sandbox can't (tests-9674 on
+/// lamp-dbda, c7861888364): the old settings names lead to the new ones
+/// (Names goal 3, the PM's ruling, #9961 c7860464150), HAT v2's amp
+/// drop-in comes back, and a body v2 lamp gets its low stand: with
+/// `return_gone` (`job::return_gone_at`) only. Each does nothing when done
+/// already, so it runs after every apply and on
+/// [`Op::Host`]. A step's failure is only said.
+fn host_steps(
+    root: &Path,
+    return_gone: bool,
+    command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
+    say: &mut dyn FnMut(&str),
+) {
+    if return_gone {
+        for line in crate::migration::settings_links::forward(root) {
+            say(&line);
+        }
+        amp_drop_in(root, command, say);
+        low_stand(root, command, say);
     }
 }
 
@@ -1375,6 +1410,39 @@ mod tests {
             assert_eq!(restarts, if refused { 2 } else { 1 });
             assert!(!root.join(&body_v2::LOW_STAND_PENDING[1..]).exists());
         }
+    }
+
+    /// The host steps run on `Op::Host` with no setting and leave a
+    /// receipt for it; before the return is gone they do nothing (#12860,
+    /// R15a on lamp-bde1: the switch round's apply ran the old writer).
+    #[test]
+    fn the_host_steps_alone_give_the_low_stand_once_the_return_is_gone() {
+        use crate::migration::host::body_v2::{self, tests as v2};
+        let before = v2::lamp_env_with(v2::POSES_V1_BDE1);
+        let (_tmp, root) = v2::low_root(Some(v2::FACTORY_V2), Some(&before));
+        let live = || std::fs::read_to_string(root.join(&body_v2::NEW_ENV[1..])).unwrap();
+        let mut ran = Vec::new();
+        let mut command = |parts: &[&str]| {
+            ran.push(parts[0].to_owned());
+            if parts[0] == "journalctl" {
+                Err("no entries".to_owned())
+            } else {
+                Ok(())
+            }
+        };
+        host_steps(&root, false, &mut command, &mut |_| {});
+        assert_eq!(live(), before);
+        host_steps(&root, true, &mut command, &mut |_| {});
+        assert_ne!(live(), before);
+        assert!(ran.iter().any(|c| c == "systemctl"));
+        // `lamp-update-back apply` on a staged `Op::Host`: no envelope, a
+        // receipt for that op and build, no setting recorded.
+        let records = root.join("var/lib/lamp-update");
+        stage(&records, Op::Host, 7, None, false).unwrap();
+        run(&root, &records, &[0; 32], &mut |_| Ok(()), &mut |_| {}).unwrap();
+        let mut state = State::default();
+        assert!(merge_for(&records, &mut state, Op::Host, 7).unwrap());
+        assert!(state.settings.is_empty());
     }
     use ring::{rand::SystemRandom, signature::Ed25519KeyPair, signature::KeyPair};
 

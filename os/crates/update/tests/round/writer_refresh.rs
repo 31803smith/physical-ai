@@ -601,3 +601,39 @@ fn a_writer_refreshed_before_a_return_is_judged_on_the_old_os_too() {
         assert!(!started_writer(&lamp), "{:?}", lamp.calls());
     }
 }
+
+/// The writer's host steps (`apply::Op::Host`) are asked once of the
+/// writer of the build the lamp runs, in its updater's first up-to-date
+/// round, with no setting in the build: the round that switched to it ran
+/// the writer before (#12860, R15a on lamp-bde1). A writer the refresh left
+/// older is never asked: it reads no such request.
+#[test]
+fn a_builds_own_writer_is_asked_for_the_host_steps_once_with_no_setting() {
+    let run = |refreshes: bool| {
+        let mut lamp = lamp();
+        if !refreshes {
+            lamp.systemd.writer = None;
+        }
+        let asked = Rc::new(RefCell::new(Vec::new()));
+        let (root, key, seen) = (lamp.root.clone(), lamp.config.key, Rc::clone(&asked));
+        lamp.systemd.applier = Some(Box::new(move || {
+            let records = root.join("var/lib/lampos-update");
+            let request: apply::Request =
+                serde_json::from_slice(&fs::read(records.join("apply/request.json")).unwrap())
+                    .unwrap();
+            seen.borrow_mut().push((request.op, request.sequence));
+            apply::run(&root, &records, &key, &mut |_| Ok(()), &mut |_| {})
+        }));
+        let first = lamp.round();
+        assert!(matches!(first, Outcome::UpToDate(_)), "{first:?}");
+        lamp.round();
+        let asked = asked.borrow().clone();
+        (asked, lamp)
+    };
+    let (asked, lamp) = run(true);
+    assert_eq!(asked.len(), 1, "{asked:?} {:?}", lamp.said);
+    assert_eq!(asked[0].0, apply::Op::Host);
+    assert!(!lamp.exists("/var/lib/lampos-update/apply/request.json"));
+    let (asked, _) = run(false);
+    assert!(asked.is_empty(), "{asked:?}");
+}

@@ -78,6 +78,9 @@ pub const RENAMED_DRY: &str = "signed renamed release, taken by a real round or 
 pub const BODY_LET_GO: Duration = Duration::from_secs(3);
 /// How often the world is looked at while waiting and watching.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
+/// In the records folder: the build and writer whose host steps ran
+/// (`Round::host_steps`), `<sequence> <writer sha256>`.
+const HOST_STEPS: &str = "host-steps";
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -673,6 +676,9 @@ pub(crate) fn observed_round(
     // it with the parts it added (`start_added`).
     if let Outcome::UpToDate(sequence) = outcome {
         run.start_added(&[], sequence);
+        // The same for the writer's host steps (`apply::Op::Host`): the
+        // switching round's apply, if any, ran the old writer's (#12860).
+        run.host_steps(sequence);
     }
     // sysstat's kept files (#7254), as the boot run removes them: a lamp
     // that takes a build by a round and never reboots gets the journal's
@@ -2397,6 +2403,34 @@ impl Run<'_, '_> {
             .save_state(&state)
             .and_then(|()| apply::finish(&records))
             .map_err(|error| format!("the state cannot be written: {error}"))
+    }
+
+    /// The writer's host steps (`apply::Op::Host`) asked once for each
+    /// build and writer, in an up-to-date round of a lamp-update whose own
+    /// writer the lamp has: the first round of a build's own updater, as
+    /// the round that switched to it ran the writer before. Recorded in
+    /// [`HOST_STEPS`] only once they ran; a round that applies only.
+    fn host_steps(&mut self, sequence: u64) {
+        let Some(running) = self.config.writer_from.clone() else {
+            return;
+        };
+        if !self.config.apply || !crate::writer_swap::holds(&self.config.root, running.bytes()) {
+            return;
+        }
+        let mark = format!("{sequence} {}\n", manifest::sha256_hex(running.bytes()));
+        let at = self.records.folder().join(HOST_STEPS);
+        if fs::read(&at).is_ok_and(|was| was == mark.as_bytes()) {
+            return;
+        }
+        if let Err(why) = self.ask_apply(apply::Op::Host, sequence) {
+            self.say(&format!(
+                "the settings writer's host steps did not run: {why}"
+            ));
+        } else if let Err(error) = write_whole(&at, mark.as_bytes(), 0o600) {
+            self.say(&format!(
+                "the settings writer's host steps ran and are not recorded: {error}"
+            ));
+        }
     }
 
     /// The settings the state now records, as `lamp-update-apply` left them:
