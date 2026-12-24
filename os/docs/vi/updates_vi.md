@@ -913,6 +913,17 @@ của bộ công cụ (dịch vụ thay thế nút reset, trình đọc riêng t
 cách dev đã để riêng, hoặc drop-in dev dưới một trong hai unit Controls) bị từ
 chối "HAT v2 reset kit present; rename held for its handoff" trước các kiểm
 tra bên dưới, như trên 23970, cho đến khi các hàng nghe của HAT v2 (R11) đạt.
+**Trình cập nhật hỏi cả bo mạch** (`hat_board.rs`), vì máy mới thiết lập từ ứng
+dụng không có tệp nào của bộ công cụ: một máy như vậy đã chuyển với pin của v1
+và công tắc riêng tư bị đọc ngược (#12192, c8022344962). PL4
+(`/dev/gpiochip1`, chân 4) được nối trên v2, tới đầu thứ hai của công tắc
+trượt, nên giữ nguyên mức dù đặt điện trở kéo nào; trên v1 nó đi theo điện trở
+kéo. Trình cập nhật đọc chân này với mỗi điện trở kéo, hai lần, ở chế độ ngõ
+vào, không bao giờ xuất tín hiệu. Máy có bo mạch v2 bị từ chối "HAT v2 board;
+rename held". Máy không phân biệt được (chân đang bị dùng, không đọc được, hoặc
+đổi mức trong lúc đọc) bị từ chối "cannot tell a HAT v1 board from a v2; rename
+held", kèm nguyên nhân, và được hỏi lại ở vòng sau. Khi dưới thư mục gốc không
+có chip này, như ở bản chụp đĩa, chỉ các tệp của bộ công cụ được đọc.
 Đó là `HATV2_MOVES` trong `migration/job.rs`, đang tắt; khi bật, các kiểm tra
 bên dưới quyết định. **Máy thử Gate là ngoại lệ** (Lead, #12192 c7991906886,
 để R11a, R11d và R11e2 thử lần chuyển thật): máy HAT v2 được một giấy phép Gate
