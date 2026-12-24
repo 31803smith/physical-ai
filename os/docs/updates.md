@@ -5305,7 +5305,12 @@ A pause is a later grant with share 0, and every lamp takes a later revision
 over the one it holds. Before signing it checks:
 
 - GitHub stable's envelope is byte for byte the pinned build's own
-  (`lampos-lamp-voice-<seq>`), and carries level 19, `lamp-update` and 1,000 bps (the four grant scripts check exactly 19: a build from before the bump can no longer be granted or promoted);
+  (`lampos-lamp-voice-<seq>`), and carries level 19, `lamp-update` and 1,000 bps. A build that asks level 18 is
+  still signed for when the grant is a pause (share 0) or keeps or lowers the
+  share of its live stable grant: never a first wave, a gate or a raise, so a
+  wave paused after the bump stays at or below the share it has. The Gate and
+  development-feed grants likewise renew a level-18 build's grant for the same
+  lamps only, and the bench takes level 19 only;
 - the CDN's envelope verifies with the same key and is its mirror: the same
   manifest but for the files and model URLs, with its files under
   `lampos/stable/<seq>/files/`;

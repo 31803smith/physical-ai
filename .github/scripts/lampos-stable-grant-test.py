@@ -217,6 +217,53 @@ class Stable(unittest.TestCase):
             fields, base64.b64encode(self.public), self.key)
         self.refused("for a newer build")
 
+    def level(self, level):
+        """The same build asking updater `level`, on both feeds."""
+        self.manifest["min_updater"] = level
+        envelope = self.seal(self.manifest)
+        self.github_envelope = self.pinned = self.assets[0]["body"] = envelope
+        self.cdn_envelope = self.seal(dict(self.manifest, files_url=f"{CDN}{self.seq}/files/"))
+        self.bucket[f"lampos/stable/{P.MANIFEST}"] = self.cdn_envelope
+        self.inputs.update(github_envelope_sha256=hashlib.sha256(envelope).hexdigest(),
+                           cdn_envelope_sha256=hashlib.sha256(self.cdn_envelope).hexdigest())
+
+    def wave(self, share):
+        """A live stable grant for this build at `share`, signed before the level rose."""
+        fields = dict(channel="lamp-voice", sequence=self.seq, revision=1,
+                      github_envelope_sha256=self.inputs["github_envelope_sha256"],
+                      cdn_envelope_sha256=self.inputs["cdn_envelope_sha256"],
+                      audience="stable", share_bps=share, gate_ids=[], not_before=800,
+                      expires_at=5000)
+        body = P.G["signed_grant"](fields, base64.b64encode(self.public), self.key)
+        self.assets.append(dict(name=P.ASSET, id=2, body=body))
+        self.bucket[f"lampos/stable/{P.ASSET}"] = body
+
+    def test_a_level_18_wave_can_be_paused_kept_or_cut_but_never_raised(self):
+        self.level(18)
+        self.wave(3000)
+        self.inputs["share_bps"] = "3001"
+        self.refused("a first grant or a raise needs updater 19")
+        for revision, share in enumerate((3000, 500, 0), 2):
+            self.inputs["share_bps"] = str(share)
+            self.dispatch()
+            self.assertEqual((self.served()["share_bps"], self.served()["revision"]), (share, revision))
+        self.inputs["share_bps"] = "500"
+        self.refused("a first grant or a raise needs updater 19")
+
+    def test_a_level_18_build_takes_no_first_wave_or_gate_but_can_be_paused(self):
+        self.level(18)
+        self.refused("a first grant or a raise needs updater 19")
+        self.gate()
+        self.refused("a first grant or a raise needs updater 19")
+        self.inputs.update(gate_ids="", share_bps="0")
+        self.dispatch()
+        self.assertEqual(self.served()["share_bps"], 0)
+
+    def test_any_other_level_is_refused_even_for_a_pause(self):
+        self.level(17)
+        self.inputs["share_bps"] = "0"
+        self.refused("wrong signed build policy")
+
     def gate(self):
         ident = hashlib.sha256(b"lampos-rollout/1\0lamp-0007").hexdigest()
         self.inputs.update(gate_ids=ident, share_bps="10000", expires_at="5000")
