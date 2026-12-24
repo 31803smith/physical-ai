@@ -19,7 +19,9 @@ mod switch;
 use super::{admission, catalog};
 use crate::{
     fetch::Channel,
-    fixed_copy, manifest, own,
+    fixed_copy,
+    hat_board::{self, Board},
+    manifest, own,
     records::{Records, State},
     rollout,
     round::Config,
@@ -63,6 +65,12 @@ const HATV2_SLIDE_HELD: &str = "HAT v2 board whose pins read v1's slide; rename 
 /// product: the new OS's sound files follow the board.
 const HATV2_SOUND_HELD: &str =
     "early HAT v2 lamp with neither the ReSpeaker Lite nor the Basic DAC; rename held";
+/// Why a lamp whose board says it is HAT v2 keeps its product, with no file
+/// of the kit on it: a new one set up from the app.
+const HATV2_BOARD_HELD: &str = "HAT v2 board; rename held";
+/// Why a lamp whose board gives no clear answer keeps its product. What it
+/// answered follows.
+const HAT_UNSURE_HELD: &str = "cannot tell a HAT v1 board from a v2; rename held";
 
 /// What the factory kit leaves only on a HAT v2 board (#9865, #11461): its
 /// reset stand-in, its privacy reader, and the lamp's own pins kept aside
@@ -79,7 +87,7 @@ const OWN_PINS: &str = "/etc/lampOS/controls/controls-pins.json";
 
 /// Whether the lamp under `root` has a trace of the HAT v2 kit
 /// ([`V2_TRACES`]). Anything at a trace's path counts, a link included.
-fn v2_board(root: &Path) -> bool {
+fn kit_marks_v2(root: &Path) -> bool {
     V2_TRACES
         .iter()
         .any(|path| fs::symlink_metadata(root.join(&path[1..])).is_ok())
@@ -89,7 +97,7 @@ fn v2_board(root: &Path) -> bool {
 /// [`V2_TRACES`], or the kit's dev drop-in under either Controls unit.
 fn hatv2_traces(root: &Path) -> bool {
     let dir = root.join("etc/systemd/system");
-    v2_board(root)
+    kit_marks_v2(root)
         || !absent(&dir.join("lamp-controls.service.d/zz-hatv2-dev.conf"))
         || !absent(&dir.join("pai-controls.service.d/zz-hatv2-dev.conf"))
 }
@@ -103,8 +111,19 @@ fn own_pins_read_v2_slide(root: &Path) -> bool {
         && fs::read_to_string(&pins).is_ok_and(|text| crate::hatv2_buttons::reads_v2_slide(&text))
 }
 
-/// Whether this lamp is held as a HAT v2 lamp for this round: it has a
-/// trace of the kit ([`hatv2_traces`]) while [`HATV2_MOVES`] is off, and no
+/// Why the board itself holds the lamp, if it does: it is HAT v2, or it
+/// cannot be told from one. The next round asks again.
+fn held_by(board: &Board) -> Option<String> {
+    match board {
+        Board::V1 | Board::NoChip => None,
+        Board::V2 => Some(HATV2_BOARD_HELD.into()),
+        Board::Unsure(why) => Some(format!("{HAT_UNSURE_HELD}: {why}")),
+    }
+}
+
+/// Whether this lamp is held as a HAT v2 lamp for this round: its board is
+/// not known to be v1's ([`hat_board`]) or it has a trace of the kit
+/// ([`hatv2_traces`]), while [`HATV2_MOVES`] is off, and no
 /// live gate grant names it for the release on offer. A gate lamp the grant
 /// names goes on to the checks below, which decide whether it moves; a
 /// customer lamp is never named by a gate grant, so it keeps its product. A
@@ -120,7 +139,7 @@ pub(super) fn hatv2_held(
     channel: &mut dyn Channel,
     records: &Records,
 ) -> bool {
-    if HATV2_MOVES || !hatv2_traces(&config.root) {
+    if HATV2_MOVES || !(hatv2_traces(&config.root) || hat_board::board(&config.root).may_be_v2()) {
         return false;
     }
     let bytes = match pin {
@@ -157,6 +176,11 @@ fn ready(root: &Path, records: &Records) -> Result<State, String> {
 /// [`ready`], with `hold` saying whether a HAT v2 lamp is held
 /// ([`hatv2_held`]).
 pub(super) fn ready_for(root: &Path, records: &Records, hold: bool) -> Result<State, String> {
+    ready_on(root, records, hold, &hat_board::board(root))
+}
+
+/// [`ready_for`] on a lamp whose board said `board`.
+fn ready_on(root: &Path, records: &Records, hold: bool, board: &Board) -> Result<State, String> {
     admission::settled(root)?;
     let kept = root.join("var/lib/lamp-journal");
     if !absent(&root.join("var/lib/pai-journal"))
@@ -175,8 +199,16 @@ pub(super) fn ready_for(root: &Path, records: &Records, hold: bool) -> Result<St
     }
     // HAT v2 lamps keep their product until R11 passes ([`HATV2_MOVES`]),
     // but for the gate's named lamps ([`hatv2_held`]).
-    if hold && hatv2_traces(root) {
-        return Err(HATV2_HELD.into());
+    // The board is asked as well as the kit's files: a new lamp set up from
+    // the app has none of them, and moved with v1's pins (#12192,
+    // c8022344962).
+    if hold {
+        if hatv2_traces(root) {
+            return Err(HATV2_HELD.into());
+        }
+        if let Some(why) = held_by(board) {
+            return Err(why);
+        }
     }
     // HAT v2 (#9865, #11461): the kit's older dev way, on the early lamps
     // (the factory kit's first way, 9-11 Dec), copies its own pins over Controls' at each start through a
@@ -211,13 +243,19 @@ pub(super) fn ready_for(root: &Path, records: &Records, hold: bool) -> Result<St
     // switch carries the lamp's own pins as they are, so a HAT v2 board
     // whose pins read v1's slide, or that has none (the build's are v1's),
     // would have the renamed Controls read privacy ON as open and allow the
-    // microphones. A lamp the kit marked as HAT v2 moves only when its own
-    // pins read v2's slide (the PM on #12192, c7941594993). An early lamp
+    // microphones. A lamp that is HAT v2 by its board or the kit's files, or
+    // whose board gives no clear answer, moves only when its own pins read
+    // v2's slide (the PM on #12192, c7941594993). An early lamp
     // the switch moves is past this: its pins on disk are the kit's, with
     // v1's slide, but the switch carries them with v2's
     // (`hatv2_buttons::early_pins`), and its preflight above read them so.
-    if !early && v2_board(root) && !own_pins_read_v2_slide(root) {
-        return Err(HATV2_SLIDE_HELD.into());
+    if !early && !own_pins_read_v2_slide(root) {
+        if kit_marks_v2(root) || *board == Board::V2 {
+            return Err(HATV2_SLIDE_HELD.into());
+        }
+        if let Some(why) = held_by(board) {
+            return Err(why);
+        }
     }
     // The kit's privacy reader holds the slide's line for the old Controls
     // and stays live after the dev drop-in is taken off by hand. The switch
@@ -409,6 +447,91 @@ mod tests {
             assert!(ready(root, &records).is_err());
             assert_eq!(fs::read(&path).unwrap(), b"pending");
             fs::remove_file(path).unwrap();
+        }
+    }
+
+    /// A new HAT v2 lamp set up from the app has v1's pins and no file of the
+    /// kit. It moved, and its slide read backwards (#12192, c8022344962). Its
+    /// board holds it now, named by a gate grant or not, and so does one that
+    /// cannot be told; only pins that read v2's slide are safe on both.
+    #[test]
+    fn a_lamp_with_no_kit_files_moves_with_v1s_pins_only_when_its_board_is_v1() {
+        let v1_pins = include_str!("../../../../deploy/product/settings/controls-pins.json");
+        let v2_pins = include_str!("../../../controls/fixtures/privacy-pins-hat-v2.json");
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let records = Records::new(root.join("var/lib/lampos-update"));
+        let pins = root.join(&OWN_PINS[1..]);
+        for dir in [
+            records.folder(),
+            &root.join("etc/systemd/system"),
+            &root.join("var/lib/lampos-setup"),
+            pins.parent().unwrap(),
+        ] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        fs::write(root.join("etc/systemd/system/lampos.target"), "old").unwrap();
+        fs::write(root.join("var/lib/lampos-setup/done"), "").unwrap();
+        let state = State {
+            installed: Some(Build {
+                sequence: 21233,
+                commit: "a".repeat(40),
+            }),
+            ..State::default()
+        };
+        records.save_state(&state).unwrap();
+        let unsure = Board::Unsure("busy".into());
+        let why_unsure = format!("{HAT_UNSURE_HELD}: busy");
+        // (own pins, board, why it is held in a round, and why when a live
+        // gate grant names it)
+        for (own, board, round, gate) in [
+            (Some(v1_pins), &Board::V1, None, None),
+            (None, &Board::V1, None, None),
+            (Some(v1_pins), &Board::NoChip, None, None),
+            (
+                Some(v1_pins),
+                &Board::V2,
+                Some(HATV2_BOARD_HELD),
+                Some(HATV2_SLIDE_HELD),
+            ),
+            (
+                None,
+                &Board::V2,
+                Some(HATV2_BOARD_HELD),
+                Some(HATV2_SLIDE_HELD),
+            ),
+            (Some(v2_pins), &Board::V2, Some(HATV2_BOARD_HELD), None),
+            (
+                Some(v1_pins),
+                &unsure,
+                Some(why_unsure.as_str()),
+                Some(why_unsure.as_str()),
+            ),
+            (Some(v2_pins), &unsure, Some(why_unsure.as_str()), None),
+        ] {
+            match own {
+                Some(text) => fs::write(&pins, text).unwrap(),
+                None => drop(fs::remove_file(&pins)),
+            }
+            let round = round.filter(|_| !HATV2_MOVES).or(gate);
+            for (hold, held) in [(!HATV2_MOVES, round), (false, gate)] {
+                assert_eq!(
+                    ready_on(root, &records, hold, board).err().as_deref(),
+                    held,
+                    "{board:?}, hold {hold}, own pins {}",
+                    own.is_some()
+                );
+            }
+        }
+        // The board under the root is what the round and the offline check
+        // ask: a chip that cannot be read holds the lamp in both.
+        fs::write(&pins, v1_pins).unwrap();
+        assert!(ready(root, &records).is_ok(), "no chip, no kit");
+        fs::create_dir(root.join("dev")).unwrap();
+        fs::write(root.join("dev/gpiochip1"), "").unwrap();
+        for hold in [true, false] {
+            let why = ready_for(root, &records, hold).unwrap_err();
+            assert!(why.starts_with(HAT_UNSURE_HELD), "{why}");
         }
     }
 

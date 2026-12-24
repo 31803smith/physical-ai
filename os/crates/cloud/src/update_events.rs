@@ -370,6 +370,8 @@ mod tests {
     /// unless idle, and the last end `(outcome, its start, at)`.
     fn status(now: &str, running: u64, last: Option<(&str, Option<u64>, u64)>) -> UpdateStatus {
         UpdateStatus {
+            updater: None,
+            hardware: None,
             running: Some(built(running)),
             now: now.into(),
             last: last.map(|(outcome, started, at)| UpdateResult {

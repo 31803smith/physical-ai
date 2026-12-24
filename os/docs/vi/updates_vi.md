@@ -319,6 +319,8 @@ Danh sách sao chép gồm cặp tệp mô tả robot, dấu bật sysstat và k
 
 Quá trình đổi tên mang theo `controls/controls.json`, `controls/controls-pins.json` và `expression/expression.json` riêng của đèn từ `/etc/lampOS/` sang `/etc/pai/`, thay cho bản mặc định của bản dựng. Chân mặc định của bản dựng là của bo v1, nên nếu không mang theo, đèn HAT v2 sẽ đọc ngược công tắc riêng tư và mọi đèn sẽ mất hiệu chỉnh đầu từ nhà máy (`head_pads`, `head_rest`). Các tệp cũ được giữ nguyên, và khi quay lại chỉ các bản mới bị gỡ. `records.json` có ghi đường dẫn nên vẫn dùng bản của bản dựng. Chân của đèn HAT v2 được thêm `button_chip` theo cùng quy tắc mà một vòng cập nhật dùng (`hatv2_buttons::given_text`, #9865), trừ khi tại `/etc/systemd/system/lamp-hatv2-reset.service` có một unit không phải của bộ kit. Khi chân được mang theo đọc BT_3, quá trình chuyển dừng dịch vụ reset thay thế của bộ kit và cất unit của nó theo mã băm thành `lamp-hatv2-reset.service.before-pai`, giữ nguyên liên kết kích hoạt, để Controls mới đọc nút reset ngay sau khi chuyển. Mọi lần quay lại đều đặt unit về đúng từng byte và khởi động lại nó, vì Controls cũ không đọc được BT_3.
 
+Unit đặt mức loa chuyển tên cùng các drop-in của nó (`migration/speaker_unit.rs`). Unit này do image cài, còn bản phát hành không mang các tệp của image, trong khi quá trình đổi tên chuyển hai drop-in của nó, `zz-factory-speaker.conf` (mức của nhà máy) và `zzz-loudness-boost.conf`, vào `pai-cmedia-speaker.service.d/`. Trên đèn làm từ image cũ không có unit nào mang tên đó, nên luật udev cũ chạy unit cũ mà không có hai drop-in: từ lần bật nguồn đầu tiên sau khi đổi tên, loa ở mức -28 dB của image. Giờ chính `lamp-cmedia-speaker.service` của đèn mang tên `pai-cmedia-speaker.service`, và tên cũ là alias của nó, nên luật cũ chạy unit mới với cả hai drop-in. Quá trình đổi tên làm việc này trước lần bật nguồn kế tiếp. Đèn đã đổi tên từ trước được sửa ở vòng cập nhật kế tiếp: vòng đó nạp lại systemd và khởi động lại unit một lần nếu có card loa, nên mức loa trở lại mà không cần tắt bật nguồn. Nội dung unit là của chính đèn, nên mức của từng biến thể hay chỉnh sửa tay được giữ nguyên; nếu cả hai unit cùng có mà khác nhau, cả hai được để nguyên và vòng cập nhật nói rõ. Không drop-in nào được đặt lại ở tên cũ: lần khôi phục cài đặt gốc kế tiếp sẽ coi đó là quá trình đổi tên chưa xong và từ chối. Quay lại tên cũ không cần thêm bước nào, vì systemd cũng nạp drop-in của alias.
+
 Đèn được bộ kit phần cứng gắn lamp body v2 trên 21233 có một drop-in trên `lamp-body`, `zz-hw-body-v2.conf`, chạy `lamp-body` v2 riêng của bộ kit với tư thế đứng thấp trong `/opt/hw-first/body-v2/stand.env`; bộ kit không bao giờ sửa `lamp.env`. Quá trình chuyển cất mọi tệp `*.conf` trong `lamp-body.service.d` sang bên cạnh theo đúng mã băm thực của nó thành `<tên>.before-pai`, khi Body đã dừng, và trả lại từng tệp đúng từng byte khi quay lại; không tệp nào bị xét hay bị từ chối. `lamp-body.service` trở thành bí danh của `pai-body.service`, và systemd nạp drop-in của bí danh, nên một tệp còn để lại ở đó sẽ chạy Body mới với dòng khởi động cũ. Chỉ `exit-note.conf` đã ghim của nó được kiểm tra theo byte, như trên mọi đơn vị cũ. Một drop-in ở đó không phải tệp thường, hoặc tên `.before-pai` của nó đã bị chiếm, được để nguyên như trên mọi đơn vị cũ (#11562); chỉ khi tên `zz-hw-body-v2.conf.before-pai` của chính bộ kit đã bị chiếm thì bước ghi nhận mới dừng lại và nêu đường dẫn đó. Sau đó quá trình đổi tên nhận đúng bộ kit (`migration/host/body_v2.rs`): drop-in đúng từng byte như bộ kit ghi cho tên của đèn này và dòng khởi động `lamp-body` của 21233, tệp tư thế đứng đúng như bộ kit suy ra từ `lamp.env` của đèn này (pitch thấp hơn home 994, vai cao hơn tư thế gập 431 và khuỷu 1, giữ roll và yaw của đèn), và tệp chạy của bộ kit theo mã băm. Với đèn đó, sau khi việc di chuyển được xác nhận, quá trình chuyển còn giữ `/etc/pai/body/lamp.env` đã chuyển sang bên cạnh thành `lamp.env.before-pai` rồi ghi vào chỗ đó cùng tệp ấy với tư thế đứng của bộ kit và `--body v2` trên dòng tư thế, dưới một dòng chú thích: đúng dạng của đèn v2 trên sản phẩm này ([body.md](../body.md), "The low stand"), để Body mới đứng thấp như cũ và thả servo khi nghỉ. Khi quay lại, tệp đó được gỡ, `lamp.env` riêng của đèn và drop-in được đặt lại đúng từng byte trước khi sản phẩm cũ khởi động, nên `lamp-body` của bộ kit chạy lại. Nếu `lamp.env` đã đổi sau khi chuyển thì việc quay lại tùy chọn bị từ chối, như khi hồ sơ robot đã đổi. Bất cứ tệp nào ở đường dẫn của drop-in mà không đúng của bộ kit cũng được cất sang bên cạnh như vậy nhưng không được mang theo: Body của đèn đó chạy các tư thế trong `lamp.env` riêng của nó, cùng các servo với tư thế đứng mặc định. `lamp.env` mang theo cần Body có lamp body v2, nên thay đổi này đi cùng bản dựng có nó.
 
 Sau khi khởi động, khôi phục có thể làm mất dữ liệu vừa ghi hoặc đưa
@@ -1041,6 +1043,17 @@ của bộ công cụ (dịch vụ thay thế nút reset, trình đọc riêng t
 cách dev đã để riêng, hoặc drop-in dev dưới một trong hai unit Controls) bị từ
 chối "HAT v2 reset kit present; rename held for its handoff" trước các kiểm
 tra bên dưới, như trên 23970, cho đến khi các hàng nghe của HAT v2 (R11) đạt.
+**Trình cập nhật hỏi cả bo mạch** (`hat_board.rs`), vì máy mới thiết lập từ ứng
+dụng không có tệp nào của bộ công cụ: một máy như vậy đã chuyển với pin của v1
+và công tắc riêng tư bị đọc ngược (#12192, c8022344962). PL4
+(`/dev/gpiochip1`, chân 4) được nối trên v2, tới đầu thứ hai của công tắc
+trượt, nên giữ nguyên mức dù đặt điện trở kéo nào; trên v1 nó đi theo điện trở
+kéo. Trình cập nhật đọc chân này với mỗi điện trở kéo, hai lần, ở chế độ ngõ
+vào, không bao giờ xuất tín hiệu. Máy có bo mạch v2 bị từ chối "HAT v2 board;
+rename held". Máy không phân biệt được (chân đang bị dùng, không đọc được, hoặc
+đổi mức trong lúc đọc) bị từ chối "cannot tell a HAT v1 board from a v2; rename
+held", kèm nguyên nhân, và được hỏi lại ở vòng sau. Khi dưới thư mục gốc không
+có chip này, như ở bản chụp đĩa, chỉ các tệp của bộ công cụ được đọc.
 Đó là `HATV2_MOVES` trong `migration/job.rs`, đang tắt; khi bật, các kiểm tra
 bên dưới quyết định. **Máy thử Gate là ngoại lệ** (Lead, #12192 c7991906886,
 để R11a, R11d và R11e2 thử lần chuyển thật): máy HAT v2 được một giấy phép Gate
@@ -1852,3 +1865,44 @@ vào bản kê cho từng cấu hình phần cứng. Tùy chọn
 `--image` dùng riêng cho toàn bộ ảnh hệ thống. Khi cập nhật, máy giữ lại
 các chỉnh sửa cục bộ. journald đọc `ForwardToSyslog=no` ở lần khởi động
 kế tiếp. Giới hạn 20 MiB không đảm bảo thời gian lưu cố định.
+
+## Phần cứng của đèn (`hardware`)
+
+`update/status` còn mang `hardware`; `system.info` và báo cáo sức khỏe chuyển
+tiếp nguyên giá trị này:
+
+```json
+"hardware": {"hat": "v1", "body": "unknown", "hat_from": "board", "sound_cards": ["c-media", "usb-mic"]}
+```
+
+`hat` và `body` là `v1`, `v2` hoặc `unknown`; `hat_from` là `board`, `factory`
+hoặc `none`. Trường này chỉ để báo: không quyết định cập nhật, giữ lại hay
+giọng nói nào được đọc nó, và các trường con là riêng tư trong thông điệp nên
+không crate nào đọc được. Cơ chế giữ HAT v2 vẫn tự hỏi bo mạch như trước.
+
+- **HAT.** Theo câu trả lời của bo mạch (chân mà cơ chế giữ đọc, chỉ đọc đầu
+  vào). Nếu bo mạch không trả lời rõ hoặc không có chip GPIO, lấy dòng `HAT=`
+  cuối cùng trong `/var/lib/lamp-test/factory.env`. Không nguồn nào trả lời
+  thì là `unknown`, không bao giờ đoán v1.
+- **Thân đèn.** Xác định theo cánh tay, chỉ từ `factory.env`: từ đầu tiên của
+  dòng `ARM=` cuối cùng, `v1` hoặc `v2`. Nếu không, xét dải quay của servo gật
+  đầu trong dòng `SERVO_CAL=` cuối cùng (`5:offset/thấp-cao`), theo ngưỡng của
+  bộ kiểm tra nhà máy: `v2` khi đầu thấp từ 600 đến 999 và đầu cao dưới 2650,
+  `v1` khi đầu thấp trên 1100 và đầu cao từ 2651 đến 3299. Còn lại là
+  `unknown`.
+- **Card âm thanh.** Mọi card dưới đây mà ALSA liệt kê trong `/proc/asound`,
+  theo đúng thứ tự này, không suy ra từ HAT: `c-media` (`device_cmedia`),
+  `respeaker-lite` (`Lite`), `basic-dac` (`lamp_dac`), `usb-mic`
+  (`device_micro2`). Card được nhận ra theo mã ALSA đó, hoặc theo mã USB
+  (`/proc/asound/card<N>/usbid`): `0d8c:0014`, `2886:0019`, `001f:0b23` và
+  `4c4a:4155` theo cùng thứ tự, và chỉ nêu một lần. `[]` là đọc được danh sách
+  nhưng không có card nào trong số đó; không có trường `sound_cards` là không
+  đọc được danh sách. Card khác không được nêu tên. Danh sách được đọc mỗi lần
+  tạo trạng thái, vì card USB có thể xuất hiện muộn hoặc rớt ra, nên thay đổi
+  đi cùng trạng thái kế tiếp và không làm gửi thêm.
+
+lamp-update hỏi bo mạch một lần mỗi khi khởi động; chỉ khi chưa rõ mới hỏi lại
+lúc bắt đầu một đợt cập nhật. Tệp ghi của nhà máy được đọc cùng những lúc đó,
+không đọc lại mỗi lần phát trạng thái. Tệp phải là tệp thường, tối đa 64 KiB,
+không đi qua liên kết, và chỉ các giá trị cố định trên được gửi ra. Bản
+lamp-update chưa gửi `hardware` thì cả hai câu trả lời đều không có trường này.

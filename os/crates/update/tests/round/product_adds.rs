@@ -48,6 +48,13 @@ fn with_product_eyes() -> Lamp {
     std::os::unix::fs::symlink(hash, lamp.root.join("opt/pai/eyes/current")).unwrap();
     let units = lamp.root.join("etc/systemd/system");
     fs::write(units.join("pai.target"), "[Unit]\n").unwrap();
+    // Made with the new names: the image's level unit has its own already
+    // (speaker_unit.rs has a lamp moved from the old ones).
+    fs::rename(
+        units.join("lamp-cmedia-speaker.service"),
+        units.join("pai-cmedia-speaker.service"),
+    )
+    .unwrap();
     fs::write(units.join("pai-eyes.service"), product_eyes_unit()).unwrap();
     lamp.systemd.start("pai-eyes.service");
     lamp
