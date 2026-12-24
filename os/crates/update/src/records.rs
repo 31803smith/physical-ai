@@ -891,6 +891,7 @@ impl Records {
                 at_unix_ms: unix_ms(),
                 cause: (event == "self-put-back").then_some(pai_msgs::UpdateCause::SelfUnconfirmed),
                 reason: None,
+                detail: None,
                 started_at_unix_ms: None,
             },
             line,
@@ -906,6 +907,7 @@ impl Records {
             "sequence": result.sequence,
             "cause": result.cause,
             "phase": result.reason,
+            "detail": result.detail,
         }));
         // A round's end is the last result `update/status` reads back at
         // start: synced, file and folder, so a power cut within the root
@@ -947,6 +949,10 @@ impl Records {
                     reason: entry["phase"]
                         .as_str()
                         .filter(|s| pai_msgs::UpdateResult::REASONS.contains(s))
+                        .map(str::to_owned),
+                    detail: entry["detail"]
+                        .as_str()
+                        .filter(|s| pai_msgs::UpdateResult::DETAILS.contains(s))
                         .map(str::to_owned),
                     started_at_unix_ms: None,
                 })

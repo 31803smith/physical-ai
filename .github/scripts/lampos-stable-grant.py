@@ -73,7 +73,8 @@ def cdn_read(path, work):
 
 
 def envelopes(seq, inputs, public, work):
-    """The verified GitHub stable envelope (the pinned build's bytes) and its CDN mirror."""
+    """The verified GitHub stable envelope (the pinned build's bytes) and its CDN mirror: their
+    hashes and the updater level the build asks."""
     github = download(STABLE, MANIFEST)
     require(hashlib.sha256(github).hexdigest() == inputs["github_envelope_sha256"],
             "the GitHub stable envelope is not the given one")
@@ -81,7 +82,7 @@ def envelopes(seq, inputs, public, work):
             "GitHub stable is not the pinned build's own envelope")
     m = S["verified"](json.loads(github), public)
     require(m["sequence"] == seq and m["files_url"] in M.release_urls(seq)
-            and m["min_updater"] == 18 and m["rollout_bps"] == 1000
+            and m["min_updater"] in (18, 19) and m["rollout_bps"] == 1000
             and any(f["name"] == "lamp-update" for f in m["files"]), "wrong signed build policy")
     cdn = cdn_read(f"{CDN_FOLDER}/{MANIFEST}", work)
     require(cdn is not None, "the CDN has no stable envelope: mirror the promotion first")
@@ -92,7 +93,7 @@ def envelopes(seq, inputs, public, work):
     require(c["files_url"] == f"{M.CDN}/{CDN_FOLDER}/{seq}/files/"
             and M.without_urls(raw(cdn)) == M.without_urls(raw(github)),
             "the CDN envelope is not this build's mirror")
-    return hashlib.sha256(github).hexdigest(), hashlib.sha256(cdn).hexdigest()
+    return hashlib.sha256(github).hexdigest(), hashlib.sha256(cdn).hexdigest(), m["min_updater"]
 
 
 def live(public, work):
@@ -119,8 +120,13 @@ def plan(inputs, start, now, public, work):
     if gate_ids:
         require(share == 10000, "a gate grant on the stable feed is share 10000")
         require(end <= start + GATE_LONGEST, "oversized gate lease")
-    github, cdn = envelopes(seq, inputs, public, work)
+    github, cdn, level = envelopes(seq, inputs, public, work)
     grant, _, names = live(public, work)
+    # A build that asks updater 18 and already has a stable wave can still be paused, cut,
+    # kept, or resumed after a pause; only a first wave (or a gate) needs a build that asks 19.
+    held = grant if grant and grant["sequence"] == seq and grant["audience"] == "stable" else None
+    require(level == 19 or share == 0 or bool(held),
+            "wrong signed build policy: a first grant needs updater 19")
     revision = 1
     if grant:
         require(grant["channel"] == "lamp-voice" and grant["audience"] in ("stable", "gate"),
