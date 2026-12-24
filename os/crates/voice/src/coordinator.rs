@@ -572,28 +572,8 @@ const ASKER_LAST_CHANCE_US: u64 = 100_000;
 /// voice over it. The first time the lamp kept its turn there, on lamp-4ace,
 /// it began "It's a beautiful, bright blue" under a colleague's sentence and
 /// was stopped by that same sentence 1.2 s later. Most answers are shorter
-/// than this; a story can still be stopped once it has passed. A short
-/// stop said in it is still heard, by a listener of its own
-/// ([`kept_answer_stop_words`]): talk over the answer goes on not stopping
-/// it, and a stop does (#10529).
+/// than this; a story can still be stopped once it has passed.
 const KEEP_ANSWER_US: u64 = 4_000_000;
-/// How long after [`KEEP_ANSWER_US`] the kept answer's stop listener still
-/// hears: a stop said as the window ends has its words back from the
-/// speech-to-text after its last sound, and the detector, deaf until the
-/// window's end, heard none of it.
-const KEPT_STOP_TAIL_US: u64 = 1_500_000;
-
-/// Whether the kept answer's stop listener ([`kept_answer_stop_words`])
-/// hears a block read at `at_us`: the reply in hand (`turn`) is the answer
-/// kept in a busy room (`busy_answer_since`: its turn, and when it was
-/// first heard), and the block is in its [`KEEP_ANSWER_US`] or the
-/// [`KEPT_STOP_TAIL_US`] after it.
-fn kept_stop_listens(turn: Option<u64>, busy_answer_since: Option<(u64, u64)>, at_us: u64) -> bool {
-    turn.zip(busy_answer_since)
-        .is_some_and(|(turn, (kept, since))| {
-            turn == kept && at_us.saturating_sub(since) < KEEP_ANSWER_US + KEPT_STOP_TAIL_US
-        })
-}
 /// How soon after the lamp ended a turn speech that begins again still goes
 /// on with it (`PAI_CUT_KEEPS_NAME`, #782), from the block that ended it to
 /// the block that set the new speech off, both by the capture clock. The
@@ -7029,11 +7009,6 @@ fn conversation_with_gate_inner(
             }
         })
         .flatten();
-    // A stop said over the start of an answer kept in a busy room, where
-    // the detector hears nothing (#10529).
-    let mut kept_stop = (duplex && stop_words.is_none())
-        .then(kept_answer_stop_words)
-        .flatten();
     leases.keep(rig, owner, &mut stalls)?;
     // A cut-in's End kept back while its commit waits for its yield's
     // words (`PAI_STOP_WORDS_COMMIT_WAITS`, [`hold_cut_in_end`]).
@@ -7737,26 +7712,12 @@ fn conversation_with_gate_inner(
         // the other does not leave it to cancel again on the next (the
         // reviewer's P3 on #1352).
         let heard_over = stop_words.as_mut().is_some_and(|words| words.spoken_stop()) && speaking;
-        // A stop said over the start of an answer kept in a busy room, by
-        // its own listener (#10529): it stops the answer as the hand does.
-        let kept_over = kept_stop.as_mut().is_some_and(|words| words.spoken_stop()) && speaking;
-        if kept_over {
-            eprintln!(
-                "pai-voice: a stop said over the start of an answer kept in a busy room stops it"
-            );
-            record(
-                trace,
-                json!({"kind":"kept_answer_stopped","turn":reply.as_ref().map(|current| current.owner.turn()),
-                    "at_us":monotonic_us(),
-                    "boundary":"a short stop heard by the kept answer's own listener: talk over the answer does not stop it, a stop does"}),
-            )?;
-        }
         // A stop heard by `pai-name` whose forced yield committed
         // (`PAI_STOP_HEARD`, #828): it stops the reply as the hand does,
         // though nothing said in the yield was admitted (the reviewer on
         // #1555).
         let stop_heard = playback_mask.take_stop_committed() && speaking;
-        let spoken_stop = heard_over || kept_over || stop_heard;
+        let spoken_stop = heard_over || stop_heard;
         // A push on the body ends a skill's search for the voice too, as
         // pai-skills ends it for the body (#2904): its held look's picture
         // never goes to the model, and no note or walk step follows. The
@@ -7939,9 +7900,6 @@ fn conversation_with_gate_inner(
                 }
                 // What a yield heard is dropped with the reply (#828).
                 if let Some(words) = stop_words.as_mut() {
-                    words.close();
-                }
-                if let Some(words) = kept_stop.as_mut() {
                     words.close();
                 }
                 if gap_cut
@@ -9239,15 +9197,18 @@ fn conversation_with_gate_inner(
                     // first, up to 30 s of it. Stamped as it came, a "wait"
                     // in a long story had left the list before it was played
                     // (the reviewer on #1047).
-                    if request.is_some() && (stop_words.is_some() || kept_stop.is_some()) {
+                    if request.is_some()
+                        && let Some(words) = stop_words.as_mut()
+                    {
                         let queued = reply
                             .as_ref()
                             .filter(|current| Some(current.owner.turn()) == request)
                             .map_or(0, |current| current.pcm.len());
-                        let plays_at_us = crate::stop_words::plays_at_us(monotonic_us(), queued);
-                        for words in stop_words.iter_mut().chain(kept_stop.iter_mut()) {
-                            words.lamp_said(&text, plays_at_us, queued > 0);
-                        }
+                        words.lamp_said(
+                            &text,
+                            crate::stop_words::plays_at_us(monotonic_us(), queued),
+                            queued > 0,
+                        );
                     }
                     // The model keeping quiet aloud: an answer that opens
                     // with no word in it ("...") while none of it has been
@@ -9768,9 +9729,6 @@ fn conversation_with_gate_inner(
                 heard_level,
                 faint.is_some_and(|level| heard_level < level),
             ));
-            // The detector's own score, for the kept answer's stop listener,
-            // which hears the window the detector is deaf to.
-            let frame_probability = frame.probability;
             let probability = if keeping_answer {
                 0.0
             } else {
@@ -10040,22 +9998,6 @@ fn conversation_with_gate_inner(
                     snapshot.microphone_generation(),
                     trace,
                 )?;
-            }
-            // A stop over the start of an answer kept in a busy room, by its
-            // own listener (#10529): the detector was given silence there.
-            if let Some(words) = kept_stop.as_mut() {
-                hear_kept_stop(
-                    words,
-                    kept_stop_listens(
-                        reply.as_ref().map(|current| current.owner.turn()),
-                        busy_answer_since,
-                        captured_at_us,
-                    ),
-                    sounding,
-                    frame_probability,
-                    captured_at_us,
-                    &samples,
-                );
             }
             let step = match update.step {
                 AdmissionStep::None => admission
@@ -14664,82 +14606,6 @@ fn record_asker_first(
 /// the canceller did not run for.
 fn stop_words_block(frame: &mut MicrophoneFrame) -> Option<Vec<i16>> {
     frame.raw.take().or_else(|| frame.linear.take())
-}
-
-/// The stop listener of an answer kept in a busy room ([`KEEP_ANSWER_US`]).
-/// There the detector is given silence, so nothing said over the answer
-/// yields it, and a stop said by the person who asked went unheard for up
-/// to 4 s (the PM's audit on #10529). This listener hears what the
-/// microphone takes in that window and the tail after it
-/// ([`kept_stop_listens`]), through the second voice's speech-to-text, as
-/// `PAI_STOP_WORDS=heard-always` did (#828): a short stop over the lamp's
-/// voice stops the answer as the hand does, and other talk does nothing
-/// ([`crate::stop_words::StopWords::always`]). Its stream opens as the
-/// window begins and rests once it ends. None without the second voice's
-/// configuration, and none in a test of the session loop, whose second
-/// route has no speech-to-text to reach.
-fn kept_answer_stop_words() -> Option<crate::stop_words::StopWords> {
-    if cfg!(test) {
-        return None;
-    }
-    let config = match crate::language::hearing_config_from_env() {
-        Ok(Some(config)) => config,
-        Ok(None) => {
-            eprintln!(
-                "pai-voice: no speech-to-text without the second voice's configuration: a stop said over the start of an answer kept in a busy room is not heard"
-            );
-            return None;
-        }
-        Err(error) => {
-            eprintln!(
-                "pai-voice: a stop said over the start of an answer kept in a busy room is not heard: {error}"
-            );
-            return None;
-        }
-    };
-    let language = config.stt_language.clone();
-    eprintln!(
-        "pai-voice: a stop said over the first {} s of an answer kept in a busy room is heard through the second voice's speech-to-text at {}",
-        KEEP_ANSWER_US / 1_000_000,
-        crate::stop_words::where_heard(&config)
-    );
-    crate::stop_words::RelayEars::start(config, true)
-        .map(|ears| {
-            crate::stop_words::StopWords::always(Box::new(ears))
-                .with_language(language.as_deref())
-        })
-        .map_err(|error| {
-            eprintln!(
-                "pai-voice: a stop said over the start of an answer kept in a busy room is not heard: {error}"
-            );
-        })
-        .ok()
-}
-
-/// One capture block for the kept answer's stop listener
-/// ([`kept_answer_stop_words`]): `listens` while [`kept_stop_listens`],
-/// `sounding` while the lamp's sound reaches the microphone, `probability`
-/// the detector's own score for the block, never the silence it is given
-/// in the window, so the listener asks for words at the pauses after
-/// speech. Told of no yield, it tells of none.
-fn hear_kept_stop(
-    words: &mut crate::stop_words::StopWords,
-    listens: bool,
-    sounding: bool,
-    probability: f32,
-    captured_at_us: u64,
-    samples: &[i16],
-) {
-    words.heard_speech(probability.is_finite() && probability >= 0.5);
-    let _ = words.block(
-        listens,
-        sounding,
-        false,
-        None,
-        None,
-        captured_at_us,
-        samples,
-    );
 }
 
 /// One block for a yield's words (#828, `PAI_STOP_WORDS=heard`): its held
