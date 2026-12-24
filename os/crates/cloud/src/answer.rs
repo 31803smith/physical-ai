@@ -646,6 +646,10 @@ pub fn answer(lamp: &mut impl Lamp, kind: &str, data: &Value) -> Result<Option<V
                 "host": lamp.host(),
                 "can": can,
             });
+            // `hardware` (#12846): only from a lamp-update that says it.
+            if let Some(hardware) = crate::update::hardware(lamp.update_status()) {
+                info["hardware"] = json!(hardware);
+            }
             // `recovery` (#3020): only when it's on, so the app names the
             // hotspot only to a lamp that will open one.
             if lamp.recovery() {
@@ -2992,6 +2996,8 @@ pub mod tests {
             ..Default::default()
         };
         let switching = |round: &pai_msgs::UpdateRound| pai_msgs::UpdateStatus {
+            updater: None,
+            hardware: None,
             running: None,
             now: "switching".into(),
             last: None,
@@ -3081,6 +3087,8 @@ pub mod tests {
         says.publish_json(
             0,
             &pai_msgs::UpdateStatus {
+                updater: None,
+                hardware: None,
                 running: None,
                 now: "switching".into(),
                 last: None,
@@ -3191,6 +3199,8 @@ pub mod tests {
             )
             .unwrap();
         let with = |state: &str| pai_msgs::UpdateStatus {
+            updater: None,
+            hardware: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -3327,6 +3337,8 @@ pub mod tests {
         says.publish_json(
             0,
             &pai_msgs::UpdateStatus {
+                updater: None,
+                hardware: None,
                 running: None,
                 now: "idle".into(),
                 last: None,

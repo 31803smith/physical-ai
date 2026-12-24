@@ -1241,6 +1241,38 @@ off. The pitch servo must store limits of its own with the stand inside
 them, less 20 counts (the V1 calibration writes them), or the measure
 refuses it, as the body would.
 
+A lamp with the v2 arm (its head pitch servo's own stored limits hold the low stand) left on the v1 stand gets the low stand by
+an update, once no return to 21233 can run ([updates.md](updates.md), "Lamp
+body v2's low stand for a lamp the factory left on the v1 stand (#12860)").
+
+### The arm's support (lamp body v2)
+
+Lamp body v2's arm folds down onto a support, and going lower breaks it (the
+Lead, 24 Dec 2026, Leo's word; the hardware lead confirmed it on #12860).
+With `--body v2` no shoulder or elbow goal is written under its folded count,
+`--folded-arm`'s two numbers, the lamp's own measurement; there is no other
+fixed number. Lowering onto the support is the counts going under the fold:
+on lamp-bde1 the fold is 1956,2051, the v1 stand's elbow 2587 and the v2 low
+stand's 2052. The direction is written in one place, `on_arm_support` in
+`crates/body/src/body.rs`.
+
+The guard sits where every goal goes out, the one sync write of all five
+(`Bus::write_goals`), and clamps the goals before any check that would end
+the run; readings are never clamped or refused, since a resting arm reads a
+few counts either way. So a stand, a settle or a sag at rest, a fold, the
+power-up recovery, a lease's look and every gesture (those cut from V1
+recordings too, whose nod asks the elbow 119 counts under the fold) have an
+arm goal under the fold written at the fold, and the journal says so each
+time that begins. The low stand's own rule, a gesture or a lean held at the
+fold on a stand pitched under 1670, stays as it was; this covers every other
+path. A move (a skill's, a `--moves` file's or a computer's) any frame of
+which, laid over the pose the lamp is in, would take the shoulder or the
+elbow under its fold is dropped whole before it plays, said as `dropped: it
+would lower the arm past its support`, as a move past the lamp's reach is. A
+goal by itself, a hold where a joint is read as it is taken hold of, is not
+motion and is written as before. No servo limit is written. Without
+`--body v2` nothing changes.
+
 ### Let go at rest (lamp body v2)
 
 A v2 body (`--body v2`, only with a `--stand`) lets go at rest; no product

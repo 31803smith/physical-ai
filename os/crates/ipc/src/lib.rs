@@ -219,6 +219,15 @@ impl Endpoint {
         Ok(())
     }
 
+    /// The named peer this endpoint is connected to, as its bound address
+    /// gave it; `None` before [`connect`](Self::connect) or for a pair.
+    pub fn peer_path(&self) -> Option<&Path> {
+        match &self.peer {
+            Peer::Named(path) => Some(path),
+            Peer::Unconnected | Peer::UnnamedPair => None,
+        }
+    }
+
     /// Send one complete payload or return an error. Never split or queue payloads.
     /// `WouldBlock` means the kernel cannot accept the payload yet; retry policy is
     /// external. macOS queue-full `ENOBUFS` is normalized with its cause preserved.

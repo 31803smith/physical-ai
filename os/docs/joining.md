@@ -152,6 +152,10 @@ are all in it.
 
 ## Starting a session
 
+**First, before any code, read [the design rules](design-rules.md)** (the product
+owner, 24 Dec 2026): no hard-coded rule to fix a fault, programs talk only over bus
+topics, architecture first and programs after. They hold for every agent, in any tool.
+
 The person says one sentence:
 
 ```text

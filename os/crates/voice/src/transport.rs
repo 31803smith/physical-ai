@@ -536,6 +536,13 @@ impl Channel {
     }
 }
 
+impl Channel {
+    /// The peer's socket path this channel is connected to, if named.
+    pub fn peer_path(&self) -> Option<&Path> {
+        self.endpoint.peer_path()
+    }
+}
+
 impl Drop for Channel {
     fn drop(&mut self) {
         self.say_run("closed");

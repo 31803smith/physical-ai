@@ -2685,7 +2685,12 @@ impl Rig {
                                 // (a computer's, mid-answer: 1 in 5 on 14967) must not
                                 // end the voice for it (#8081). Every worker that holds
                                 // hardware keeps the strict rule.
-                                if verified && worker.role == "second" {
+                                // Its own sockets go with it, or the cycle's
+                                // directory can't be removed (lamp-bde1).
+                                let left = (verified && worker.role == "second")
+                                    .then(|| worker.remove_reaped_sockets())
+                                    .and_then(|removed| removed.err());
+                                if verified && worker.role == "second" && left.is_none() {
                                     eprintln!(
                                         "pai-voice: the second route's worker was still busy after {} ms at the stop and was killed and reaped; nothing is held open and the voice goes on ({error})",
                                         grace.as_millis()
@@ -2697,7 +2702,12 @@ impl Rig {
                                     );
                                     continue;
                                 }
-                                error
+                                match left {
+                                    Some(left) => {
+                                        io::Error::new(error.kind(), format!("{error}; {left}"))
+                                    }
+                                    None => error,
+                                }
                             }
                             Err(error) => worker.terminate_and_reap(
                                 io::ErrorKind::Other,

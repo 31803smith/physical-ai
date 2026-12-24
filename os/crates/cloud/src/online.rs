@@ -3578,6 +3578,8 @@ mod tests {
             commit: "4a39f04".into(),
         };
         pai_msgs::UpdateStatus {
+            updater: None,
+            hardware: None,
             running: Some(build(running)),
             now: now.into(),
             last: last.map(|(outcome, round)| pai_msgs::UpdateResult {
@@ -3586,6 +3588,7 @@ mod tests {
                 sequence: Some(813),
                 at_unix_ms: round + 60_000,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: Some(round),
             }),
             harness: None,

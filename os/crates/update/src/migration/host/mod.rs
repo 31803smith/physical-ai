@@ -1,6 +1,6 @@
 //! Host operations for the first switch. The job owns admission, the updater
 //! lock, the durable baseline and writer fence. No test keys or guest paths.
-mod body_v2;
+pub(crate) mod body_v2;
 mod generated;
 pub mod health;
 mod helpers;
@@ -406,6 +406,11 @@ impl Baseline {
         if forward {
             for line in super::program_links::forward(root) {
                 eprintln!("lamp-update: {line}");
+            }
+            // The speaker's level unit follows its drop-ins, before the
+            // lamp's first power-on under the new names.
+            if let Err(why) = super::speaker_unit::forward(root) {
+                eprintln!("lamp-update: {why}");
             }
             Ok(())
         } else {

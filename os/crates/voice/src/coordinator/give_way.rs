@@ -279,6 +279,8 @@ mod tests {
 
     fn switching(asked: Option<&str>, waiting: Option<&str>, began: u64) -> UpdateStatus {
         UpdateStatus {
+            updater: None,
+            hardware: None,
             running: None,
             now: "switching".into(),
             last: None,
@@ -392,6 +394,7 @@ mod tests {
                 sequence: Some(2),
                 at_unix_ms: began + 60_000,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: Some(began),
             }),
             ..switching(None, None, began)
