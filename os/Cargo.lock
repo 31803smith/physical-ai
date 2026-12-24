@@ -3843,6 +3843,7 @@ name = "pai-update"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "gpiocdev",
  "httparse",
  "libc",
  "pai-actions",

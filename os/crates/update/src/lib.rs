@@ -35,6 +35,7 @@ pub mod first_update;
 pub mod fixed_copy;
 pub mod gateway_keeper;
 pub mod harness_install;
+pub mod hat_board;
 pub mod hatv2_buttons;
 mod head_touch;
 pub mod heat;

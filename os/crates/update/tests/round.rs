@@ -41,6 +41,8 @@ pub(crate) mod process_cuts;
 #[path = "round/setup_lifecycle.rs"]
 mod setup_lifecycle;
 
+#[path = "round/speaker_unit.rs"]
+mod speaker_unit;
 #[path = "round/start_retry.rs"]
 mod start_retry;
 
@@ -476,6 +478,10 @@ impl Systemd for FakeSystemd {
         self.cut_at(&format!("restart {unit}"));
         if matches!(unit, apply::UNIT | PRODUCT_APPLY) {
             return self.applier.as_mut().map_or(Ok(()), |applier| applier());
+        }
+        // The image's one-shot: it runs amixer, no program of a release's.
+        if unit == pai_update::migration::speaker_unit::UNIT {
+            return Ok(());
         }
         if let Some(at) = self.refused_restarts.iter().position(|name| name == unit) {
             self.refused_restarts.remove(at);

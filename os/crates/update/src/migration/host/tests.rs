@@ -1038,6 +1038,9 @@ fn launcher_return(invoked: bool) {
     symlink(old, &public).unwrap();
     fs::create_dir_all(path(old).parent().unwrap()).unwrap();
     records::write_whole(&path(old), text.as_bytes(), 0o755).unwrap();
+    // The older image's level unit, which no release carries.
+    let speaker = "/etc/systemd/system/lamp-cmedia-speaker.service";
+    fs::write(path(speaker), "[Service]\nType=oneshot\n").unwrap();
     let mut baseline = capture(&root, &state).unwrap();
     let mut parents = Parents::capture(&root).unwrap();
     let graph = baseline.graph(&root, build.sequence).unwrap();
@@ -1064,6 +1067,12 @@ fn launcher_return(invoked: bool) {
     assert_eq!(fs::read_link(&public).unwrap(), Path::new(new));
     let live = text.replace("lampos-tasks", "pai-tasks");
     assert_eq!(fs::read_to_string(path(new)).unwrap(), live);
+    // It has its new name before the lamp's next power-on, and the old name
+    // still starts it.
+    assert_eq!(
+        fs::read_link(path(speaker)).unwrap(),
+        Path::new(crate::migration::speaker_unit::UNIT)
+    );
     if invoked {
         fs::write(path(new), format!("{live}# updated\n")).unwrap();
         fs::write(root.join("var/lib/pai-tasks/later"), b"live").unwrap();
@@ -1082,6 +1091,11 @@ fn launcher_return(invoked: bool) {
         .unwrap();
     assert_eq!(fs::read_link(public).unwrap(), Path::new(old));
     assert_eq!(fs::read_to_string(path(old)).unwrap(), text);
+    // The old rule finds the unit after a return too.
+    assert_eq!(
+        fs::read_to_string(path(speaker)).unwrap(),
+        "[Service]\nType=oneshot\n"
+    );
     if invoked {
         assert_eq!(
             fs::read(root.join("var/lib/lampos-tasks/later")).unwrap(),
