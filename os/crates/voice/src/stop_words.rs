@@ -550,6 +550,22 @@ pub trait Ears: Send {
     fn forget(&mut self);
     /// The reply is over: as `forget`, and no stream is kept.
     fn rest(&mut self);
+    /// The answer to the yield's [`Self::finalize`], or word that none
+    /// will come: only from ears that tell it
+    /// ([`RelayEars::for_lite_lines`], #12837). By default never.
+    fn answer(&mut self) -> Option<Answer> {
+        None
+    }
+}
+
+/// What a yield's [`Ears::answer`] says.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Answer {
+    /// The words its [`Ears::finalize`] asked for, possibly none.
+    Words(String),
+    /// None will come: its stream could not be reached, failed, ended, or
+    /// was not given all its audio, or the thread ended.
+    Lost,
 }
 
 /// A result listening to everything ([`Ears::result`]).
@@ -1501,6 +1517,9 @@ pub struct RelayEars {
     ended: mpsc::Receiver<()>,
     /// The yields marked so far ([`Ears::mark`]).
     marks: u64,
+    /// Each yield's [`Answer`], with its number: only from
+    /// [`Self::for_lite_lines`].
+    answers: mpsc::Receiver<(u64, Answer)>,
 }
 
 #[derive(Debug)]
@@ -1658,9 +1677,10 @@ impl RelayEars {
     /// The words of a line the ReSpeaker Lite holds before it is admitted
     /// (#12837, `docs/duplex-listening.md`): each result as it comes,
     /// interim ones among them, a line's last asked with
-    /// [`Ears::finalize`], one stream kept ready.
+    /// [`Ears::finalize`] and told as its [`Ears::answer`], or that none
+    /// will come; one stream kept ready.
     pub fn for_lite_lines(config: SecondConfig) -> io::Result<Self> {
-        Self::named("Lite lines", true, 1, None, move || {
+        Self::named("Lite lines", true, 1, None, true, move || {
             let config = config.clone();
             async move {
                 SttStream::connect_for_stops(&config)
@@ -1677,17 +1697,19 @@ impl RelayEars {
         F: Future<Output = Result<SttStream, String>> + Send + 'static,
     {
         let most_ready = if always { 1 } else { MOST_READY_IN_YIELDS };
-        Self::named("stop words", always, most_ready, counts, connect)
+        Self::named("stop words", always, most_ready, counts, false, connect)
     }
 
     /// [`Self::with`], its thread and its journal lines called `name`,
     /// keeping up to `most_ready` streams connected while a reply is under
-    /// way.
+    /// way; with `answering`, each yield's [`Answer`] told
+    /// ([`Ears::answer`]).
     fn named<C, F>(
         name: &'static str,
         always: bool,
         most_ready: usize,
         counts: Option<std::path::PathBuf>,
+        answering: bool,
         connect: C,
     ) -> io::Result<Self>
     where
@@ -1697,6 +1719,8 @@ impl RelayEars {
         let (commands, queued) = queue::channel(MOST_QUEUED);
         let (said, heard) = mpsc::channel();
         let (end, ended) = mpsc::channel();
+        let (answer, answers) = mpsc::channel();
+        let answer = answering.then_some(answer);
         let live = Arc::new(Live::new());
         let shared = Arc::clone(&live);
         std::thread::Builder::new()
@@ -1708,7 +1732,7 @@ impl RelayEars {
                 {
                     // Its streams and their tasks go with the runtime.
                     Ok(runtime) => runtime.block_on(serve(
-                        name, connect, always, most_ready, counts, queued, said, &shared,
+                        name, connect, always, most_ready, counts, queued, said, answer, &shared,
                     )),
                     Err(error) => {
                         eprintln!("pai-voice: {name} cannot be heard: {error}");
@@ -1724,6 +1748,7 @@ impl RelayEars {
             live,
             ended,
             marks: 0,
+            answers,
         })
     }
 
@@ -1785,6 +1810,25 @@ impl Ears for RelayEars {
         self.live.revoke();
         self.send(Command::Rest);
         self.drain();
+    }
+    fn answer(&mut self) -> Option<Answer> {
+        let live = self.live.now();
+        std::iter::from_fn(|| self.answers.try_recv().ok())
+            .find(|(of, _)| *of == live)
+            .map(|(_, answer)| answer)
+            // The thread is over: nothing will come.
+            .or_else(|| {
+                (!matches!(self.ended.try_recv(), Err(mpsc::TryRecvError::Empty)))
+                    .then_some(Answer::Lost)
+            })
+    }
+}
+
+/// The yield `of` will have no [`Answer`] but this: told only to ears that
+/// tell answers.
+fn lose(answers: Option<&mpsc::Sender<(u64, Answer)>>, of: u64) {
+    if let Some(answers) = answers {
+        let _ = answers.send((of, Answer::Lost));
     }
 }
 
@@ -1932,6 +1976,7 @@ async fn serve<C, F>(
     counts: Option<std::path::PathBuf>,
     mut queued: queue::Receiver<Command>,
     said: mpsc::Sender<(u64, Said, u64)>,
+    answers: Option<mpsc::Sender<(u64, Answer)>>,
     live: &Live,
 ) where
     C: Fn() -> F,
@@ -2046,12 +2091,22 @@ async fn serve<C, F>(
                                     let taken = live.hand(of, at, &block, stream);
                                     handed.count(taken);
                                     total += if taken { block.len() as u64 } else { 0 };
+                                    if !taken {
+                                        lose(answers.as_ref(), of);
+                                    }
                                 }
                                 let taken = live.hand(of, captured_at_us, &samples, stream);
                                 handed.count(taken);
                                 total += if taken { samples.len() as u64 } else { 0 };
+                                if !taken {
+                                    lose(answers.as_ref(), of);
+                                }
                             }
                             None => {
+                                // No stream can be reached for it.
+                                if told_failure && waiting.is_empty() {
+                                    lose(answers.as_ref(), of);
+                                }
                                 if waiting.len() == MOST_WAITING {
                                     waiting.pop_front();
                                 }
@@ -2068,6 +2123,10 @@ async fn serve<C, F>(
                                 finishing = Some((of, tokio::spawn(async move {
                                     stream.finished().await.map_err(|error| error.to_string())
                                 })));
+                            }
+                            // No stream can be reached for its words.
+                            None if told_failure && answers.is_some() => {
+                                lose(answers.as_ref(), of);
                             }
                             None => finalize_waiting = Some(of),
                         }
@@ -2162,6 +2221,9 @@ async fn serve<C, F>(
                                 let taken = live.hand(of, at, &block, &stream);
                                 handed.count(taken);
                                 total += if taken { block.len() as u64 } else { 0 };
+                                if !taken {
+                                    lose(answers.as_ref(), of);
+                                }
                             }
                             match finalize_waiting.take() {
                                 Some(of) => {
@@ -2184,6 +2246,14 @@ async fn serve<C, F>(
                             told_failure = true;
                         }
                         retry_at = Some(tokio::time::Instant::now() + RETRY);
+                        // A yield waiting for this stream has none.
+                        if answers.is_some()
+                            && let Some(of) = finalize_waiting
+                                .take()
+                                .or_else(|| waiting.front().map(|(of, _, _)| *of))
+                        {
+                            lose(answers.as_ref(), of);
+                        }
                     }
                     Err(_) => {}
                 }
@@ -2206,7 +2276,9 @@ async fn serve<C, F>(
                     // is heard meanwhile waits for it.
                     _ => {
                         listening = None;
-                        if always && let Some((_, stream)) = current.take() {
+                        if always && let Some((of, stream)) = current.take() {
+                            // What it heard of the yield is gone with it.
+                            lose(answers.as_ref(), of);
                             handed.reopened += 1;
                             if current_connected.elapsed() < FAST_CLOSE {
                                 retry_at = Some(tokio::time::Instant::now() + RETRY);
@@ -2223,7 +2295,13 @@ async fn serve<C, F>(
                 let Some((of, _)) = finishing.take() else {
                     continue;
                 };
-                if let Ok(Ok(words)) = finished {
+                if let Some(answers) = &answers {
+                    let answer = match finished {
+                        Ok(Ok(words)) => Answer::Words(words),
+                        _ => Answer::Lost,
+                    };
+                    let _ = answers.send((of, answer));
+                } else if let Ok(Ok(words)) = finished {
                     #[cfg(test)]
                     let _held = {
                         live.holding_words.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -4076,5 +4154,49 @@ mod tests {
                 ("Okay, wait.".to_owned(), true),
             ]
         );
+    }
+
+    /// The ReSpeaker Lite's ears (#12837), through the real thread: a
+    /// line's words come back as the answer to its finalize, none among
+    /// them; with no stream to be had, the answer is that none will come.
+    /// The stop words' own ears never tell an answer.
+    #[test]
+    fn the_lite_ears_tell_each_lines_answer_or_that_none_will_come() {
+        fn lite<C, F>(connect: C) -> RelayEars
+        where
+            C: Fn() -> F + Send + 'static,
+            F: Future<Output = Result<SttStream, String>> + Send + 'static,
+        {
+            RelayEars::named("Lite lines", true, 1, None, true, connect).unwrap()
+        }
+        let answer = |ears: &mut RelayEars| {
+            let mut answer = None;
+            until("an answer", || {
+                answer = ears.answer();
+                answer.is_some()
+            });
+            answer.unwrap()
+        };
+        let service = Service::new(&[""]);
+        let mut ears = lite(service.connect());
+        ears.ready();
+        until("a stream is asked for", || service.connections() == 1);
+        ears.hear(pai_ipc::monotonic_us(), &[1; 160]);
+        ears.finalize();
+        assert_eq!(answer(&mut ears), Answer::Words(String::new()));
+        let mut ears = lite(|| Box::pin(async { Err("refused".to_owned()) }) as Connected);
+        ears.ready();
+        std::thread::sleep(Duration::from_millis(50));
+        ears.hear(pai_ipc::monotonic_us(), &[1; 160]);
+        ears.finalize();
+        assert_eq!(answer(&mut ears), Answer::Lost);
+        let service = Service::new(&[""]);
+        let mut ears = RelayEars::with(true, None, service.connect()).unwrap();
+        ears.ready();
+        until("a stream is asked for", || service.connections() == 1);
+        ears.hear(pai_ipc::monotonic_us(), &[1; 160]);
+        ears.finalize();
+        until("the stop words' words", || ears.words().is_some());
+        assert_eq!(ears.answer(), None);
     }
 }

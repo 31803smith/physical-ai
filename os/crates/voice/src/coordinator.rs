@@ -4063,10 +4063,15 @@ fn accepted_without_cloud(
     reply: &mut Option<Reply>,
     admission: &mut InputAdmission,
     trace: &mut SessionState,
+    drain: bool,
 ) -> Result<(Snapshot, bool)> {
     let displaced = reply.as_ref().map(|current| current.owner);
     cancel_reply(owner, reply, trace, "user_interrupted")?;
-    admission.discard_stream_until_end(monotonic_us())?;
+    // Not for a line the ReSpeaker Lite held to its End: it has no stream
+    // left, and a newer line may wait undecided behind it (#12837).
+    if drain {
+        admission.discard_stream_until_end(monotonic_us())?;
+    }
     let state = owner.snapshot(now())?;
     record(
         trace,
@@ -6802,8 +6807,8 @@ fn conversation_with_gate_inner(
     // The answer's first block waits for it until then.
     let mut asker_waited: Option<(crate::admission::CandidateId, u64, u64, u64)> = None;
     // The ReSpeaker Lite's veto of the room's lines (#12837): a line begun
-    // with the lamp quiet is held until its voice print is judged. None off
-    // the Lite, and then nothing of it runs.
+    // with the lamp quiet is held until speech to text hears a word in it,
+    // or says it heard none. None off the Lite, and then nothing of it runs.
     let mut lite_veto = lite_veto::Kept::take();
     // A held line judged to be admitted, taken as a candidate is at the
     // next admission's decision.
@@ -8673,13 +8678,7 @@ fn conversation_with_gate_inner(
                     chat_ms,
                     audio_ms,
                     provider_clocks,
-                    heard_words,
                 } => {
-                    // What the ReSpeaker Lite's judge learns the line's
-                    // print as (#12837).
-                    if let (Some(veto), Some(words)) = (lite_veto.as_mut(), heard_words) {
-                        veto.heard_words(request, words);
-                    }
                     let mut event = json!({"kind":"answer_stages","turn":request,"at_us":monotonic_us(),
                         "from":"line_end","decided_at_us":answer_audio.decided_at(request),
                         "words_ms":words_ms,"cue_ms":cue_ms,"chat_first_ms":chat_ms,
@@ -10017,8 +10016,9 @@ fn conversation_with_gate_inner(
                 step => step,
             };
             // The ReSpeaker Lite's held line (#12837): each block is kept
-            // with it until its print is judged. Admitted, it goes as a
-            // candidate deciding now; the room's, it is drained unsent.
+            // with it until a word is heard in it or none is. Admitted, it
+            // goes as a candidate deciding now; the room's, it is drained
+            // unsent.
             let step = lite_veto::lite_step(
                 step,
                 lite_veto.as_mut(),
@@ -10181,7 +10181,7 @@ fn conversation_with_gate_inner(
                     let lite_release = lite_released.take();
                     // All but the keeper's pause, read again at the release
                     // itself: one begun while the line was held for its
-                    // print stops it as it stops any new sound (the
+                    // words stops it as it stops any new sound (the
                     // Reviewer-lead's P2 on #12843). It is let go as the
                     // room's is, never admitted.
                     if lite_release.is_some() && (rig.paused)() {
@@ -10194,9 +10194,6 @@ fn conversation_with_gate_inner(
                                 trace,
                                 json!({"kind":"input_not_taken_paused","at_us":at_us}),
                             )?;
-                        }
-                        if let Some(veto) = lite_veto.as_mut() {
-                            veto.not_admitted();
                         }
                         continue;
                     }
@@ -10501,12 +10498,12 @@ fn conversation_with_gate_inner(
                         }
                     };
                     // On the ReSpeaker Lite, a line begun with the lamp
-                    // quiet is not a turn until its voice print is judged
-                    // (#12837): held, accepted but cancelling nothing. One
-                    // over the lamp's voice (a cut-in, a stop) is admitted
-                    // now, as the same-voice check never judges it. Only on
-                    // the second route: the Live route refuses audio older
-                    // than 2.5 s, which a held line's first blocks can be.
+                    // quiet is not a turn until speech to text hears a word
+                    // in it (#12837): held, accepted but cancelling nothing.
+                    // One over the lamp's voice (a cut-in, a stop) is
+                    // admitted now. Only on the second route: the Live route
+                    // refuses audio older than 2.5 s, which a held line's
+                    // first blocks can be.
                     let accepted = match lite_veto.as_mut() {
                         Some(veto)
                             if fresh
@@ -10577,25 +10574,23 @@ fn conversation_with_gate_inner(
                                 name_began_us = name_began_us.max(Some(monotonic_us()));
                             }
                             turn_blocks.extend(loose_blocks.drain(..).map(|(_, level)| level));
-                            if let Some(veto) = lite_veto.as_mut() {
-                                veto.not_admitted();
-                            }
                             continue;
                         }
-                        if let Some(veto) = lite_veto.as_mut() {
-                            veto.not_admitted();
-                        }
                         let mut interrupted = take_interrupted_reminder(reply);
-                        let (state, draining) =
-                            accepted_without_cloud(accepted, owner, reply, &mut admission, trace)?;
+                        // A held line whose End has come has nothing more to
+                        // drain, and no owner for its End (#12837).
+                        let lite_ended = lite_end.take().is_some();
+                        let (state, draining) = accepted_without_cloud(
+                            accepted,
+                            owner,
+                            reply,
+                            &mut admission,
+                            trace,
+                            !lite_ended,
+                        )?;
                         provider_queue.clear();
                         speaker_pending = None;
-                        submission_draining = draining;
-                        // A held line whose End has come has nothing more to
-                        // drain, and no owner for its End.
-                        if lite_end.take().is_some() {
-                            submission_draining = false;
-                        }
+                        submission_draining = draining && !lite_ended;
                         snapshot = state;
                         rig.publish(snapshot)?;
                         if let Some(receipt) = &mut interrupted {
@@ -10717,9 +10712,6 @@ fn conversation_with_gate_inner(
                     )?;
                     if let Some(current) = reply.as_mut() {
                         current.setup_input = setup_input;
-                    }
-                    if let (Some(veto), Some(current)) = (lite_veto.as_mut(), reply.as_ref()) {
-                        veto.admitted_as(current.owner.turn());
                     }
                     lite_backlog = if fresh { 0 } else { provider_queue.len() };
                     if let Some(line) = reply.as_ref().map(|current| current.owner.turn()) {
@@ -23661,9 +23653,15 @@ mod tests {
         );
         let mut trace = SessionState::default();
         let accepted = accepted_decision(decision, &mut trace).unwrap().unwrap();
-        let (state, draining) =
-            accepted_without_cloud(accepted, &mut owner, &mut reply, &mut admission, &mut trace)
-                .unwrap();
+        let (state, draining) = accepted_without_cloud(
+            accepted,
+            &mut owner,
+            &mut reply,
+            &mut admission,
+            &mut trace,
+            true,
+        )
+        .unwrap();
         assert!(reply.is_none());
         assert!(draining);
         assert!(state.owner().is_none());

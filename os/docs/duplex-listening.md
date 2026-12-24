@@ -1368,30 +1368,25 @@ Measured from the end of the ask to the first piece of the answer on the speaker
 - the other six took 2.1 to 4.9 s;
 - the median over all ten was 3.90 s, against 2.60 s on lamp-52e6 (v1) for the same ten asks.
 
-**What the voice does on the Lite.** A line that begins with the lamp quiet is held before it is admitted, with all its sound kept. Its voice print is judged against two prints the lamp learns as it runs (`room_prints::RoomPrints`): one from the lines that heard words, one from the lines that heard none.
-- **The print:** the same-voice check's own window (`same_voice::ASKED_AT`), the 0.3 s pre-roll and the 1.5 s after it.
-- **How each kind is learned:** as a running sum of unit prints and a count. The line's mean cosine to every line of a kind is its dot with the sum, divided by the count. There is no bar, cap or list.
+**What the voice does on the Lite.** A line that begins with the lamp quiet is held before it is admitted, with all its sound kept. Its blocks, the kept pre-roll first and then each as it comes, in order, go to a speech-to-text stream of its own (`stop_words::RelayEars::for_lite_lines`, the second voice's speech to text with the stop words' key terms). An empty line is one that hears no words, so the words decide:
+- **A word heard** (an interim result or the last): the line is admitted at once, with all its sound, and the earlier reply is cancelled as before.
+- **No word by the line's end:** its words are asked for (`Finalize`) and it stays held until they come. None: the line is the room's. It is never admitted and nothing is cancelled; the earlier answer plays as if the line had not come.
+- **No answer:** the line is admitted as today. That covers no speech to text configured, a stream that cannot be reached, fails, ends or is not given all the line, a `Finalize` whose answer fails, the stream's thread ending, and another line beginning while this one still waits (late).
 
-What happens to the held line:
-- **Nearer the lines that heard words:** the line is admitted with all its sound, and the earlier reply is cancelled as before.
-- **Nearer the empty lines:** the line is never admitted and nothing is cancelled. The earlier answer plays as if the line had not come.
-- **Not judged:** the line is admitted as today. That covers a line begun over the lamp's own voice (the same-voice check never judges those), a line that ends before its print comes, a judge that has not yet heard both kinds, and a missing or failed print.
+There is no timer, cap or word list here: a result, the line's end, the stream's own end and the next line's beginning are the only triggers. Between lines the stream is let go and a fresh one made ready. A line begun over the lamp's own voice (stops and cut-ins over an answer) is never held.
 
-Each line that got a print is learned once its words are known. The journal gives each one's verdict and both distances (#12841).
+The journal gives each held line's verdict once it closes, with the time from the line's first block to the result, and no words (#12841): `pai-voice: Lite line {line}: {why}, {ms} ms after it opened: {verdict} (#12837)`.
 
-**Bench.** Offline, on lamp-9e5f's v3l recordings of 24 December: 8 sessions, 153 lines, 87 of them empty. Each line's own print was judged in time order, learning as the lamp would.
-- **Empty lines:** 86 of 87 judged the room.
-- **Asks:** 35 of 36 kept. The one lost was a piece of a chain whose words were mostly the lamp's own answer heard back.
-
-Other windows did worse: 0.5 s before the line opened, 1 s before it, and 1 s around the opening.
+**The print judge, tried first.** The first version judged each held line by its voice print, nearer the lines that heard words or the lines that heard none. On Jerry's e2e200 of 24 December, 105 of the 106 asks it judged the room were lost. A speaker print tells who is speaking, not whether anyone is.
 
 **What it costs.**
-- **A person's line, lamp quiet:** admitted about 1.6 s later than before, the time its print takes (1.51 to 1.60 s after the line opened, in base6's journal). Its speech to text then gets the whole line at once. Whether its answer comes any later has to be measured on the lamp.
+- **A person's line, lamp quiet:** admitted at its first word instead of at once. Whether its answer comes any later has to be measured on the lamp.
 - **Stops and cut-ins over the lamp's answer:** they begin over its voice, so they are admitted as before.
 
-**On the lamp** (to be filled in from Jerry's e2e200 on the art):
+**On the lamp** (to be filled in from a run on the Lite):
 - first answer p50 and p95, against v1;
-- empty lines;
+- empty lines, and asks lost;
+- the time from a line's opening to its first word, and to its last when none is heard;
 - the stop and cut-in delays, before and after.
 
 Off the Lite, none of this runs.

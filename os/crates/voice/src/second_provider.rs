@@ -11451,9 +11451,6 @@ async fn spoken(
     let text = match finished {
         Ok(text) => {
             reached(&times, |times| &mut times.words);
-            if let Ok(mut times) = times.lock() {
-                times.heard_words = Some(text.split_whitespace().count() as u64);
-            }
             // Its words, told before anything waits or judges it
             // (`PAI_NAME_REPEAT_NOT_A_CALL`, #3923).
             if let Some(back) = &shared.words_back {
@@ -16607,8 +16604,6 @@ struct Times {
     stt_final_ready_us: Option<u64>,
     wire: Option<stage_clocks::Wire>,
     words: Option<u64>,
-    /// How many words the line heard ([`ProviderOutput::Stages`]).
-    heard_words: Option<u64>,
     cue: Option<u64>,
     chat: Option<u64>,
     audio: Option<u64>,
@@ -16621,7 +16616,6 @@ impl Times {
             stt_final_ready_us: None,
             wire: measure.then(stage_clocks::Wire::default),
             words: None,
-            heard_words: None,
             cue: None,
             chat: None,
             audio: None,
@@ -16643,7 +16637,6 @@ impl Shared {
         let Some(stages) = times.lock().ok().map(|times| ProviderOutput::Stages {
             request,
             words_ms: times.words,
-            heard_words: times.heard_words,
             cue_ms: times.cue,
             chat_ms: times.chat,
             audio_ms: times.audio,

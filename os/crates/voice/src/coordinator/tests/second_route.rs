@@ -8863,39 +8863,34 @@ fn quiet_line_after_a_question_12837(veto: Option<crate::coordinator::lite_veto:
     run
 }
 
-/// A veto that has heard a person's line and the room's, its stand-in
-/// child answering the question's line as a person's and each line after
-/// it with `print`, or never; and how many lines it was asked for.
+/// A veto whose stream hears a word in the question's line at once, and
+/// `then` in the line after it; and how many lines it has begun to hear.
 fn lite_veto_12837(
-    print: Option<&[f32]>,
+    then: crate::coordinator::lite_veto::Heard,
 ) -> (
     crate::coordinator::lite_veto::LiteVeto,
     Arc<std::sync::atomic::AtomicUsize>,
 ) {
-    let mut stand_in =
-        crate::coordinator::lite_veto::StandIn::answering(print.map(<[f32]>::to_vec));
-    stand_in.first = Some(vec![0.0, 1.0]);
-    let asked = stand_in.asked.clone();
-    let veto = crate::coordinator::lite_veto::LiteVeto::new(Box::new(stand_in))
-        .learned(&[0.0, 1.0], true)
-        .learned(&[1.0, 0.0], false);
-    (veto, asked)
+    use crate::coordinator::lite_veto::{Heard, LiteVeto, Scripted};
+    let ears = Scripted::hearing([Heard::WordAfter(1), then]);
+    let begun = ears.begun.clone();
+    (LiteVeto::new(Box::new(ears)), begun)
 }
 
 thread_local! {
-    /// #12837: the stand-in child's count of prints asked for; with it set,
-    /// the keeper pauses the lamp from the second line's print on, while
-    /// that line is held. Unset, the keeper never pauses, as before.
+    /// #12837: the scripted stream's count of lines begun; with it set,
+    /// the keeper pauses the lamp from the second line's first block on,
+    /// while that line is held. Unset, the keeper never pauses, as before.
     static PAUSE_FROM_12837: std::cell::RefCell<Option<Arc<std::sync::atomic::AtomicUsize>>> =
         const { std::cell::RefCell::new(None) };
 }
 
 fn paused_12837() -> bool {
-    PAUSE_FROM_12837.with(|asked| {
-        asked
+    PAUSE_FROM_12837.with(|begun| {
+        begun
             .borrow()
             .as_ref()
-            .is_some_and(|asked| asked.load(Ordering::SeqCst) >= 2)
+            .is_some_and(|begun| begun.load(Ordering::SeqCst) >= 2)
     })
 }
 
@@ -8928,33 +8923,36 @@ fn off_the_lite_a_quiet_line_is_admitted_as_before_and_cuts_the_question_short()
     assert!(whole_line(&run.seen.second, 2) > 0);
 }
 
-/// #12837 on the Lite: a quiet line judged the room's is never admitted:
-/// no Start, nothing cancelled, the question before it still in hand.
+/// #12837 on the Lite: a quiet line in which speech to text heard no word
+/// by its end, and said none, is the room's and never admitted: no Start,
+/// nothing cancelled, the question before it still in hand.
 #[test]
-fn on_the_lite_a_quiet_line_judged_the_room_is_never_admitted_and_cancels_nothing() {
+fn on_the_lite_a_quiet_line_with_no_word_is_never_admitted_and_cancels_nothing() {
     let _one = super::pilot_faults::one_session();
-    let (veto, asked) = lite_veto_12837(Some(&[1.0, 0.1]));
+    let (veto, begun) = lite_veto_12837(crate::coordinator::lite_veto::Heard::Said(""));
     let run = quiet_line_after_a_question_12837(Some(veto));
     run.assert_clean();
-    assert_eq!(asked.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(begun.load(Ordering::SeqCst), 2, "{}", run.summary());
     assert_eq!(started_12837(&run), [1], "{}", run.summary());
     assert!(!interrupted_12837(&run), "{}", run.summary());
     whole_line(&run.seen.second, 1);
 }
 
 /// #12837 on the Lite: a keeper's pause begun while a quiet line was held
-/// for its print stops it, though the print says a person's: no Start,
-/// nothing cancelled, and the journal says a sound was not taken while
-/// paused (the Reviewer-lead's P2 on #12843).
+/// for its words stops it, though they were a person's: no Start, nothing
+/// cancelled, and the journal says a sound was not taken while paused (the
+/// Reviewer-lead's P2 on #12843).
 #[test]
 fn on_the_lite_a_pause_begun_while_a_line_is_held_stops_it_though_a_person_spoke() {
     let _one = super::pilot_faults::one_session();
-    let (veto, asked) = lite_veto_12837(Some(&[0.1, 1.0]));
-    PAUSE_FROM_12837.with(|pause| *pause.borrow_mut() = Some(asked.clone()));
+    let (veto, begun) = lite_veto_12837(crate::coordinator::lite_veto::Heard::Said(
+        "what time is it",
+    ));
+    PAUSE_FROM_12837.with(|pause| *pause.borrow_mut() = Some(begun.clone()));
     let run = quiet_line_after_a_question_12837(Some(veto));
     PAUSE_FROM_12837.with(|pause| pause.borrow_mut().take());
     run.assert_clean();
-    assert_eq!(asked.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(begun.load(Ordering::SeqCst), 2, "{}", run.summary());
     assert_eq!(started_12837(&run), [1], "{}", run.summary());
     assert!(!interrupted_12837(&run), "{}", run.summary());
     assert!(
@@ -8966,16 +8964,17 @@ fn on_the_lite_a_pause_begun_while_a_line_is_held_stops_it_though_a_person_spoke
     );
 }
 
-/// #12837 on the Lite: a quiet line judged a person's is admitted once its
-/// print comes, with every block an ordinary admission carries, in order.
+/// #12837 on the Lite: a quiet line is admitted as soon as speech to text
+/// hears a word in it, with every block an ordinary admission carries, in
+/// order.
 #[test]
-fn on_the_lite_a_quiet_line_judged_a_persons_is_admitted_whole_once_its_print_comes() {
+fn on_the_lite_a_quiet_line_is_admitted_whole_at_its_first_word() {
     let _one = super::pilot_faults::one_session();
     let before = quiet_line_after_a_question_12837(None);
-    let (veto, asked) = lite_veto_12837(Some(&[0.1, 1.0]));
+    let (veto, begun) = lite_veto_12837(crate::coordinator::lite_veto::Heard::WordAfter(80));
     let run = quiet_line_after_a_question_12837(Some(veto));
     run.assert_clean();
-    assert_eq!(asked.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(begun.load(Ordering::SeqCst), 2, "{}", run.summary());
     assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
     assert!(interrupted_12837(&run), "{}", run.summary());
     assert_eq!(
@@ -8986,36 +8985,30 @@ fn on_the_lite_a_quiet_line_judged_a_persons_is_admitted_whole_once_its_print_co
     );
 }
 
-/// #12837 on the Lite: a line whose print has not come by its end is
-/// admitted at its end, whole; so too one with the judge not ready. Held to
-/// its end, it carries its quiet tail before the End too: never less than
-/// an admission at once sends.
+/// #12837 on the Lite: a line whose words speech to text cannot give is
+/// admitted, whole, at its end. Held to its end, it carries its quiet tail
+/// before the End too: never less than an admission at once sends.
 #[test]
-fn on_the_lite_a_line_with_no_print_by_its_end_or_no_judge_yet_is_admitted_whole() {
+fn on_the_lite_a_line_with_no_answer_from_speech_to_text_is_admitted_whole() {
     let _one = super::pilot_faults::one_session();
     let before = quiet_line_after_a_question_12837(None);
-    let (late, _) = lite_veto_12837(None);
-    let unready = crate::coordinator::lite_veto::LiteVeto::new(Box::new(
-        crate::coordinator::lite_veto::StandIn::answering(Some(vec![1.0, 0.0])),
-    ));
-    for veto in [late, unready] {
-        let run = quiet_line_after_a_question_12837(Some(veto));
-        run.assert_clean();
-        assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
-        assert!(
-            whole_line(&run.seen.second, 2) >= whole_line(&before.seen.second, 2),
-            "{}",
-            run.summary()
-        );
-    }
+    let (veto, _) = lite_veto_12837(crate::coordinator::lite_veto::Heard::Lost);
+    let run = quiet_line_after_a_question_12837(Some(veto));
+    run.assert_clean();
+    assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
+    assert!(
+        whole_line(&run.seen.second, 2) >= whole_line(&before.seen.second, 2),
+        "{}",
+        run.summary()
+    );
 }
 
 /// #12837 on the Lite: a line begun over the lamp's voice (a cut-in) is
-/// admitted at once, never held for a print.
+/// admitted at once, never held for its words.
 #[test]
 fn on_the_lite_a_line_over_the_lamps_voice_is_admitted_at_once() {
     let _one = super::pilot_faults::one_session();
-    let (veto, asked) = lite_veto_12837(Some(&[1.0, 0.0]));
+    let (veto, begun) = lite_veto_12837(crate::coordinator::lite_veto::Heard::Said(""));
     crate::coordinator::lite_veto::TEST_VETO.with(|kept| *kept.borrow_mut() = Some(veto));
     let run = run(Script {
         second: false,
@@ -9029,6 +9022,7 @@ fn on_the_lite_a_line_over_the_lamps_voice_is_admitted_at_once() {
     });
     crate::coordinator::lite_veto::TEST_VETO.with(|kept| kept.borrow_mut().take());
     run.assert_clean();
-    assert_eq!(asked.load(Ordering::SeqCst), 0, "{}", run.summary());
+    // The question's line alone was held.
+    assert!(begun.load(Ordering::SeqCst) <= 1, "{}", run.summary());
     assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
 }
