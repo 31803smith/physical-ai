@@ -12653,6 +12653,7 @@ mod tests {
 
     fn update_now(says: &mut pai_bus::Publisher, at_us: u64, now: &str) {
         let status = pai_msgs::UpdateStatus {
+            updater: None,
             running: None,
             now: now.into(),
             last: None,
@@ -12750,6 +12751,7 @@ mod tests {
     fn the_first_update_done_line_is_said_before_the_walk_once_switched() {
         fn ended(says: &mut pai_bus::Publisher, at_us: u64, outcome: &str, started: u64) {
             let status = pai_msgs::UpdateStatus {
+                updater: None,
                 running: None,
                 now: "idle".into(),
                 last: Some(pai_msgs::UpdateResult {
@@ -12826,6 +12828,7 @@ mod tests {
     fn the_walk_begins_on_the_rounds_end_though_the_file_stays() {
         fn ended(says: &mut pai_bus::Publisher, at_us: u64, outcome: &str, started: u64) {
             let status = pai_msgs::UpdateStatus {
+                updater: None,
                 running: None,
                 now: "idle".into(),
                 last: Some(pai_msgs::UpdateResult {
@@ -12873,6 +12876,7 @@ mod tests {
             Some("I'm still updating my software. Please wait a moment, I'll be ready soon.")
         );
         let status = pai_msgs::UpdateStatus {
+            updater: None,
             running: None,
             now: "idle".into(),
             last: Some(pai_msgs::UpdateResult {

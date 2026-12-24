@@ -74,6 +74,8 @@ pub fn now_from_environment() -> bool {
 /// "last": {"outcome", "sequence", "at_unix_ms", "reason"?, "cause"?,
 /// "started_at_unix_ms"?} | null, "stale": flag}`, `last` as lamp-update said
 /// it (`pai_msgs::UpdateResult`).
+/// `updater` (`pai_msgs::UpdaterBuild`, `{"level", "sha12"?}`) is the
+/// running lamp-update, absent unless it says one.
 /// Before lamp-update has said anything, `now` is `unknown` and the rest
 /// null; a value lamp-update could not have said is refused. With
 /// `harness` said (#5197), it is given as `pai_msgs::HarnessInstall`.
@@ -107,6 +109,10 @@ pub fn status(kept: Option<pai_bus::Message>, engines: bool) -> Result<Option<Va
         "last": status.last,
         "stale": message.expired,
     });
+    // The running lamp-update, only one it could have said.
+    if let Some(updater) = status.updater.filter(pai_msgs::UpdaterBuild::check) {
+        reply["updater"] = json!(updater);
+    }
     // Harness's install (#5197), only when lamp-update says one (its
     // `PAI_HARNESS_AT_ONBOARDING=on`): a value it could not have said is
     // left out, not the whole page refused.
@@ -505,6 +511,43 @@ mod tests {
         bus.latest(UpdateStatus::TOPIC).unwrap()
     }
 
+    /// `updater` is given as lamp-update said it, and left out when it says
+    /// none, says one it could not have, or has said nothing yet.
+    #[test]
+    fn the_updater_is_given_only_when_said() {
+        let root = tempfile::tempdir().unwrap();
+        let bus = Bus::new(root.path()).unwrap();
+        assert!(
+            status(None, false)
+                .unwrap()
+                .unwrap()
+                .get("updater")
+                .is_none()
+        );
+        let mut says = bus
+            .publisher_declared(UpdateStatus::TOPIC, &UpdateStatus::declaration(), "update")
+            .unwrap();
+        let mut reply = |said: &str| {
+            let said: UpdateStatus = serde_json::from_str(said).unwrap();
+            says.publish_json(0, &said).unwrap();
+            status(kept(&bus), false).unwrap().unwrap()
+        };
+        let told = reply(
+            r#"{"running":null,"now":"idle","last":null,"updater":{"level":18,"sha12":"0123456789ab"}}"#,
+        );
+        assert_eq!(
+            told["updater"],
+            json!({"level": 18, "sha12": "0123456789ab"})
+        );
+        for unsaid in [
+            r#"{"running":null,"now":"idle","last":null}"#,
+            r#"{"running":null,"now":"idle","last":null,"updater":{"level":18,"sha12":"/opt/x"}}"#,
+        ] {
+            let told = reply(unsaid);
+            assert!(told.get("updater").is_none(), "{told}");
+        }
+    }
+
     /// #6240: `engines` is given only with this side's switch on and
     /// lamp-update saying them; one it could not have said is left out.
     #[test]
@@ -521,6 +564,7 @@ mod tests {
             at_unix_ms: Some(5),
         };
         let idle = UpdateStatus {
+            updater: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -710,6 +754,7 @@ mod tests {
     fn the_status_says_the_blocked_update_and_why() {
         let said = |reason: &str| {
             let mut status = UpdateStatus {
+                updater: None,
                 running: None,
                 now: "idle".into(),
                 last: None,

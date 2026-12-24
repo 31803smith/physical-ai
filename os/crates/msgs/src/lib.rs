@@ -2128,6 +2128,32 @@ pub struct UpdateStatus {
     pub refused: Option<UpdateRefused>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry: Option<UpdateRetry>,
+    /// The lamp-update saying this: the running program, never what a
+    /// build or manifest names. Absent from a lamp-update that does not say
+    /// it. An older reader passes over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updater: Option<UpdaterBuild>,
+}
+
+/// Which lamp-update is running: its `level`, the one a release's
+/// `min_updater` is checked against, and `sha12`, the first 12 hex of its
+/// own file's SHA-256 (the name its folder under `update/` has), which
+/// tells two builds of one level apart. `sha12` is absent when the file
+/// could not be read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdaterBuild {
+    pub level: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha12: Option<String>,
+}
+
+impl UpdaterBuild {
+    /// Whether lamp-update could have said it.
+    pub fn check(&self) -> bool {
+        self.sha12.as_ref().is_none_or(|sha| {
+            sha.len() == 12 && sha.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        })
+    }
 }
 
 /// A refused build, for the app (#6266): `reason` one of
@@ -5003,6 +5029,7 @@ mod tests {
     #[test]
     fn an_update_status_carries_the_round_under_way_only_when_set() {
         let idle = UpdateStatus {
+            updater: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -5051,12 +5078,44 @@ mod tests {
         assert_eq!(serde_json::from_str::<Older>(text).unwrap().now, "fetching");
     }
 
+    /// `updater` is absent unless said, so an older status reads as before;
+    /// said, it carries the level and, when known, the file's `sha12`.
+    #[test]
+    fn an_update_status_carries_the_updater_only_when_said() {
+        let older = r#"{"running":null,"now":"idle","last":null}"#;
+        let mut status: UpdateStatus = serde_json::from_str(older).unwrap();
+        assert_eq!(status.updater, None);
+        round_trip(&status, older);
+        status.updater = Some(UpdaterBuild {
+            level: 18,
+            sha12: Some("0123456789ab".into()),
+        });
+        round_trip(
+            &status,
+            r#"{"running":null,"now":"idle","last":null,"updater":{"level":18,"sha12":"0123456789ab"}}"#,
+        );
+        let level = UpdaterBuild {
+            level: 18,
+            sha12: None,
+        };
+        round_trip(&level, r#"{"level":18}"#);
+        assert!(level.check() && status.updater.unwrap().check());
+        for sha in ["", "0123", "0123456789AB", "/opt/lampOS/"] {
+            let said = UpdaterBuild {
+                level: 18,
+                sha12: Some(sha.into()),
+            };
+            assert!(!said.check(), "{sha:?}");
+        }
+    }
+
     /// #6240: `engines` is absent unless set, so a status without it reads
     /// and writes as before; with it, each engine by name, its optional
     /// fields left out when none, and only what lamp-update could say passes.
     #[test]
     fn an_update_status_carries_engines_only_when_set_and_checked() {
         let without = UpdateStatus {
+            updater: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -5180,6 +5239,7 @@ mod tests {
     #[test]
     fn an_update_status_carries_harness_only_when_set_and_checked() {
         let without = UpdateStatus {
+            updater: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -5437,6 +5497,7 @@ mod update_status_tests {
             commit: "4a39f04".into(),
         };
         UpdateStatus {
+            updater: None,
             running: Some(build(running)),
             now: now.into(),
             last: None,

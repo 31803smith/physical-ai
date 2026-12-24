@@ -14,10 +14,10 @@ use crate::{
     round::Outcome,
 };
 use pai_bus::{Bus, Publisher};
-use pai_msgs::{UpdateBuild, UpdateResult, UpdateRound, UpdateStatus};
+use pai_msgs::{UpdateBuild, UpdateResult, UpdateRound, UpdateStatus, UpdaterBuild};
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     time::Duration,
 };
 
@@ -59,6 +59,31 @@ pub fn status(
         harness: crate::harness_install::record(records),
         round,
         engines: None,
+        updater: Some(this_updater()),
+    }
+}
+
+/// This program: its level and its own file's hash, read once. The running
+/// file, not `update/current`, which names the next one from the moment it
+/// moves until that one runs.
+fn this_updater() -> UpdaterBuild {
+    static THIS: OnceLock<UpdaterBuild> = OnceLock::new();
+    THIS.get_or_init(|| UpdaterBuild {
+        level: crate::manifest::UPDATER,
+        sha12: own_file()
+            .and_then(|path| crate::round::file_sha256(&path).ok())
+            .map(|sha| sha[..12].to_owned()),
+    })
+    .clone()
+}
+
+/// The file this program runs from: on Linux the running file itself, even
+/// if another has since been put at its path.
+fn own_file() -> Option<PathBuf> {
+    if cfg!(target_os = "linux") {
+        Some(PathBuf::from("/proc/self/exe"))
+    } else {
+        std::env::current_exe().ok()
     }
 }
 
@@ -453,7 +478,17 @@ mod tests {
                 retry: None,
                 refused: None,
                 engines: None,
+                updater: Some(this_updater()),
             }
+        );
+        // The test program says itself: its level and its own file's hash.
+        let own = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+        assert_eq!(
+            empty.updater,
+            Some(UpdaterBuild {
+                level: crate::manifest::UPDATER,
+                sha12: Some(crate::manifest::sha256_hex(&own)[..12].to_owned()),
+            })
         );
         records
             .save_state(&State {
