@@ -746,6 +746,7 @@ pub fn run(
                 for line in crate::migration::settings_links::forward(root) {
                     say(&line);
                 }
+                amp_drop_in(root, &mut guarded, say);
             }
             Ok(())
         }
@@ -759,6 +760,49 @@ fn tmpfiles(
     command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
 ) -> Result<(), String> {
     command(&["systemd-tmpfiles", "--create", tmp_path(renamed)])
+}
+
+const AMP_DROP_IN: &str = "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf";
+
+/// A HAT v2 lamp already renamed had `lamp-amp-auto`'s `zz-hatv2.conf`
+/// parked as `.before-pai` (hw-first c8019834658): copied back when the live
+/// file is gone and the backup is a plain 0644 file owned as the root is, the backup
+/// kept. Only after no return can run: a return gives `.before-pai` files
+/// back by digest. A failure is only said.
+fn amp_drop_in(
+    root: &Path,
+    command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
+    say: &mut dyn FnMut(&str),
+) {
+    use std::os::unix::fs::MetadataExt;
+    let live = on_root(root, AMP_DROP_IN);
+    let parked = on_root(root, &format!("{AMP_DROP_IN}.before-pai"));
+    if fs::symlink_metadata(&live).is_ok() {
+        return;
+    }
+    let plain = fs::symlink_metadata(&parked).is_ok_and(|m| {
+        m.is_file()
+            && m.mode() & 0o7777 == 0o644
+            && fs::symlink_metadata(root).is_ok_and(|r| r.uid() == m.uid())
+    });
+    if !plain {
+        return;
+    }
+    let result = fs::read(&parked)
+        .and_then(|bytes| write_whole(&live, &bytes, 0o644))
+        .map_err(|e| format!("{AMP_DROP_IN}: {e}"));
+    if let Err(why) = result {
+        say(&why);
+        return;
+    }
+    for parts in [
+        &["systemctl", "daemon-reload"][..],
+        &["systemctl", "try-restart", "lamp-amp-auto.service"][..],
+    ] {
+        if let Err(why) = command(parts) {
+            say(&format!("{}: {why}", parts.join(" ")));
+        }
+    }
 }
 
 /// What the image's files written or put back need: each command run, one
@@ -1216,6 +1260,53 @@ fn put(root: &Path, path: &str, bytes: &[u8], mode: u32) -> Result<(), String> {
 mod tests {
     use super::*;
     use ring::{rand::SystemRandom, signature::Ed25519KeyPair, signature::KeyPair};
+
+    #[test]
+    fn amp_drop_in_is_copied_back_once_and_only_when_safe() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let live = on_root(root, AMP_DROP_IN);
+        let parked = on_root(root, &format!("{AMP_DROP_IN}.before-pai"));
+        fs::create_dir_all(live.parent().unwrap()).unwrap();
+        let run = |ran: &mut Vec<String>| {
+            amp_drop_in(
+                root,
+                &mut |p: &[&str]| {
+                    ran.push(p.join(" "));
+                    Ok(())
+                },
+                &mut |_| {},
+            )
+        };
+        let mut ran = vec![];
+        run(&mut ran); // no backup
+        assert!(ran.is_empty() && !live.exists());
+        fs::write(&parked, "[Service]\nEnvironment=X=1\n").unwrap();
+        fs::set_permissions(&parked, fs::Permissions::from_mode(0o600)).unwrap();
+        run(&mut ran); // odd mode
+        assert!(ran.is_empty() && !live.exists());
+        fs::set_permissions(&parked, fs::Permissions::from_mode(0o644)).unwrap();
+        run(&mut ran);
+        assert_eq!(fs::read(&live).unwrap(), fs::read(&parked).unwrap());
+        assert_eq!(
+            fs::metadata(&live).unwrap().permissions().mode() & 0o7777,
+            0o644
+        );
+        assert!(parked.exists());
+        assert_eq!(
+            ran,
+            [
+                "systemctl daemon-reload",
+                "systemctl try-restart lamp-amp-auto.service"
+            ]
+        );
+        run(&mut ran); // live there: nothing more
+        assert_eq!(ran.len(), 2);
+        fs::write(&live, "mine").unwrap();
+        run(&mut ran);
+        assert_eq!(fs::read_to_string(&live).unwrap(), "mine");
+    }
 
     const EXPRESSION: &str = "/etc/lampOS/expression/expression.json";
     const CONTROLS: &str = "/etc/lampOS/controls/controls.json";

@@ -247,6 +247,11 @@ fn controls() -> [(String, &'static str, &'static str); 2] {
 
 const UNITS_DIR: &str = "/etc/systemd/system";
 
+/// Hardware-kit units the switch never aliases (no `pai-` twin): their
+/// drop-ins stay live, as `lamp-amp-auto`'s `zz-hatv2.conf` (gpiod's
+/// PYTHONPATH, the amp's cards) must (hw-first c8019834658).
+const KIT_UNITS: &[&str] = &["lamp-amp-auto.service"];
+
 // An old unit's drop-in folder: the switch makes the old unit an alias of
 // the new one, so whatever is left in it loads into the new product.
 fn old_dropin(name: &str) -> bool {
@@ -258,6 +263,7 @@ fn old_dropin(name: &str) -> bool {
                 && dir.ends_with(".d")
                 && file.ends_with(".conf")
                 && !file.contains('/')
+                && !KIT_UNITS.iter().any(|unit| dir.strip_suffix(".d") == Some(*unit))
                 // A unit the product ships under its own old name (the
                 // updater's, the slices) is no alias: its drop-ins, such as
                 // the CDN feed, are the new OS's own and stay.
@@ -1786,6 +1792,28 @@ mod tests {
                 format!("[Service]\n# {file}\n")
             );
         }
+    }
+
+    #[test]
+    fn a_kit_unit_dropin_is_not_parked_while_lamp_body_s_is() {
+        let (tmp, _, _) = super::super::tests::stock();
+        let root = tmp.path();
+        for (unit, file) in [
+            ("lamp-amp-auto.service.d", "zz-hatv2.conf"),
+            ("lamp-body.service.d", "zz-hw-body-v2.conf"),
+        ] {
+            let dir = root.join("etc/systemd/system").join(unit);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join(file), "[Service]\n").unwrap();
+        }
+        assert!(!old_dropin(&format!(
+            "{UNITS_DIR}/lamp-amp-auto.service.d/zz-hatv2.conf"
+        )));
+        let found = found_dropins(root).unwrap();
+        assert!(found.contains(&format!(
+            "{UNITS_DIR}/lamp-body.service.d/zz-hw-body-v2.conf"
+        )));
+        assert!(!found.iter().any(|n| n.contains("lamp-amp-auto")));
     }
 
     #[test]
