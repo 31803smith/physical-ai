@@ -829,6 +829,51 @@ impl Worker {
         }
     }
 
+    /// After a kill and reap, the worker's own two sockets ([`WorkerChannels`]'
+    /// peers, `<role>.c.w` and `<role>.d.w`), which only the worker removes
+    /// on its way out: a killed one can't, and the cycle's directory then
+    /// can't be removed either, so the voice exited 1 (lamp-bde1, 24 Dec
+    /// 08:52, the second route's worker killed at a physical mute:
+    /// `verified cleanup failed: Directory not empty`). Once the worker is
+    /// reaped no process owns them: they are removed, and only they, only
+    /// while each is a socket (never through a symlink), as the privacy
+    /// worker's are (`service_privacy_controls::killed_privacy_worker`,
+    /// #4332). A worker not reaped, or a path that is not a socket, is an
+    /// error, with that path left as it is.
+    pub(crate) fn remove_reaped_sockets(&mut self) -> io::Result<()> {
+        if !matches!(self.child.try_wait(), Ok(Some(_))) {
+            return Err(io::Error::other(format!(
+                "{} worker not reaped: its sockets are left",
+                self.role
+            )));
+        }
+        let paths: Vec<std::path::PathBuf> = [&self.channels.control, &self.channels.data]
+            .into_iter()
+            .filter_map(|channel| channel.peer_path().map(Path::to_path_buf))
+            .collect();
+        for path in &paths {
+            match fs::symlink_metadata(path) {
+                Ok(metadata) if metadata.file_type().is_socket() => {}
+                Ok(_) => {
+                    return Err(io::Error::other(format!(
+                        "{} is not its socket, left",
+                        path.display()
+                    )));
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
+        for path in &paths {
+            match fs::remove_file(path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+
     /// Always attempt wait, even if kill races a child that has already exited.
     /// Preserve both cleanup errors rather than returning early and losing a reap.
     pub(crate) fn terminate_and_reap(&mut self, kind: io::ErrorKind, reason: String) -> io::Error {
@@ -4961,6 +5006,64 @@ mod tests {
         assert!(!worker.child.try_wait().unwrap().unwrap().success());
         // This is observed test behavior with slack, not a hard OS deadline claim.
         assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    /// lamp-bde1, 24 Dec 08:52: the second route's worker, killed at a
+    /// physical mute, left its two sockets, and the cycle's directory could
+    /// not be removed (`Directory not empty`): the voice exited 1. Reaped,
+    /// its sockets go, and only they, and the directory with them.
+    #[test]
+    fn a_killed_workers_own_sockets_are_removed_once_it_is_reaped() {
+        let directory = SessionDirectory::create().unwrap();
+        let (mut worker, peer) = Worker::sleeping_fixture(&directory.path, "second");
+        // A killed worker never runs its own unlinks: the fixture's peer
+        // sockets stay where the worker's would.
+        std::mem::forget(peer);
+        let own = ["second.c.w", "second.d.w"].map(|name| directory.path.join(name));
+        let kept = directory.path.join("kept");
+        fs::write(&kept, b"").unwrap();
+        // Not reaped yet: nothing is removed.
+        assert!(worker.remove_reaped_sockets().is_err());
+        assert!(own.iter().all(|path| path.exists()));
+        let (verified, _) = worker.kill_and_reap(io::ErrorKind::TimedOut, "test".into());
+        assert!(verified);
+        worker.remove_reaped_sockets().unwrap();
+        assert!(own.iter().all(|path| !path.exists()));
+        assert!(kept.exists(), "only the worker's own sockets go");
+        // Once more is nothing to do.
+        worker.remove_reaped_sockets().unwrap();
+        drop(worker);
+        fs::remove_file(&kept).unwrap();
+        fs::remove_dir(&directory.path).unwrap();
+    }
+
+    /// A path of the worker's that is not a socket is left, and said.
+    #[test]
+    fn a_killed_workers_path_that_is_not_a_socket_is_left() {
+        let directory = SessionDirectory::create().unwrap();
+        let (mut worker, peer) = Worker::sleeping_fixture(&directory.path, "second");
+        std::mem::forget(peer);
+        let control = directory.path.join("second.c.w");
+        fs::remove_file(&control).unwrap();
+        std::os::unix::fs::symlink("/dev/null", &control).unwrap();
+        let (verified, _) = worker.kill_and_reap(io::ErrorKind::TimedOut, "test".into());
+        assert!(verified);
+        let error = worker.remove_reaped_sockets().unwrap_err();
+        assert!(
+            error.to_string().contains("is not its socket, left"),
+            "{error}"
+        );
+        assert!(
+            fs::symlink_metadata(&control)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(directory.path.join("second.d.w").exists());
+        drop(worker);
+        let _ = fs::remove_file(&control);
+        let _ = fs::remove_file(directory.path.join("second.d.w"));
+        let _ = fs::remove_dir(&directory.path);
     }
 }
 

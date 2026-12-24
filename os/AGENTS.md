@@ -1,5 +1,7 @@
 # lampOS development rules
 
+**Before any code: read [the design rules](docs/design-rules.md).** No hard-coded rule to fix a fault; programs talk only over bus topics; architecture first, programs after.
+
 Treat this directory as the root of a standalone repository. Follow the
 [V2 live interaction scope](docs/architecture.md).
 

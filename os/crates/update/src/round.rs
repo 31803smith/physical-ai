@@ -614,6 +614,8 @@ pub(crate) fn observed_round(
         run.say(&line);
         run.records.log("old-program-folder", &line);
     }
+    // And one moved before the speaker's level unit followed its drop-ins.
+    run.speaker_unit();
     let developer = crate::developer::Paths::under(&config.root);
     if developer.installed() && developer.pending.exists() {
         let mut act = |args: &[&str]| match args {
@@ -817,6 +819,39 @@ impl Run<'_, '_> {
         }
         self.records.log_result(&end, &outcome.kept());
         end
+    }
+
+    /// The speaker's level unit under its new name on a lamp moved without
+    /// it (`migration::speaker_unit`), and started once, so the level the
+    /// factory set is back now and not only from the next power-on.
+    fn speaker_unit(&mut self) {
+        use crate::migration::speaker_unit;
+        let root = &self.config.root;
+        if !speaker_unit::moved(root) {
+            return;
+        }
+        let line = match speaker_unit::forward(root) {
+            Ok(false) => return,
+            Ok(true) => {
+                let started = self.world.systemd.reload().and_then(|()| {
+                    if speaker_unit::card(root) {
+                        self.world.systemd.restart(speaker_unit::UNIT)
+                    } else {
+                        Ok(())
+                    }
+                });
+                match started {
+                    Ok(()) => format!("the speaker's level unit is {} now", speaker_unit::UNIT),
+                    Err(why) => format!(
+                        "the speaker's level unit is {} from the next power-on: {why}",
+                        speaker_unit::UNIT
+                    ),
+                }
+            }
+            Err(why) => why,
+        };
+        self.say(&line);
+        self.records.log("speaker-unit", &line);
     }
 
     /// The settings writer refreshed from this lamp-update (#3689,
