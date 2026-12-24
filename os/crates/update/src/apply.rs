@@ -764,21 +764,69 @@ fn low_stand(
     say: &mut dyn FnMut(&str),
 ) {
     use crate::migration::host::body_v2;
-    match body_v2::give_low_stand(root) {
-        Ok(false) => {}
-        Ok(true) => {
-            say(&format!(
-                "lamp body v2: the low stand and --body v2 written into {}, the old kept as {}",
-                body_v2::NEW_ENV,
-                body_v2::BEFORE_LOW_STAND
-            ));
-            if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
-                say(&format!("systemctl try-restart pai-body.service: {why}"));
-            }
+    let was = match body_v2::give_low_stand(root) {
+        Ok(None) => return,
+        Ok(Some(was)) => was,
+        Err(why) => return say(&format!("lamp body v2: the low stand not written: {why}")),
+    };
+    say(&format!(
+        "lamp body v2: the low stand and --body v2 written into {}, the old kept as {}",
+        body_v2::NEW_ENV,
+        body_v2::BEFORE_LOW_STAND
+    ));
+    let since = format!(
+        "@{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+    );
+    if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
+        say(&format!("systemctl try-restart pai-body.service: {why}"));
+    }
+    // The body refuses, at its start, a stand its pitch servo's stored
+    // limits do not hold (`stand_floor`'s "stand pitch ... is" lines, in its
+    // exit report): then the lamp's own lamp.env goes back.
+    for _ in 0..LOW_STAND_LOOKS {
+        std::thread::sleep(LOW_STAND_LOOK_EVERY);
+        let refused = command(&[
+            "journalctl",
+            "-u",
+            "pai-body.service",
+            "--since",
+            &since,
+            "-o",
+            "cat",
+            "-q",
+            "-g",
+            "stand pitch [0-9]+ is (under the head|outside its head pitch servo)",
+        ]);
+        if refused.is_err() {
+            continue;
         }
-        Err(why) => say(&format!("lamp body v2: the low stand not written: {why}")),
+        match body_v2::put_back(root, &was) {
+            Ok(()) => say(&format!(
+                "lamp body v2: pai-body refused the low stand; {} put back, never lowered again ({})",
+                body_v2::NEW_ENV,
+                body_v2::LOW_STAND_REFUSED
+            )),
+            Err(why) => say(&format!(
+                "lamp body v2: pai-body refused the low stand; not put back: {why}"
+            )),
+        }
+        if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
+            say(&format!("systemctl try-restart pai-body.service: {why}"));
+        }
+        return;
     }
 }
+
+/// How long [`low_stand`] reads pai-body's journal for a refused stand, well
+/// inside lamp-update-apply's 60 s: the body checks its stand at its start.
+#[cfg(not(test))]
+const LOW_STAND_LOOK_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+#[cfg(test)]
+const LOW_STAND_LOOK_EVERY: std::time::Duration = std::time::Duration::ZERO;
+const LOW_STAND_LOOKS: usize = 8;
 
 /// `systemd-tmpfiles --create` of the product's tmpfiles.
 fn tmpfiles(
@@ -1242,6 +1290,35 @@ fn put(root: &Path, path: &str, bytes: &[u8], mode: u32) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The body's refusal of the low stand in its journal puts lamp.env
+    /// back; with none the low stand stays (#12860, Reviewer-lead P2).
+    #[test]
+    fn a_low_stand_the_body_refuses_is_put_back() {
+        use crate::migration::host::body_v2::{self, tests as v2};
+        for refused in [true, false] {
+            let before = v2::lamp_env_with(v2::POSES_V1_BDE1);
+            let (_tmp, root) = v2::low_root(Some(v2::FACTORY_V2), Some(&before));
+            let mut ran = Vec::new();
+            let mut command = |parts: &[&str]| {
+                ran.push(parts[0].to_owned());
+                if parts[0] == "journalctl" && !refused {
+                    Err("no entries".to_owned())
+                } else {
+                    Ok(())
+                }
+            };
+            low_stand(&root, &mut command, &mut |_| {});
+            let live = std::fs::read_to_string(root.join(&body_v2::NEW_ENV[1..])).unwrap();
+            assert_eq!(live == before, refused);
+            assert_eq!(
+                root.join(&body_v2::LOW_STAND_REFUSED[1..]).is_file(),
+                refused
+            );
+            let restarts = ran.iter().filter(|c| *c == "systemctl").count();
+            assert_eq!(restarts, if refused { 2 } else { 1 });
+        }
+    }
     use ring::{rand::SystemRandom, signature::Ed25519KeyPair, signature::KeyPair};
 
     const EXPRESSION: &str = "/etc/lampOS/expression/expression.json";

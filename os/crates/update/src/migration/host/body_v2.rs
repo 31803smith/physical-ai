@@ -229,6 +229,9 @@ const MOST_FACTORY_ENV: u64 = 1024 * 1024;
 const V1_STAND_PITCH: i64 = 1772;
 /// Kept beside the lamp's `lamp.env` before its stand is lowered.
 pub(crate) const BEFORE_LOW_STAND: &str = "/etc/pai/body/lamp.env.before-v2-stand";
+/// Left when pai-body refused the low stand and the lamp's own `lamp.env`
+/// was put back ([`put_back`]): never lowered again by an update.
+pub(crate) const LOW_STAND_REFUSED: &str = "/etc/pai/body/lamp.env.v2-stand-refused";
 const SHIPPED_NOTE: &str = "# lamp body v2: the low stand the factory tested this body for (factory.env SERVO_STRESS_BODY=v2), given by an update.";
 
 /// The factory tested this lamp as body v2: the last `SERVO_STRESS_BODY`
@@ -278,24 +281,27 @@ fn shipped_stand(line: &str) -> Option<String> {
 /// The caller runs it only once no return can run (`job::return_gone`):
 /// 20540's and 21233's lamp-body has no `--body` and would not start on it,
 /// and a body that reads `/etc/pai/body/lamp.env` is 23970's or later,
-/// which has it. Whether it wrote: the caller restarts pai-body then.
-pub(crate) fn give_low_stand(root: &Path) -> Result<bool, String> {
-    if !factory_v2(root) {
-        return Ok(false);
+/// which has it. What it wrote over, when it wrote: the caller restarts
+/// pai-body then, and [`put_back`] that if the body refuses the stand. Not
+/// on a lamp whose body refused it once ([`LOW_STAND_REFUSED`]).
+pub(crate) fn give_low_stand(root: &Path) -> Result<Option<String>, String> {
+    if !factory_v2(root) || std::fs::symlink_metadata(path(root, LOW_STAND_REFUSED, false)?).is_ok()
+    {
+        return Ok(None);
     }
     let Some(lamp_env) = text(root, NEW_ENV, manifest::MOST_SETTINGS_BYTES)? else {
-        return Ok(false);
+        return Ok(None);
     };
     let mut poses = lamp_env.lines().filter(|l| l.starts_with("BODY_POSES="));
     let (Some(line), None) = (poses.next(), poses.next()) else {
-        return Ok(false);
+        return Ok(None);
     };
     let literal = line
         .strip_prefix("BODY_POSES=\"")
         .and_then(|v| v.strip_suffix('"'))
         .is_some_and(|v| !v.contains(['"', '\\', '$', '`']));
     let Some(low) = shipped_stand(line).filter(|_| literal) else {
-        return Ok(false);
+        return Ok(None);
     };
     let lowered = with_stand(line, &low).ok_or("no --stand")?;
     let lowered = format!("{} --body v2\"", &lowered[..lowered.len() - 1]);
@@ -322,11 +328,26 @@ pub(crate) fn give_low_stand(root: &Path) -> Result<bool, String> {
     }
     records::write_whole(&live, converted.as_bytes(), 0o644)
         .map_err(|e| format!("{NEW_ENV}: {e}"))?;
-    Ok(true)
+    Ok(Some(lamp_env))
+}
+
+/// pai-body refused the low stand (its pitch servo's stored limits do not
+/// hold it, body.md "The low stand"): the lamp's own `lamp.env` from before
+/// [`give_low_stand`], `was`, goes back, and [`LOW_STAND_REFUSED`] stays so
+/// no later round lowers it again. The lamp then stands as it did.
+pub(crate) fn put_back(root: &Path, was: &str) -> Result<(), String> {
+    records::write_whole(&path(root, NEW_ENV, false)?, was.as_bytes(), 0o644)
+        .map_err(|e| format!("{NEW_ENV}: {e}"))?;
+    records::write_whole(
+        &path(root, LOW_STAND_REFUSED, false)?,
+        b"pai-body refused the low stand; lamp.env put back\n",
+        0o644,
+    )
+    .map_err(|e| format!("{LOW_STAND_REFUSED}: {e}"))
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::records;
     use std::{fs, os::unix::fs::PermissionsExt};
@@ -467,11 +488,11 @@ pub(super) mod tests {
         assert_eq!(recognise(&root), None);
     }
 
-    const POSES_V1_BDE1: &str = "BODY_POSES=\"--home 2017,2006,2045 --folded-arm 1956,2051 --stand 1772,2006,2045,2643,2587 --pitch-window 1740,2030 --torque on --gaze 755,555\"";
+    pub(crate) const POSES_V1_BDE1: &str = "BODY_POSES=\"--home 2017,2006,2045 --folded-arm 1956,2051 --stand 1772,2006,2045,2643,2587 --pitch-window 1740,2030 --torque on --gaze 755,555\"";
     const POSES_V2_BDE1: &str = "BODY_POSES=\"--home 2017,2006,2045 --folded-arm 1956,2051 --stand 1023,2006,2045,2387,2052 --pitch-window 1740,2030 --torque on --gaze 755,555 --body v2\"";
-    const FACTORY_V2: &str = "HAT=v2 (PL4 wired, PL5 wired)\nSERVO_STRESS_BODY=v2: rest -> lower 2387/2052/1023 -> high 2657/2393/1207 (shoulder/elbow/pitch)\n";
+    pub(crate) const FACTORY_V2: &str = "HAT=v2 (PL4 wired, PL5 wired)\nSERVO_STRESS_BODY=v2: rest -> lower 2387/2052/1023 -> high 2657/2393/1207 (shoulder/elbow/pitch)\n";
 
-    fn lamp_env_with(poses: &str) -> String {
+    pub(crate) fn lamp_env_with(poses: &str) -> String {
         format!("# lamp body\n{poses}\nOTHER=1\n")
     }
 
@@ -484,7 +505,7 @@ pub(super) mod tests {
     }
 
     /// A root holding factory.env `factory` (if any) and lamp.env `env` (if any).
-    fn low_root(
+    pub(crate) fn low_root(
         factory: Option<&str>,
         env: Option<&str>,
     ) -> (tempfile::TempDir, std::path::PathBuf) {
@@ -502,7 +523,7 @@ pub(super) mod tests {
     /// Asserts `give_low_stand` declines and leaves lamp.env and no backup.
     fn assert_declined(factory: Option<&str>, env: Option<&str>) {
         let (_tmp, root) = low_root(factory, env);
-        assert_eq!(give_low_stand(&root), Ok(false));
+        assert_eq!(give_low_stand(&root), Ok(None));
         match env {
             Some(e) => assert_eq!(fs::read_to_string(root.join(&NEW_ENV[1..])).unwrap(), e),
             None => assert!(!root.join(&NEW_ENV[1..]).exists()),
@@ -515,13 +536,13 @@ pub(super) mod tests {
     fn a_v2_lamp_on_the_v1_stand_is_lowered_once() {
         let before = lamp_env_with(POSES_V1_BDE1);
         let (_tmp, root) = low_root(Some(FACTORY_V2), Some(&before));
-        assert_eq!(give_low_stand(&root), Ok(true));
+        assert_eq!(give_low_stand(&root), Ok(Some(before.clone())));
         let live = root.join(&NEW_ENV[1..]);
         let expected = format!("# lamp body\n{SHIPPED_NOTE}\n{POSES_V2_BDE1}\nOTHER=1\n");
         assert_eq!(fs::read_to_string(&live).unwrap(), expected);
         let kept = root.join(&BEFORE_LOW_STAND[1..]);
         assert_eq!(fs::read_to_string(&kept).unwrap(), before);
-        assert_eq!(give_low_stand(&root), Ok(false));
+        assert_eq!(give_low_stand(&root), Ok(None));
         assert_eq!(fs::read_to_string(&live).unwrap(), expected);
         assert_eq!(fs::read_to_string(&kept).unwrap(), before);
     }
@@ -557,9 +578,24 @@ pub(super) mod tests {
     fn an_existing_backup_is_kept() {
         let (_tmp, root) = low_root(Some(FACTORY_V2), Some(&lamp_env_with(POSES_V1_BDE1)));
         put_file(&root, &BEFORE_LOW_STAND[1..], "older\n");
-        assert_eq!(give_low_stand(&root), Ok(true));
+        assert!(give_low_stand(&root).unwrap().is_some());
         let kept = root.join(&BEFORE_LOW_STAND[1..]);
         assert_eq!(fs::read_to_string(kept).unwrap(), "older\n");
+    }
+
+    /// A refused stand puts the lamp's own lamp.env back, and no later
+    /// round lowers it again.
+    #[test]
+    fn a_refused_low_stand_is_put_back_for_good() {
+        let before = lamp_env_with(POSES_V1_BDE1);
+        let (_tmp, root) = low_root(Some(FACTORY_V2), Some(&before));
+        let was = give_low_stand(&root).unwrap().unwrap();
+        put_back(&root, &was).unwrap();
+        let live = root.join(&NEW_ENV[1..]);
+        assert_eq!(fs::read_to_string(&live).unwrap(), before);
+        assert!(root.join(&LOW_STAND_REFUSED[1..]).is_file());
+        assert_eq!(give_low_stand(&root), Ok(None));
+        assert_eq!(fs::read_to_string(&live).unwrap(), before);
     }
 
     /// A lower stand outside 0..=4095 is not written.
