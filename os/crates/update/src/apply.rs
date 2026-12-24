@@ -746,10 +746,37 @@ pub fn run(
                 for line in crate::migration::settings_links::forward(root) {
                     say(&line);
                 }
+                low_stand(root, &mut guarded, say);
             }
             Ok(())
         }
         Op::Back => back(root, &folder, request.sequence, &mut guarded, say),
+    }
+}
+
+/// A body v2 lamp the factory tested, still on the v1 stand, gets the low
+/// stand in its `lamp.env` and pai-body restarts on it (#12860,
+/// `body_v2::give_low_stand`). Only once no return can run; a failure is
+/// only said, and the next round tries again.
+fn low_stand(
+    root: &Path,
+    command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
+    say: &mut dyn FnMut(&str),
+) {
+    use crate::migration::host::body_v2;
+    match body_v2::give_low_stand(root) {
+        Ok(false) => {}
+        Ok(true) => {
+            say(&format!(
+                "lamp body v2: the low stand and --body v2 written into {}, the old kept as {}",
+                body_v2::NEW_ENV,
+                body_v2::BEFORE_LOW_STAND
+            ));
+            if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
+                say(&format!("systemctl try-restart pai-body.service: {why}"));
+            }
+        }
+        Err(why) => say(&format!("lamp body v2: the low stand not written: {why}")),
     }
 }
 

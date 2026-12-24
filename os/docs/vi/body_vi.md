@@ -20,4 +20,11 @@ sau 3 phút, rồi cứ 5 phút một lần, bộ điều khiển thử gập l�
 Khi có người nhấc tay đèn, khớp vẫn trở về mục tiêu nghỉ trước đó sau
 2 giây và tiếp tục nhường nếu còn lực cản. Tư thế đã lưu không thay đổi.
 
+## Tư thế đứng thấp (lamp body v2)
+
+Một đèn mà nhà máy đã thử là v2 nhưng để ở tư thế đứng v1 nhận tư thế đứng
+thấp qua một bản cập nhật, khi không còn lần quay lại 21233 nào có thể chạy
+([updates_vi.md](updates_vi.md), "Tư thế đứng thấp của lamp body v2 cho đèn mà
+nhà máy để ở tư thế đứng v1 (#12860)").
+
 [Xem thêm tài liệu thân đèn bằng tiếng Anh](../body.md).

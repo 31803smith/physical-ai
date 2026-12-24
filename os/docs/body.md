@@ -1241,6 +1241,10 @@ off. The pitch servo must store limits of its own with the stand inside
 them, less 20 counts (the V1 calibration writes them), or the measure
 refuses it, as the body would.
 
+A lamp the factory tested as v2 but left on the v1 stand gets the low stand by
+an update, once no return to 21233 can run ([updates.md](updates.md), "Lamp
+body v2's low stand for a lamp the factory left on the v1 stand (#12860)").
+
 ### Let go at rest (lamp body v2)
 
 A v2 body (`--body v2`, only with a `--stand`) lets go at rest; no product
