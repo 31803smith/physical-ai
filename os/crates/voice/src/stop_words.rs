@@ -1655,6 +1655,21 @@ impl RelayEars {
         })
     }
 
+    /// The words of a line the ReSpeaker Lite holds before it is admitted
+    /// (#12837, `docs/duplex-listening.md`): each result as it comes,
+    /// interim ones among them, a line's last asked with
+    /// [`Ears::finalize`], one stream kept ready.
+    pub fn for_lite_lines(config: SecondConfig) -> io::Result<Self> {
+        Self::named("Lite lines", true, 1, None, move || {
+            let config = config.clone();
+            async move {
+                SttStream::connect_for_stops(&config)
+                    .await
+                    .map_err(|error| error.to_string())
+            }
+        })
+    }
+
     /// The same, with streams from `connect`.
     fn with<C, F>(always: bool, counts: Option<std::path::PathBuf>, connect: C) -> io::Result<Self>
     where
