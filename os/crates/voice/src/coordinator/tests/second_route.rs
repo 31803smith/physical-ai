@@ -8843,3 +8843,151 @@ fn a_look_answer_cut_without_a_full_look_is_not_parked() {
     );
     assert!(run.events("look_resumed").is_empty(), "{}", run.summary());
 }
+
+/// #12837's coordinator runs: the second route alone, the person's
+/// question held unanswered (its chat still streaming, the lamp quiet),
+/// then a line of 2 s begun after its end; with `veto`, the ReSpeaker
+/// Lite's, as the coordinator's start would make it there.
+fn quiet_line_after_a_question_12837(veto: Option<crate::coordinator::lite_veto::LiteVeto>) -> Run {
+    crate::coordinator::lite_veto::TEST_VETO.with(|kept| *kept.borrow_mut() = veto);
+    let run = run(Script {
+        second: false,
+        only: true,
+        second_holds: true,
+        speak_again: Some(When::Ended(1)),
+        speak_again_bursts: Some((200, 200, 200)),
+        mute_at_frame: Some(800),
+        ..Script::question(Live::Answer(12))
+    });
+    crate::coordinator::lite_veto::TEST_VETO.with(|kept| kept.borrow_mut().take());
+    run
+}
+
+/// A veto that has heard a person's line and the room's, its stand-in
+/// child answering the question's line as a person's and each line after
+/// it with `print`, or never; and how many lines it was asked for.
+fn lite_veto_12837(
+    print: Option<&[f32]>,
+) -> (
+    crate::coordinator::lite_veto::LiteVeto,
+    Arc<std::sync::atomic::AtomicUsize>,
+) {
+    let mut stand_in =
+        crate::coordinator::lite_veto::StandIn::answering(print.map(<[f32]>::to_vec));
+    stand_in.first = Some(vec![0.0, 1.0]);
+    let asked = stand_in.asked.clone();
+    let veto = crate::coordinator::lite_veto::LiteVeto::new(Box::new(stand_in))
+        .learned(&[0.0, 1.0], true)
+        .learned(&[1.0, 0.0], false);
+    (veto, asked)
+}
+
+fn started_12837(run: &Run) -> Vec<u64> {
+    run.seen
+        .second
+        .iter()
+        .filter_map(|input| match input {
+            ProviderInput::Start { request, .. } => Some(*request),
+            _ => None,
+        })
+        .collect()
+}
+
+fn interrupted_12837(run: &Run) -> bool {
+    run.trace
+        .iter()
+        .any(|event| event.to_string().contains("user_interrupted"))
+}
+
+/// #12837 off the ReSpeaker Lite: the quiet line is admitted at once, as
+/// ever, and cuts the question before it short.
+#[test]
+fn off_the_lite_a_quiet_line_is_admitted_as_before_and_cuts_the_question_short() {
+    let _one = super::pilot_faults::one_session();
+    let run = quiet_line_after_a_question_12837(None);
+    run.assert_clean();
+    assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
+    assert!(interrupted_12837(&run), "{}", run.summary());
+    assert!(whole_line(&run.seen.second, 2) > 0);
+}
+
+/// #12837 on the Lite: a quiet line judged the room's is never admitted:
+/// no Start, nothing cancelled, the question before it still in hand.
+#[test]
+fn on_the_lite_a_quiet_line_judged_the_room_is_never_admitted_and_cancels_nothing() {
+    let _one = super::pilot_faults::one_session();
+    let (veto, asked) = lite_veto_12837(Some(&[1.0, 0.1]));
+    let run = quiet_line_after_a_question_12837(Some(veto));
+    run.assert_clean();
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(started_12837(&run), [1], "{}", run.summary());
+    assert!(!interrupted_12837(&run), "{}", run.summary());
+    whole_line(&run.seen.second, 1);
+}
+
+/// #12837 on the Lite: a quiet line judged a person's is admitted once its
+/// print comes, with every block an ordinary admission carries, in order.
+#[test]
+fn on_the_lite_a_quiet_line_judged_a_persons_is_admitted_whole_once_its_print_comes() {
+    let _one = super::pilot_faults::one_session();
+    let before = quiet_line_after_a_question_12837(None);
+    let (veto, asked) = lite_veto_12837(Some(&[0.1, 1.0]));
+    let run = quiet_line_after_a_question_12837(Some(veto));
+    run.assert_clean();
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
+    assert!(interrupted_12837(&run), "{}", run.summary());
+    assert_eq!(
+        whole_line(&run.seen.second, 2),
+        whole_line(&before.seen.second, 2),
+        "{}",
+        run.summary()
+    );
+}
+
+/// #12837 on the Lite: a line whose print has not come by its end is
+/// admitted at its end, whole; so too one with the judge not ready. Held to
+/// its end, it carries its quiet tail before the End too: never less than
+/// an admission at once sends.
+#[test]
+fn on_the_lite_a_line_with_no_print_by_its_end_or_no_judge_yet_is_admitted_whole() {
+    let _one = super::pilot_faults::one_session();
+    let before = quiet_line_after_a_question_12837(None);
+    let (late, _) = lite_veto_12837(None);
+    let unready = crate::coordinator::lite_veto::LiteVeto::new(Box::new(
+        crate::coordinator::lite_veto::StandIn::answering(Some(vec![1.0, 0.0])),
+    ));
+    for veto in [late, unready] {
+        let run = quiet_line_after_a_question_12837(Some(veto));
+        run.assert_clean();
+        assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
+        assert!(
+            whole_line(&run.seen.second, 2) >= whole_line(&before.seen.second, 2),
+            "{}",
+            run.summary()
+        );
+    }
+}
+
+/// #12837 on the Lite: a line begun over the lamp's voice (a cut-in) is
+/// admitted at once, never held for a print.
+#[test]
+fn on_the_lite_a_line_over_the_lamps_voice_is_admitted_at_once() {
+    let _one = super::pilot_faults::one_session();
+    let (veto, asked) = lite_veto_12837(Some(&[1.0, 0.0]));
+    crate::coordinator::lite_veto::TEST_VETO.with(|kept| *kept.borrow_mut() = Some(veto));
+    let run = run(Script {
+        second: false,
+        only: true,
+        second_packets: 60,
+        speak_again: Some(When::Accepted(8)),
+        speak_again_bursts: Some((200, 200, 200)),
+        turns: 2,
+        turn_taking: TurnTaking::VadOnly,
+        ..Script::question(Live::Answer(60))
+    });
+    crate::coordinator::lite_veto::TEST_VETO.with(|kept| kept.borrow_mut().take());
+    run.assert_clean();
+    assert_eq!(asked.load(Ordering::SeqCst), 0, "{}", run.summary());
+    assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
+}

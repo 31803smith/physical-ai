@@ -1378,6 +1378,12 @@ pub enum ProviderOutput {
         audio_ms: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         provider_clocks: Option<ProviderStageClocks>,
+        /// How many words speech to text heard in a spoken request's line,
+        /// as its journal's "heard N words" says: what the ReSpeaker Lite's
+        /// room judge learns the line's print as (#12837). Absent when its
+        /// words never came.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        heard_words: Option<u64>,
     },
     /// The second route only ([`crate::unfinished_words`]), while
     /// `request`'s line is still heard: its words so far now end on an

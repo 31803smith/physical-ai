@@ -871,6 +871,10 @@ Shown in tests only (`owner_voice::tests`,
 `pai-voice.service` sets `PAI_SAME_VOICE_FOR=services` since 4 November
 ("For the services only", above); played check: see the PR's Lamp check.
 
+## The room's prints on the ReSpeaker Lite (#12837, 24 December)
+
+On a lamp with the ReSpeaker Lite, the coordinator holds a line that begins with the lamp quiet until its print is judged. The print is this check's own window ([`ASKED_AT`]). It is judged against two prints the lamp learns as it runs (`room_prints::RoomPrints`): the lines that heard words and the lines that heard none. A line nearer the empty ones is the room's and is never admitted. Each kind is a running sum of unit prints, and the line's mean cosine to it decides; no bar here is used. The rule, its bench and its cost are in [duplex-listening.md](duplex-listening.md#on-the-respeaker-lite-a-line-heard-as-the-room-is-not-admitted-12837). Off the Lite, nothing here runs.
+
 ## Not shown
 
 - **People.** Every voice was synthetic and played from one loudspeaker.

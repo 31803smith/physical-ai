@@ -77,6 +77,7 @@ mod hand;
 mod holding;
 mod key_refusals;
 mod line_speech;
+mod lite_veto;
 mod look_note;
 mod model_refusing;
 mod notices;
@@ -6800,6 +6801,18 @@ fn conversation_with_gate_inner(
     // answer is awaited, where its own speech began and its last chance.
     // The answer's first block waits for it until then.
     let mut asker_waited: Option<(crate::admission::CandidateId, u64, u64, u64)> = None;
+    // The ReSpeaker Lite's veto of the room's lines (#12837): a line begun
+    // with the lamp quiet is held until its voice print is judged. None off
+    // the Lite, and then nothing of it runs.
+    let mut lite_veto = lite_veto::Kept::take();
+    // A held line judged to be admitted, taken as a candidate is at the
+    // next admission's decision.
+    let mut lite_released: Option<Accepted> = None;
+    // Its End, handled as an admitted line's End once it is admitted.
+    let mut lite_end: Option<ObservedAudio> = None;
+    // The blocks it was admitted with, still in the provider's queue: the
+    // queue's bound for its later blocks is that much higher.
+    let mut lite_backlog = 0;
     // The line the answer was last held for, so that `asker_first_answer_held`
     // is recorded once a line.
     let mut asker_held_for: Option<crate::admission::CandidateId> = None;
@@ -8660,7 +8673,13 @@ fn conversation_with_gate_inner(
                     chat_ms,
                     audio_ms,
                     provider_clocks,
+                    heard_words,
                 } => {
+                    // What the ReSpeaker Lite's judge learns the line's
+                    // print as (#12837).
+                    if let (Some(veto), Some(words)) = (lite_veto.as_mut(), heard_words) {
+                        veto.heard_words(request, words);
+                    }
                     let mut event = json!({"kind":"answer_stages","turn":request,"at_us":monotonic_us(),
                         "from":"line_end","decided_at_us":answer_audio.decided_at(request),
                         "words_ms":words_ms,"cue_ms":cue_ms,"chat_first_ms":chat_ms,
@@ -9997,6 +10016,16 @@ fn conversation_with_gate_inner(
                     }),
                 step => step,
             };
+            // The ReSpeaker Lite's held line (#12837): each block is kept
+            // with it until its print is judged. Admitted, it goes as a
+            // candidate deciding now; the room's, it is drained unsent.
+            let step = lite_veto::lite_step(
+                step,
+                lite_veto.as_mut(),
+                &mut lite_released,
+                &mut lite_end,
+                &mut admission,
+            )?;
             // A line still going on, never told as the step's call because
             // the step did not wait for one as it began (its Start came
             // before the prompt's playback was known whole, or the walk was
@@ -10147,285 +10176,329 @@ fn conversation_with_gate_inner(
                             .map(|current| (current.owner.turn(), answer_unheard(current))),
                         candidate.trigger_read_at_us,
                     );
-                    if paused {
-                        // Paused by the keeper: a new sound takes no turn,
-                        // whether or not one is under way; that one goes on.
-                        if let Some(rejection) = admission.release_prospective(monotonic_us())? {
-                            record_input_rejection(trace, rejection)?;
-                        }
-                        detector.clear_prospective();
-                        if !refused_while_paused {
-                            refused_while_paused = true;
-                            record(
-                                trace,
-                                json!({"kind":"input_not_taken_paused","at_us":at_us}),
-                            )?;
-                        }
-                        continue;
-                    }
-                    if holding {
-                        // Read the clock again: the admission's own must
-                        // not be handed a time before its last.
-                        if let Some(rejection) = admission.release_prospective(monotonic_us())? {
-                            record_input_rejection(trace, rejection)?;
-                        }
-                        detector.clear_prospective();
-                        let turn = reply.as_ref().map(|current| current.owner.turn());
-                        if floor_held_for != turn {
-                            floor_held_for = turn;
-                            record(
-                                trace,
-                                json!({"kind":"floor_held","turn":turn,"at_us":at_us,
-                                    "boundary":"a new sound did not take the turn while an answer was awaited in a busy room"}),
-                            )?;
-                        }
-                        continue;
-                    }
-                    // #2220: while a line the lamp started on its own has
-                    // not sounded, a sound the room makes doesn't end it.
-                    let own_wait = OwnLineWait {
-                        on: own_line_keeps,
-                        lamp_began,
-                        waited: own_kept_for == Some(candidate.id),
-                        heard: !playback_mask.is_duplex() || frame.echo.is_some(),
-                        name_began_us,
-                        // A face seen speaking through the sound, turned to
-                        // the lamp: from its first read to its last speech
-                        // and the eyes' lag after it, so the looks after a
-                        // short "Not now." don't count against it (the
-                        // reviewer's P3 on #2308).
-                        theirs: own_line_eyes.as_ref().is_some_and(|eyes| {
-                            let (now, now_us) = (Instant::now(), monotonic_us());
-                            let back = |at_us: u64| {
-                                now.checked_sub(Duration::from_micros(now_us.saturating_sub(at_us)))
-                            };
-                            let until_us = if last_speech_us >= candidate.first_read_at_us {
-                                last_speech_us
-                                    .saturating_add(OWN_LINE_EYES_LAG_US)
-                                    .min(now_us)
-                            } else {
-                                now_us
-                            };
-                            back(candidate.first_read_at_us)
-                                .zip(back(until_us))
-                                .is_some_and(|(from, to)| {
-                                    !eyes.turned_speakers(from, to).is_empty()
-                                })
-                        }),
-                        let_go_goes_on: own_let_go.zip(reply.as_ref()).is_some_and(
-                            |(sound, current)| sound.goes_on(current.owner.turn(), &candidate),
-                        ),
-                        busy: own_line_over_talk
-                            && own_line_busy.zip(reply.as_ref()).is_some_and(
-                                |((turn, busy), current)| busy && turn == current.owner.turn(),
-                            ),
-                        stop_began_us: None,
-                        over_bed: over_bed_holds(
-                            cut_in_over_bed,
-                            own_line_busy,
-                            reply,
-                            &playback_mask,
-                            &candidate,
-                            at_us,
-                        ),
-                    };
-                    let own = while_own_line_waits(own_wait, reply.as_ref(), &candidate, at_us);
-                    match own {
-                        WhileOwnLineWaits::AsBefore | WhileOwnLineWaits::Decide => {}
-                        WhileOwnLineWaits::Theirs => {
-                            if own_theirs_for != Some(candidate.id) {
-                                own_theirs_for = Some(candidate.id);
-                                eprintln!(
-                                    "pai-voice: a sound while the lamp's own line waited to sound was its person's, turned to the lamp and speaking: decided as before"
-                                );
-                                record(
-                                    trace,
-                                    json!({"kind":"own_line_theirs","turn":reply.as_ref().map(|current| current.owner.turn()),
-                                        "candidate":candidate.id,"at_us":at_us}),
-                                )?;
-                            }
-                        }
-                        // Pending for the name, the line playing on: not
-                        // `own_kept_for`, which would let it go as `sounded`.
-                        WhileOwnLineWaits::ForName => continue,
-                        WhileOwnLineWaits::Wait => {
-                            if own_kept_for != Some(candidate.id) {
-                                own_kept_for = Some(candidate.id);
-                                record(
-                                    trace,
-                                    json!({"kind":"own_line_waits","turn":reply.as_ref().map(|current| current.owner.turn()),
-                                        "candidate":candidate.id,"at_us":at_us}),
-                                )?;
-                            }
-                            continue;
-                        }
-                        WhileOwnLineWaits::LetGo(why) => {
+                    // A held line released by the ReSpeaker Lite's veto
+                    // (#12837) passed these as it was first decided.
+                    let lite_release = lite_released.take();
+                    if lite_release.is_none() {
+                        if paused {
+                            // Paused by the keeper: a new sound takes no turn,
+                            // whether or not one is under way; that one goes on.
                             if let Some(rejection) = admission.release_prospective(monotonic_us())?
                             {
                                 record_input_rejection(trace, rejection)?;
                             }
                             detector.clear_prospective();
-                            own_kept_for = None;
-                            // Let go at its deadline, as the line sounded, or
-                            // going on from one that was: kept while it goes
-                            // on (#2602).
-                            if let Some(current) = reply.as_ref() {
-                                own_let_go =
-                                    LetGoSound::let_go(own, current.owner.turn(), last_speech_us)
-                                        .or(own_let_go);
+                            if !refused_while_paused {
+                                refused_while_paused = true;
+                                record(
+                                    trace,
+                                    json!({"kind":"input_not_taken_paused","at_us":at_us}),
+                                )?;
                             }
-                            if why == "busy_room" || why == "over_bed" {
-                                // Talk goes on as many candidates, each its
-                                // own record: the journal says it once a line.
-                                let turn = reply.as_ref().map(|current| current.owner.turn());
-                                if busy_room_told != turn {
-                                    busy_room_told = turn;
-                                    if why == "over_bed" {
-                                        eprintln!(
-                                            "pai-voice: a sound over an answer in a room busy as it began, with no name or stop word in it, is let go; the answer goes on"
-                                        );
-                                    } else {
-                                        eprintln!(
-                                            "pai-voice: talk over the lamp's own line in a busy room, with no name or face turned to it, is let go; the line goes on"
-                                        );
-                                    }
-                                }
-                            } else {
-                                eprintln!(
-                                    "pai-voice: a sound while the lamp's own line waited to sound was let go ({why}); the line goes on"
-                                );
+                            continue;
+                        }
+                        if holding {
+                            // Read the clock again: the admission's own must
+                            // not be handed a time before its last.
+                            if let Some(rejection) = admission.release_prospective(monotonic_us())?
+                            {
+                                record_input_rejection(trace, rejection)?;
                             }
-                            record(
-                                trace,
-                                json!({"kind":"input_let_go_own_line","turn":reply.as_ref().map(|current| current.owner.turn()),
-                                "candidate":candidate.id,"why":why,"at_us":at_us,
-                                "boundary":if why == "goes_on" {
-                                    "a sound let go while a line the lamp started on its own waited, going on past its first audio: the room's"
-                                } else if why == "busy_room" {
-                                    "talk over a line the lamp started on its own, sounding, in a room busy as it began, with no name, stop word or face turned to the lamp: the room's"
-                                } else if why == "over_bed" {
-                                    "a sound over an answer, sounding, in a room busy as it began (cut in over bed), none of its onset over the lamp, with no name or stop word: the room's"
+                            detector.clear_prospective();
+                            let turn = reply.as_ref().map(|current| current.owner.turn());
+                            if floor_held_for != turn {
+                                floor_held_for = turn;
+                                record(
+                                    trace,
+                                    json!({"kind":"floor_held","turn":turn,"at_us":at_us,
+                                        "boundary":"a new sound did not take the turn while an answer was awaited in a busy room"}),
+                                )?;
+                            }
+                            continue;
+                        }
+                        // #2220: while a line the lamp started on its own has
+                        // not sounded, a sound the room makes doesn't end it.
+                        let own_wait = OwnLineWait {
+                            on: own_line_keeps,
+                            lamp_began,
+                            waited: own_kept_for == Some(candidate.id),
+                            heard: !playback_mask.is_duplex() || frame.echo.is_some(),
+                            name_began_us,
+                            // A face seen speaking through the sound, turned to
+                            // the lamp: from its first read to its last speech
+                            // and the eyes' lag after it, so the looks after a
+                            // short "Not now." don't count against it (the
+                            // reviewer's P3 on #2308).
+                            theirs: own_line_eyes.as_ref().is_some_and(|eyes| {
+                                let (now, now_us) = (Instant::now(), monotonic_us());
+                                let back = |at_us: u64| {
+                                    now.checked_sub(Duration::from_micros(
+                                        now_us.saturating_sub(at_us),
+                                    ))
+                                };
+                                let until_us = if last_speech_us >= candidate.first_read_at_us {
+                                    last_speech_us
+                                        .saturating_add(OWN_LINE_EYES_LAG_US)
+                                        .min(now_us)
                                 } else {
-                                    "a sound while a line the lamp started on its own had not sounded: the room's"
-                                }}),
-                            )?;
-                            continue;
-                        }
-                    }
-                    // While an answer is awaited, speech well under the
-                    // asker's is someone else's talk: it takes no turn, and
-                    // the lamp keeps the answer (#829). It is judged on its
-                    // own blocks, from its own start, and waits, kept as it
-                    // is, until enough of them are heard.
-                    let own_start_us = candidate
-                        .trigger_read_at_us
-                        .saturating_sub(u64::from(crate::activity::START_BLOCKS - 1) * BLOCK_US);
-                    // Its last chance: before its deadline, or its oldest
-                    // block's read history, runs out.
-                    let last_chance_at_us = candidate
-                        .decision_deadline_us
-                        .min(
-                            candidate
-                                .first_read_at_us
-                                .saturating_add(crate::turn_taking::HISTORY_US),
-                        )
-                        .saturating_sub(ASKER_LAST_CHANCE_US);
-                    // A line the rule waits on is judged on its own blocks
-                    // until its last chance, though the answer begins over
-                    // it: the asker going on after a soft "um" still takes
-                    // the turn (the reviewer on #1197). Judged at the
-                    // answer's first block, it was let go on its soft start.
-                    let waited = asker_waited.is_some_and(|(id, ..)| id == candidate.id);
-                    if !waited {
-                        asker_waited = None;
-                    }
-                    let over_answer = reply
-                        .as_ref()
-                        .is_some_and(|current| current.playback.is_some());
-                    let judged = reply
-                        .as_ref()
-                        .filter(|current| {
-                            current.local_input_ended && (current.playback.is_none() || waited)
-                        })
-                        .and_then(|current| {
-                            let turn = current.owner.turn();
-                            // Nor does one whose utterance has ended, which
-                            // would refuse the next one's Start while it
-                            // waited (the first builder on #1092).
-                            let last_chance =
-                                admission.pending_ended() || at_us >= last_chance_at_us;
-                            Some((
-                                turn,
-                                asker_first
-                                    .as_ref()?
-                                    .judge(turn, own_start_us, at_us, last_chance),
-                            ))
-                        });
-                    match judged {
-                        // Neither let go nor admitted: on a later block.
-                        Some((turn, crate::asker_first::Judgement::Wait))
-                            if asker_mode == crate::asker_first::Mode::On =>
-                        {
-                            asker_waited =
-                                Some((candidate.id, turn, own_start_us, last_chance_at_us));
-                            continue;
-                        }
-                        // Recorded only, it never waits: it is taken now,
-                        // and followed as `on` would follow it.
-                        Some((turn, crate::asker_first::Judgement::Wait)) => {
-                            asker_shadow = Some((turn, own_start_us, last_chance_at_us));
-                        }
-                        // Well under the asker at its last chance, it is let
-                        // go, so the answer plays, if it has begun: left to
-                        // the duplex rule then, it was admitted a block into
-                        // the answer and replaced it.
-                        Some((turn, crate::asker_first::Judgement::Keep(kept))) => {
-                            asker_waited = None;
-                            let acts = asker_mode == crate::asker_first::Mode::On;
-                            if acts {
+                                    now_us
+                                };
+                                back(candidate.first_read_at_us)
+                                    .zip(back(until_us))
+                                    .is_some_and(|(from, to)| {
+                                        !eyes.turned_speakers(from, to).is_empty()
+                                    })
+                            }),
+                            let_go_goes_on: own_let_go.zip(reply.as_ref()).is_some_and(
+                                |(sound, current)| sound.goes_on(current.owner.turn(), &candidate),
+                            ),
+                            busy: own_line_over_talk
+                                && own_line_busy.zip(reply.as_ref()).is_some_and(
+                                    |((turn, busy), current)| busy && turn == current.owner.turn(),
+                                ),
+                            stop_began_us: None,
+                            over_bed: over_bed_holds(
+                                cut_in_over_bed,
+                                own_line_busy,
+                                reply,
+                                &playback_mask,
+                                &candidate,
+                                at_us,
+                            ),
+                        };
+                        let own = while_own_line_waits(own_wait, reply.as_ref(), &candidate, at_us);
+                        match own {
+                            WhileOwnLineWaits::AsBefore | WhileOwnLineWaits::Decide => {}
+                            WhileOwnLineWaits::Theirs => {
+                                if own_theirs_for != Some(candidate.id) {
+                                    own_theirs_for = Some(candidate.id);
+                                    eprintln!(
+                                        "pai-voice: a sound while the lamp's own line waited to sound was its person's, turned to the lamp and speaking: decided as before"
+                                    );
+                                    record(
+                                        trace,
+                                        json!({"kind":"own_line_theirs","turn":reply.as_ref().map(|current| current.owner.turn()),
+                                            "candidate":candidate.id,"at_us":at_us}),
+                                    )?;
+                                }
+                            }
+                            // Pending for the name, the line playing on: not
+                            // `own_kept_for`, which would let it go as `sounded`.
+                            WhileOwnLineWaits::ForName => continue,
+                            WhileOwnLineWaits::Wait => {
+                                if own_kept_for != Some(candidate.id) {
+                                    own_kept_for = Some(candidate.id);
+                                    record(
+                                        trace,
+                                        json!({"kind":"own_line_waits","turn":reply.as_ref().map(|current| current.owner.turn()),
+                                            "candidate":candidate.id,"at_us":at_us}),
+                                    )?;
+                                }
+                                continue;
+                            }
+                            WhileOwnLineWaits::LetGo(why) => {
                                 if let Some(rejection) =
                                     admission.release_prospective(monotonic_us())?
                                 {
                                     record_input_rejection(trace, rejection)?;
                                 }
                                 detector.clear_prospective();
-                            }
-                            if let Some(rule) = asker_first.as_mut() {
-                                rule.kept_line(at_us);
-                                record_asker_first(
-                                    rule,
+                                own_kept_for = None;
+                                // Let go at its deadline, as the line sounded, or
+                                // going on from one that was: kept while it goes
+                                // on (#2602).
+                                if let Some(current) = reply.as_ref() {
+                                    own_let_go = LetGoSound::let_go(
+                                        own,
+                                        current.owner.turn(),
+                                        last_speech_us,
+                                    )
+                                    .or(own_let_go);
+                                }
+                                if why == "busy_room" || why == "over_bed" {
+                                    // Talk goes on as many candidates, each its
+                                    // own record: the journal says it once a line.
+                                    let turn = reply.as_ref().map(|current| current.owner.turn());
+                                    if busy_room_told != turn {
+                                        busy_room_told = turn;
+                                        if why == "over_bed" {
+                                            eprintln!(
+                                                "pai-voice: a sound over an answer in a room busy as it began, with no name or stop word in it, is let go; the answer goes on"
+                                            );
+                                        } else {
+                                            eprintln!(
+                                                "pai-voice: talk over the lamp's own line in a busy room, with no name or face turned to it, is let go; the line goes on"
+                                            );
+                                        }
+                                    }
+                                } else {
+                                    eprintln!(
+                                        "pai-voice: a sound while the lamp's own line waited to sound was let go ({why}); the line goes on"
+                                    );
+                                }
+                                record(
                                     trace,
-                                    turn,
-                                    at_us,
-                                    kept,
-                                    acts,
-                                    if over_answer {
-                                        "after_its_answer_began"
+                                    json!({"kind":"input_let_go_own_line","turn":reply.as_ref().map(|current| current.owner.turn()),
+                                    "candidate":candidate.id,"why":why,"at_us":at_us,
+                                    "boundary":if why == "goes_on" {
+                                        "a sound let go while a line the lamp started on its own waited, going on past its first audio: the room's"
+                                    } else if why == "busy_room" {
+                                        "talk over a line the lamp started on its own, sounding, in a room busy as it began, with no name, stop word or face turned to the lamp: the room's"
+                                    } else if why == "over_bed" {
+                                        "a sound over an answer, sounding, in a room busy as it began (cut in over bed), none of its onset over the lamp, with no name or stop word: the room's"
                                     } else {
-                                        "at_its_last_chance"
-                                    },
+                                        "a sound while a line the lamp started on its own had not sounded: the room's"
+                                    }}),
                                 )?;
-                            }
-                            if acts {
                                 continue;
                             }
                         }
-                        _ => asker_waited = None,
+                        // While an answer is awaited, speech well under the
+                        // asker's is someone else's talk: it takes no turn, and
+                        // the lamp keeps the answer (#829). It is judged on its
+                        // own blocks, from its own start, and waits, kept as it
+                        // is, until enough of them are heard.
+                        let own_start_us = candidate.trigger_read_at_us.saturating_sub(
+                            u64::from(crate::activity::START_BLOCKS - 1) * BLOCK_US,
+                        );
+                        // Its last chance: before its deadline, or its oldest
+                        // block's read history, runs out.
+                        let last_chance_at_us = candidate
+                            .decision_deadline_us
+                            .min(
+                                candidate
+                                    .first_read_at_us
+                                    .saturating_add(crate::turn_taking::HISTORY_US),
+                            )
+                            .saturating_sub(ASKER_LAST_CHANCE_US);
+                        // A line the rule waits on is judged on its own blocks
+                        // until its last chance, though the answer begins over
+                        // it: the asker going on after a soft "um" still takes
+                        // the turn (the reviewer on #1197). Judged at the
+                        // answer's first block, it was let go on its soft start.
+                        let waited = asker_waited.is_some_and(|(id, ..)| id == candidate.id);
+                        if !waited {
+                            asker_waited = None;
+                        }
+                        let over_answer = reply
+                            .as_ref()
+                            .is_some_and(|current| current.playback.is_some());
+                        let judged = reply
+                            .as_ref()
+                            .filter(|current| {
+                                current.local_input_ended && (current.playback.is_none() || waited)
+                            })
+                            .and_then(|current| {
+                                let turn = current.owner.turn();
+                                // Nor does one whose utterance has ended, which
+                                // would refuse the next one's Start while it
+                                // waited (the first builder on #1092).
+                                let last_chance =
+                                    admission.pending_ended() || at_us >= last_chance_at_us;
+                                Some((
+                                    turn,
+                                    asker_first.as_ref()?.judge(
+                                        turn,
+                                        own_start_us,
+                                        at_us,
+                                        last_chance,
+                                    ),
+                                ))
+                            });
+                        match judged {
+                            // Neither let go nor admitted: on a later block.
+                            Some((turn, crate::asker_first::Judgement::Wait))
+                                if asker_mode == crate::asker_first::Mode::On =>
+                            {
+                                asker_waited =
+                                    Some((candidate.id, turn, own_start_us, last_chance_at_us));
+                                continue;
+                            }
+                            // Recorded only, it never waits: it is taken now,
+                            // and followed as `on` would follow it.
+                            Some((turn, crate::asker_first::Judgement::Wait)) => {
+                                asker_shadow = Some((turn, own_start_us, last_chance_at_us));
+                            }
+                            // Well under the asker at its last chance, it is let
+                            // go, so the answer plays, if it has begun: left to
+                            // the duplex rule then, it was admitted a block into
+                            // the answer and replaced it.
+                            Some((turn, crate::asker_first::Judgement::Keep(kept))) => {
+                                asker_waited = None;
+                                let acts = asker_mode == crate::asker_first::Mode::On;
+                                if acts {
+                                    if let Some(rejection) =
+                                        admission.release_prospective(monotonic_us())?
+                                    {
+                                        record_input_rejection(trace, rejection)?;
+                                    }
+                                    detector.clear_prospective();
+                                }
+                                if let Some(rule) = asker_first.as_mut() {
+                                    rule.kept_line(at_us);
+                                    record_asker_first(
+                                        rule,
+                                        trace,
+                                        turn,
+                                        at_us,
+                                        kept,
+                                        acts,
+                                        if over_answer {
+                                            "after_its_answer_began"
+                                        } else {
+                                            "at_its_last_chance"
+                                        },
+                                    )?;
+                                }
+                                if acts {
+                                    continue;
+                                }
+                            }
+                            _ => asker_waited = None,
+                        }
                     }
-                    let Some(accepted) = decide_prospective_input(
-                        &playback_mask,
-                        &mut detector,
-                        &mut admission,
-                        candidate,
-                        AdmissionContext {
-                            capture: lineage,
-                            authority: owner.snapshot(now())?,
-                        },
-                        monotonic_us(),
-                        trace,
-                    )?
-                    else {
-                        continue;
+                    let fresh = lite_release.is_none();
+                    let accepted = match lite_release {
+                        Some(accepted) => accepted,
+                        None => {
+                            let Some(accepted) = decide_prospective_input(
+                                &playback_mask,
+                                &mut detector,
+                                &mut admission,
+                                candidate,
+                                AdmissionContext {
+                                    capture: lineage,
+                                    authority: owner.snapshot(now())?,
+                                },
+                                monotonic_us(),
+                                trace,
+                            )?
+                            else {
+                                continue;
+                            };
+                            accepted
+                        }
+                    };
+                    // On the ReSpeaker Lite, a line begun with the lamp
+                    // quiet is not a turn until its voice print is judged
+                    // (#12837): held, accepted but cancelling nothing. One
+                    // over the lamp's voice (a cut-in, a stop) is admitted
+                    // now, as the same-voice check never judges it. Only on
+                    // the second route: the Live route refuses audio older
+                    // than 2.5 s, which a held line's first blocks can be.
+                    let accepted = match lite_veto.as_mut() {
+                        Some(veto)
+                            if fresh
+                                && rig.provider.role == "second"
+                                && !lamps_voice_heard(reply.as_ref()) =>
+                        {
+                            let line = accepted.candidate.trigger_sequence;
+                            let Some(accepted) = veto.hold(line, accepted) else {
+                                continue;
+                            };
+                            accepted
+                        }
+                        _ => accepted,
                     };
                     // Recheck priority immediately before admitting a new owner.
                     // A coalesced recovery is a session change even when its outage
@@ -10483,7 +10556,13 @@ fn conversation_with_gate_inner(
                                 name_began_us = name_began_us.max(Some(monotonic_us()));
                             }
                             turn_blocks.extend(loose_blocks.drain(..).map(|(_, level)| level));
+                            if let Some(veto) = lite_veto.as_mut() {
+                                veto.not_admitted();
+                            }
                             continue;
+                        }
+                        if let Some(veto) = lite_veto.as_mut() {
+                            veto.not_admitted();
                         }
                         let mut interrupted = take_interrupted_reminder(reply);
                         let (state, draining) =
@@ -10491,6 +10570,11 @@ fn conversation_with_gate_inner(
                         provider_queue.clear();
                         speaker_pending = None;
                         submission_draining = draining;
+                        // A held line whose End has come has nothing more to
+                        // drain, and no owner for its End.
+                        if lite_end.take().is_some() {
+                            submission_draining = false;
+                        }
                         snapshot = state;
                         rig.publish(snapshot)?;
                         if let Some(receipt) = &mut interrupted {
@@ -10613,6 +10697,10 @@ fn conversation_with_gate_inner(
                     if let Some(current) = reply.as_mut() {
                         current.setup_input = setup_input;
                     }
+                    if let (Some(veto), Some(current)) = (lite_veto.as_mut(), reply.as_ref()) {
+                        veto.admitted_as(current.owner.turn());
+                    }
+                    lite_backlog = if fresh { 0 } else { provider_queue.len() };
                     if let Some(line) = reply.as_ref().map(|current| current.owner.turn()) {
                         park_cut_answer(
                             answer_cut,
@@ -10773,7 +10861,7 @@ fn conversation_with_gate_inner(
                             current,
                             snapshot.microphone_generation(),
                             audio,
-                            provider_queue_bound,
+                            provider_queue_bound + lite_backlog,
                         )?;
                         if let Some(early_finalize) = early_finalize.as_mut()
                             && early_finalize.heard(turn, detector.pause_blocks())
@@ -10782,7 +10870,7 @@ fn conversation_with_gate_inner(
                                 &mut provider_queue,
                                 current,
                                 snapshot.microphone_generation(),
-                                provider_queue_bound,
+                                provider_queue_bound + lite_backlog,
                             );
                         }
                         // The end sent early, after a short quiet. Not for
@@ -10804,7 +10892,7 @@ fn conversation_with_gate_inner(
                                 &mut provider_queue,
                                 current,
                                 snapshot.microphone_generation(),
-                                provider_queue_bound,
+                                provider_queue_bound + lite_backlog,
                                 false,
                                 took_over_turn == Some(turn),
                             )?;
@@ -11119,7 +11207,7 @@ fn conversation_with_gate_inner(
                             current,
                             snapshot.microphone_generation(),
                             audio,
-                            provider_queue_bound,
+                            provider_queue_bound + lite_backlog,
                         )?;
                     }
                     owner.input_ended(now(), current.owner)?;
@@ -11141,7 +11229,7 @@ fn conversation_with_gate_inner(
                             current.local_only.is_some(),
                             snapshot.microphone_generation(),
                             provider_queue.len(),
-                            provider_queue_bound,
+                            provider_queue_bound + lite_backlog,
                         ) {
                             provider_queue.push_back(called);
                         }
@@ -11152,7 +11240,7 @@ fn conversation_with_gate_inner(
                             current.owner.turn(),
                             current.local_only.is_some(),
                             snapshot.microphone_generation(),
-                            (provider_queue.len(), provider_queue_bound),
+                            (provider_queue.len(), provider_queue_bound + lite_backlog),
                         ) {
                             provider_queue.push_back(voiced);
                         }
@@ -11166,7 +11254,7 @@ fn conversation_with_gate_inner(
                             current.local_only.is_some(),
                             snapshot.microphone_generation(),
                             (input_end_us, monotonic_us()),
-                            (provider_queue.len(), provider_queue_bound),
+                            (provider_queue.len(), provider_queue_bound + lite_backlog),
                         ) {
                             provider_queue.push_back(kept);
                             pause_turn = Some((current.owner.turn(), speech_end_us));
@@ -11180,14 +11268,14 @@ fn conversation_with_gate_inner(
                             &mut provider_queue,
                             current,
                             snapshot.microphone_generation(),
-                            provider_queue_bound,
+                            provider_queue_bound + lite_backlog,
                             !as_sound && snapshot.camera_permission() == Permission::Allowed,
                         );
                         queue_input_end(
                             &mut provider_queue,
                             current,
                             snapshot.microphone_generation(),
-                            provider_queue_bound,
+                            provider_queue_bound + lite_backlog,
                             as_sound,
                             took_over_turn == Some(current.owner.turn()),
                         )?;

@@ -89,10 +89,18 @@ impl RoomPrints {
     /// than a person's. None while either kind is still unheard, or for a
     /// print that cannot be compared.
     pub fn is_the_room(&self, print: &[f32]) -> Option<bool> {
+        let (person, room) = self.distances(print)?;
+        Some(room > person)
+    }
+
+    /// The two means [`Self::is_the_room`] compares, for the journal
+    /// (#12841): `print`'s mean cosine to a person's lines, then to the
+    /// room's. None as for it.
+    pub fn distances(&self, print: &[f32]) -> Option<(f64, f64)> {
         let unit = unit(print)?;
         let room = self.room.mean_cosine(&unit)?;
         let person = self.person.mean_cosine(&unit)?;
-        Some(room > person)
+        Some((person, room))
     }
 }
 

@@ -1355,6 +1355,47 @@ a gap of 250 ms, silence heard).
   "Lamp, stop." and "Stop." five times each, on and off, the yields with
   nobody speaking, and the story by ear.
 
+## On the ReSpeaker Lite: a line heard as the room is not admitted (#12837)
+
+HAT v2's ReSpeaker Lite cancels the lamp's voice on its own chip and lifts an empty room to about -30 dBFS. The voice's detector opens lines on that floor that hear no words:
+- 13 of 24 lines in ten asks (lamp-9e5f, 24 December, base6, build 25181);
+- 87 of 153 lines over the same day's recordings (v3l).
+
+When such a line is admitted, it cancels the reply of the request before it (`commit_admitted_input`). The ask's answer then waited for the empty line to end, and was answered in its place.
+
+Measured from the end of the ask to the first piece of the answer on the speaker:
+- the four asks this happened to took 4.2 to 7.6 s;
+- the other six took 2.1 to 4.9 s;
+- the median over all ten was 3.90 s, against 2.60 s on lamp-52e6 (v1) for the same ten asks.
+
+**What the voice does on the Lite.** A line that begins with the lamp quiet is held before it is admitted, with all its sound kept. Its voice print is judged against two prints the lamp learns as it runs (`room_prints::RoomPrints`): one from the lines that heard words, one from the lines that heard none.
+- **The print:** the same-voice check's own window (`same_voice::ASKED_AT`), the 0.3 s pre-roll and the 1.5 s after it.
+- **How each kind is learned:** as a running sum of unit prints and a count. The line's mean cosine to every line of a kind is its dot with the sum, divided by the count. There is no bar, cap or list.
+
+What happens to the held line:
+- **Nearer the lines that heard words:** the line is admitted with all its sound, and the earlier reply is cancelled as before.
+- **Nearer the empty lines:** the line is never admitted and nothing is cancelled. The earlier answer plays as if the line had not come.
+- **Not judged:** the line is admitted as today. That covers a line begun over the lamp's own voice (the same-voice check never judges those), a line that ends before its print comes, a judge that has not yet heard both kinds, and a missing or failed print.
+
+Each line that got a print is learned once its words are known. The journal gives each one's verdict and both distances (#12841).
+
+**Bench.** Offline, on lamp-9e5f's v3l recordings of 24 December: 8 sessions, 153 lines, 87 of them empty. Each line's own print was judged in time order, learning as the lamp would.
+- **Empty lines:** 86 of 87 judged the room.
+- **Asks:** 35 of 36 kept. The one lost was a piece of a chain whose words were mostly the lamp's own answer heard back.
+
+Other windows did worse: 0.5 s before the line opened, 1 s before it, and 1 s around the opening.
+
+**What it costs.**
+- **A person's line, lamp quiet:** admitted about 1.6 s later than before, the time its print takes (1.51 to 1.60 s after the line opened, in base6's journal). Its speech to text then gets the whole line at once. Whether its answer comes any later has to be measured on the lamp.
+- **Stops and cut-ins over the lamp's answer:** they begin over its voice, so they are admitted as before.
+
+**On the lamp** (to be filled in from Jerry's e2e200 on the art):
+- first answer p50 and p95, against v1;
+- empty lines;
+- the stop and cut-in delays, before and after.
+
+Off the Lite, none of this runs.
+
 ## Tests
 
 Deterministic, no device, no recording:
