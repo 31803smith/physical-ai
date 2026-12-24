@@ -1798,7 +1798,8 @@ bus instead: a round that acts says `update/status` (#2194,
 `pai_update::status`) as each phase begins (`checking`, `fetching`,
 `switching`, `watching`, and `restoring` for a rollback's put-back) and
 `idle` with its outcome's name and build when it ends, with the build
-`state.json` says the lamp runs and no reason text. For a round that refused,
+`state.json` says the lamp runs, the running updater's level and hash (`updater`) and
+no reason text. For a round that refused,
 failed, rolled back, was unreachable or found no quiet moment, the end also
 says where it stopped by a fixed name (`reason`: the last phase it said, or
 `models` for `WaitsForModels`). A refusal, failure or rollback also keeps
