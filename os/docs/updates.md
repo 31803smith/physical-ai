@@ -990,13 +990,13 @@ that build could never be promoted. Now:
   release eligible for stable promotion.
 
 `min_updater` remains a signed level, not the build sequence:
-`manifest::UPDATER` is 18 (2 reads models, 3 settings, 4 image, 5 reset plans,
+`manifest::UPDATER` is 19 (2 reads models, 3 settings, 4 image, 5 reset plans,
 6 product service units, 7 a part's templates, sockets and timers, 8 a
 product unit the lamp lacks added, 9 the switch in the build's own order,
 which every product build asks for: `ORDER_UPDATER`, #4582, 10 the Skills
 Store's switch file among the settings: `STORE_ENV_UPDATER`, 11 the models
 switch file among the settings: `MODELS_ENV_UPDATER`, 12 lamp-update's own
-switch file among the settings: `UPDATE_ENV_UPDATER`, #6607, 13 the factory's acceleration drop-in admitted and moved aside, which every product build asks for since: `ACCELERATION_UPDATER`, #7946; 14 adds the developer Bridge unit and lifecycle: `DEVELOPER_KIT_UPDATER`, #9438; 15 the HAT v2 kit's privacy drop-in admitted and kept, which every product build asks for since: `HATV2_DEV_PRIVACY_UPDATER`, #9865. Level 16 distinguishes missing parts from skill errors; 17 authenticated rollout of the renamed product; 18 #12550's fixes, the old layout's first update read at once and the voice started again, which every renamed build asks for so a lamp already on 17 climbs to them first: `rollout::LEVEL`, R12e on #12192). With its product deploy tree, this workflow now
+switch file among the settings: `UPDATE_ENV_UPDATER`, #6607, 13 the factory's acceleration drop-in admitted and moved aside, which every product build asks for since: `ACCELERATION_UPDATER`, #7946; 14 adds the developer Bridge unit and lifecycle: `DEVELOPER_KIT_UPDATER`, #9438; 15 the HAT v2 kit's privacy drop-in admitted and kept, which every product build asks for since: `HATV2_DEV_PRIVACY_UPDATER`, #9865. Level 16 distinguishes missing parts from skill errors; 17 authenticated rollout of the renamed product; 18 #12550's fixes, the old layout's first update read at once and the voice started again, which every renamed build asks for so a lamp already on 17 climbs to them first, R12e on #12192; 19 `update/status` says what stopped a round, `detail`, and every renamed build asks for it: `rollout::LEVEL`). With its product deploy tree, this workflow now
 carries ordinary service templates, allowlisted settings and the reset plan
 by default. Models and image inputs remain separate; publication does not
 enable their lamp switches. The manifest CLI can specify `--min-updater N`;
@@ -1844,7 +1844,11 @@ failed, rolled back, was unreachable or found no quiet moment, the end also
 says where it stopped by a fixed name (`reason`: the last phase it said, or
 `models` for `WaitsForModels`). A refusal, failure or rollback also keeps
 the verified sequence when known and a [fixed cause](cloud.md#update-counts)
-in the synced end. Restart restores these and the phase. A self-update
+in the synced end. A round that refused, was unreachable or found no quiet
+moment also says what stopped it (`detail`, [below](#why-a-round-was-refused)).
+Restart restores these and the phase. A step up to build 21233 that was put
+back because a part is unwell is said as `part_unwell` about 21233, though
+the feed offers a later build. A self-update
 that failed to confirm uses the sequence saved in `self.json` when available.
 A failed signature check never supplies a target from the untrusted file.
 An end says when its round began
@@ -1868,6 +1872,129 @@ A bus that cannot be used is said once, and the round goes on. The other
 way, the only thing a part may ask of lamp-update is a round sooner
 (`update/check`, #4153, above); a bus or topic that cannot be subscribed to
 is said once, and `serve` waits as before.
+
+### Why a round was refused
+
+`update/status`'s `last.detail` (and the app's `update.status`, and the
+update alert's `detail:` line) is one fixed name for what stopped the round
+or deferred the move from the old product layout. The reason's text stays in
+the journal. The name is read off that text (`crates/update/src/refusal.rs`,
+where each name's journal wording is listed), so a changed journal line
+changes its row there too. Only refused, unreachable and no-quiet-moment
+ends have one; a line with no name of its own is `other`. An older
+lamp-update says none, and an older reader passes it over. `last.reason`
+says how far the try had got (`checking`, `fetching`, `switching`), so the
+same name before and after the grant reads apart.
+
+| `detail` | What stopped the round |
+|---|---|
+| `job_start` | the migration job could not be started |
+| `local_override` | a local override on a shipped unit |
+| `needs_migration` | the product rename requires the migration job, or a reviewed manual job |
+| `updater_too_old` | the build needs a newer updater |
+| `hat_unsure` | the lamp could not tell a HAT v1 board from a v2, so it keeps its product |
+| `hatv2_hold` | a HAT v2 board keeps its product |
+| `rollout_no_grant` | no signed rollout grant could be read |
+| `rollout_wave` | this lamp's wave has not come |
+| `rollout_grant_invalid` | the grant itself is malformed, badly signed or went backwards |
+| `rollout_identity` | the lamp's rollout identity is missing, invalid or changed |
+| `rollout_record` | the saved rollout record or receipt cannot be used |
+| `rollout_refused` | the grant does not admit this lamp or release |
+| `feed_unreachable` | the channel could not be read |
+| `file_missing` | the channel has no such file |
+| `checksum_mismatch` | a file differs from its SHA-256 |
+| `release_policy` | the release breaks the rules of a staged, renamed release |
+| `feed_unapproved` | the feed is not one the automatic migration takes |
+| `manifest_rejected` | the signed manifest is not accepted |
+| `wrong_channel` | a build or feed of another channel |
+| `older_build` | older than the build running |
+| `build_put_back` | the build was put back here before |
+| `retry_spent` | its startup retry is spent |
+| `own_switch_unconfirmed` | lamp-update's own switch is not confirmed |
+| `migration_held` | a migration is held for review |
+| `migration_running` | the migration job is already running |
+| `migration_fenced` | the product migration is still fenced |
+| `product_layout` | the product folders on disk cannot be read as one layout |
+| `head_pins` | the build's head touch pins |
+| `settings_writer` | the settings writer is missing, unsettled or unverified |
+| `unit_start_mismatch` | a unit does not start what the build ships |
+| `disk_full` | not enough free room |
+| `skills_incompatible` | the build would not load these skills |
+| `unit_failed` | a unit is failed, restarting or held |
+| `target_inactive` | a target is not active |
+| `unit_result` | a unit ended unsuccessfully |
+| `unit_not_ready` | an activation unit is not ready |
+| `unit_restarted` | a unit has restarted |
+| `unit_skipped` | a unit was skipped by a condition |
+| `unit_no_process` | a unit has no live process or clean completion |
+| `lamp_part_missing` | a part of the lamp or its marker is missing |
+| `part_unwell` | a part is not healthy (no narrower name) |
+| `auto_update_off` | Auto update is off |
+| `setup_walk` | setup is under way |
+| `reset_hold` | a reset or a fresh boot |
+| `no_quiet_moment` | no quiet moment |
+| `updater_busy` | another lamp-update is at work |
+| `migration_unavailable` | the automatic migration does not apply to this run |
+| `migration_blocked` | an updater switch or an earlier migration is pending |
+| `target_state` | the old product's targets are not in the state the move needs |
+| `activation_receipt` | the activation receipt holds an unexpected unit |
+| `dormant_unit` | a unit that should stay dormant cannot be kept so |
+| `unit_not_started` | a required unit did not start |
+| `runtime_path` | a path under `/run` is not as reviewed |
+| `unreviewed_baseline` | the installed build is not one the move starts from |
+| `activation_without_unit` | an activation link has no installed unit |
+| `unit_inventory` | an installed unit is missing, unsafe or not reviewed |
+| `unknown_activation` | an activation the product does not know |
+| `model_inventory` | the models differ from the signed updater's |
+| `sysstat_condition` | the old product's sysstat condition is not as shipped |
+| `unit_overrides` | a unit is changed, stale or has an unknown override |
+| `units_changed` | the installed units or activations differ from those captured |
+| `agent_entry` | an agent's entry point is not as expected |
+| `harness_unit` | the Harness unit or launcher |
+| `robot_profile` | the robot profile |
+| `control_settings` | a control setting is unexpected or changing |
+| `developer_access` | developer access differs or has no receipt |
+| `lamp_body_v2` | the lamp body v2 settings |
+| `setting_path` | a setting path is unsafe or occupied |
+| `settings_unverified` | another setting is not as expected |
+| `sdk_contents` | the SDK folder's contents |
+| `late_install` | a unit installed later is in the way |
+| `systemctl_query` | systemd could not be asked about the units |
+| `unit_snapshot` | a unit is unknown, unloaded or could not be observed |
+| `observation_incomplete` | the running units or the health unit were not all seen |
+| `gateway_unit` | the selected gateway is absent or not ready |
+| `unit_not_loaded` | a unit is not loaded |
+| `product_files` | a product file or the setup marker is missing or wrong |
+| `executable_wrong` | a unit runs a missing or wrong program |
+| `bridge_inconsistent` | the bridge disagrees with the owner's setting |
+| `health_missing` | no fresh health report |
+| `health_invalid` | the health report cannot be read |
+| `health_degraded` | a part that was healthy is missing or degraded |
+| `ask_unsaved` | the owner's Update now could not be saved |
+| `recovery_not_ready` | independent recovery is not ready |
+| `stepup_inputs` | the files of the step up to build 21233 cannot be verified or staged |
+| `stepup_intent` | the step up's intent cannot be saved |
+| `stepup_previous` | the product to return to cannot be kept or restored for the step up |
+| `stepup_not_settled` | the step up did not settle |
+| `stepup_receipt` | no receipt of build 21233 after the step up |
+| `rename_changed` | the offered release changed during the try |
+| `recovery_pending` | a recovery or a product journal waits |
+| `stepup_refused` | the step up to build 21233 was refused before |
+| `stepup_failed` | the step up to build 21233 did not go through |
+| `updater_not_confirmed` | the updater that must move the product is not confirmed |
+| `updater_not_current` | the updater running is not the confirmed one |
+| `not_rename_build` | the build offered is not a rename candidate |
+| `unsupported_product` | the installed product's receipt is not supported |
+| `product_missing` | no installed product is recorded |
+| `legacy_not_set_up` | the old product is not set up and settled |
+| `image_journal_layout` | the image journal's layout is unexpected |
+| `models_off` | the build's models differ and the models switch is off |
+| `other` | anything else |
+
+**Level 19** (`rollout::LEVEL`) is the first updater that says `detail`.
+Every renamed build asks for it, so a lamp on 17 or 18 takes this updater
+first, without a grant, even while its product switch is still refused, and
+then says why.
 
 ### Manual rollback within the renamed layout
 
@@ -2698,7 +2825,7 @@ A build can carry the models its parts read (`models.rs`, #1680): a
 an optional `archive` for a file inside a pinned `.tgz`).
 `lamp-update manifest --models deploy/product/models.json` writes it and
 raises `min_updater` to 2 (`manifest::MODELS_UPDATER`), so an updater from
-before the field climbs first. The current `UPDATER` is 18; a build with the product's units raises the floor to 16 (`manifest::SKILL_PARTS_UPDATER`, so older updaters take the new skill check first), past the HAT v2 privacy drop-in (15, `manifest::HATV2_DEV_PRIVACY_UPDATER`, #9865), the factory's acceleration drop-in (13, `manifest::ACCELERATION_UPDATER`, #7946), the switch in the build's own order (9), their service units (6), a part's templates, sockets and timers (7) and the units it adds (8): see "Every lamp switches in its build's order". A manifest
+before the field climbs first. The current `UPDATER` is 19; a build with the product's units raises the floor to 16 (`manifest::SKILL_PARTS_UPDATER`, so older updaters take the new skill check first), past the HAT v2 privacy drop-in (15, `manifest::HATV2_DEV_PRIVACY_UPDATER`, #9865), the factory's acceleration drop-in (13, `manifest::ACCELERATION_UPDATER`, #7946), the switch in the build's own order (9), their service units (6), a part's templates, sockets and timers (7) and the units it adds (8): see "Every lamp switches in its build's order". A manifest
 without models doesn't write the field and is byte for byte what it was.
 Product model and voice notice destinations in `deploy/product/models.json`
 are under `/opt/pai/`. Their download URLs, sizes, archive members and digests
@@ -3170,7 +3297,7 @@ production key after any round on the channel, because every round writes the
 file again. A test-environment Store check needs a lamp off the channel. Settings alone need
 `min_updater` 3 (`manifest::SETTINGS_UPDATER`); `--settings on` also carries
 the reset plan described below and therefore raises the floor to 5
-(`manifest::RESET_PLAN_UPDATER`). The current `UPDATER` is 18; a build with the product's units raises the floor to 16 (`manifest::SKILL_PARTS_UPDATER`, so older updaters take the new skill check first), past the HAT v2 privacy drop-in (15, `manifest::HATV2_DEV_PRIVACY_UPDATER`, #9865), the factory's acceleration drop-in (13, `manifest::ACCELERATION_UPDATER`, #7946), the switch in the build's own order (9), their service units (6), a part's templates, sockets and timers (7) and the units it adds (8): see "Every lamp switches in its build's order".
+(`manifest::RESET_PLAN_UPDATER`). The current `UPDATER` is 19; a build with the product's units raises the floor to 16 (`manifest::SKILL_PARTS_UPDATER`, so older updaters take the new skill check first), past the HAT v2 privacy drop-in (15, `manifest::HATV2_DEV_PRIVACY_UPDATER`, #9865), the factory's acceleration drop-in (13, `manifest::ACCELERATION_UPDATER`, #7946), the switch in the build's own order (9), their service units (6), a part's templates, sockets and timers (7) and the units it adds (8): see "Every lamp switches in its build's order".
 A manifest without settings doesn't write the field. A path must be
 `/etc/pai/records.json`, `/etc/tmpfiles.d/pai.conf`,
 `/etc/pai/skills/store.env` (from updater 10), `/etc/lampOS/models.env`
@@ -3531,7 +3658,7 @@ by install as "this lamp's own" and never carried by a round.
 - **Carried.** `lamp-update manifest --settings on` also writes
   `reset_plan`, the fixture `crates/setup/fixtures/reset-plan-product.json`
   as one setting (`install::reset_plan_setting`), 0644, and raises
-  `min_updater` to 5 (`manifest::RESET_PLAN_UPDATER`). `UPDATER` is 18. It
+  `min_updater` to 5 (`manifest::RESET_PLAN_UPDATER`). `UPDATER` is 19. It
   is a field of its own, not in `settings`, for the image's reason: a
   lamp-update-back from before it refuses a setting path it doesn't know,
   and passes over a field it doesn't know. Its path must be the plan's,
@@ -4836,10 +4963,10 @@ The [developer kit product lifecycle](developer-kit-product.md) describes the sh
 
 ### Developer kit updater floor (#9438)
 
-The current updater level is 17. A build carrying `pai-bridge.service` requires
+The current updater level is 19. A build carrying `pai-bridge.service` requires
 `manifest::DEVELOPER_KIT_UPDATER` (14), so a level-13 updater climbs before
 installing the kit unit and reconciling developer mode. The skill parts check requires
-level 16 (`manifest::SKILL_PARTS_UPDATER`). The renamed product requires level 18 (`rollout::LEVEL`). Connect SDK defaults to
+level 16 (`manifest::SKILL_PARTS_UPDATER`). The renamed product requires level 19 (`rollout::LEVEL`). Connect SDK defaults to
 On after a fresh setup. The migration from 21233 or 21434 treats a missing
 legacy developer flag as Off, because both releases deleted the file when
 the owner disabled access. This also covers a lamp that never enabled it.
@@ -5202,8 +5329,8 @@ new OS's first round installs what the agent asks for.
 
 ## Signed product waves
 
-A renamed product requires level 18 (`rollout::LEVEL`), a carried `lamp-update` and signed
-`rollout_bps=1000`. **18 since R12e** (#12192, c7987985849): 23970's updater is level 17, and so was the one #12550 fixed, so a lamp already on 23970's 17 never took the fix before a product switch. A build asking 18 makes such a lamp climb to the build's own updater first, as any older lamp does; the climb asks no grant. A staged release still needs only 17 to be read (`rollout::ROLLOUT_LEVEL`, `check_policy`), so an updater at 18 reads one that asks 17. Old readers can take the updater alone. A dry check can
+A renamed product requires level 19 (`rollout::LEVEL`), a carried `lamp-update` and signed
+`rollout_bps=1000`. **18 since R12e** (#12192, c7987985849): 23970's updater is level 17, and so was the one #12550 fixed, so a lamp already on 23970's 17 never took the fix before a product switch. A build asking 18 makes such a lamp climb to the build's own updater first, as any older lamp does; the climb asks no grant. A staged release still needs only 17 to be read (`rollout::ROLLOUT_LEVEL`, `check_policy`), so an updater at 19 reads one that asks 17. **19** adds `detail` to `update/status` ([above](#why-a-round-was-refused)). Old readers can take the updater alone. A dry check can
 confirm that updater before the product wave opens. Product admission requires
 a separate signed `lampos-rollout.json` for the exact release. The grant binds
 both mirror hashes and one revision. Both feeds use the same assignment.
@@ -5295,7 +5422,7 @@ Dispatch it on `main` **after** the promotion and its CDN mirror. The grant
 binds both envelopes' hashes, and a lamp keeps the first grant it reads for a
 build: it refuses a later one that names other hashes. A grant signed before
 the CDN envelope exists would stop every lamp that read it. Between the
-promotion and the grant, lamps take the level-18 updater alone and wait.
+promotion and the grant, lamps take the level-19 updater alone and wait.
 
 Give the build's sequence, the share in basis points (`0` to pause, `500`
 for 5%, `3000`, `7500`, `10000` for every lamp; any whole number from 0 to 10000), the SHA-256 of GitHub stable's
@@ -5306,7 +5433,12 @@ A pause is a later grant with share 0, and every lamp takes a later revision
 over the one it holds. Before signing it checks:
 
 - GitHub stable's envelope is byte for byte the pinned build's own
-  (`lampos-lamp-voice-<seq>`), and carries level 18, `lamp-update` and 1,000 bps (the four grant scripts check exactly 18 since R12e: a build from before the bump can no longer be granted or promoted);
+  (`lampos-lamp-voice-<seq>`), and carries level 19, `lamp-update` and 1,000 bps. A build that asks level 18 is
+  still signed for when the grant is a pause (share 0) or its build already has
+  a live stable grant: it can be paused, cut, kept and resumed after a pause,
+  but never take a first wave or a gate. The Gate and
+  development-feed grants likewise renew a level-18 build's grant for the same
+  lamps only, and the bench takes level 19 only;
 - the CDN's envelope verifies with the same key and is its mirror: the same
   manifest but for the files and model URLs, with its files under
   `lampos/stable/<seq>/files/`;
@@ -6064,7 +6196,7 @@ after reboot, and the volatile guest marker recreated.
 * On an untouched committed clone, `restore` fences both names, checks the
   original and copied stores and account records, and restores the old
   graph, identities, boot rules and build record. A changed store blocks
-  withdrawal. Restart to test the old build. The updater remains at its level (18).
+  withdrawal. Restart to test the old build. The updater remains at its level (19).
   The restore never authorizes an ordinary downgrade or a reset. Inactive
   staged programs and settings can remain on the disposable disk.
 

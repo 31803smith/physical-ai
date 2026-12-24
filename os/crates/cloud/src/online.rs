@@ -3588,6 +3588,7 @@ mod tests {
                 sequence: Some(813),
                 at_unix_ms: round + 60_000,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: Some(round),
             }),
             harness: None,

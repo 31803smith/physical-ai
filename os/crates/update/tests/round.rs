@@ -1856,6 +1856,8 @@ fn a_disk_too_full_for_a_second_copy_is_refused_before_anything_is_written() {
         matches!(&outcome, Outcome::Refused(why) if why.starts_with("the disk has 256 MB free")),
         "{outcome:?}"
     );
+    let end = pai_update::status::last_in_records(&lamp.records()).unwrap();
+    assert_eq!(end.detail.as_deref(), Some("disk_full"));
     assert_eq!(lamp.lamp_files(), before);
     assert!(lamp.calls().is_empty());
 }
@@ -4387,33 +4389,36 @@ fn a_level_16_climb_cannot_open_the_first_product_switch() {
     }
 }
 
-/// R12e (#12192, c7987985849): a lamp already on 23970's level-17 updater
-/// (lamp-bde1's case) climbs to a renamed build's own updater before
-/// anything else, as a level-16 lamp does, and switches no part on the way:
-/// so it takes #12550's fixes without waiting for a product switch.
+/// R12e (#12192, c7987985849): a lamp already on an older level's updater
+/// (lamp-bde1's case, on 23970's 17; 18 the same) climbs to a renamed
+/// build's own updater before anything else, as a level-16 lamp does, and
+/// switches no part on the way: so it takes that updater's fixes without
+/// waiting for a product switch.
 #[test]
-fn a_level_17_lamp_climbs_to_the_renamed_builds_updater_first() {
-    let mut lamp = Lamp::installed_switching_itself();
-    let units = lamp.root.join("etc/systemd/system");
-    fs::rename(units.join("pai.target"), units.join("lampos.target")).unwrap();
-    lamp.config.updater = 17;
-    let old = lamp.own_build();
-    let parts = parts_files(&lamp);
-    let build = product_build_with_updater(&mut lamp, 2, "lamp-update 2");
-    assert_eq!(build.min_updater, Some(18));
-    let new = sha("lamp-update 2");
-    assert_eq!(
-        lamp.round(),
-        Outcome::Climbs {
-            sequence: 2,
-            needed: 18,
-            from: old,
-            to: new
-        },
-        "{:?}",
-        lamp.said
-    );
-    assert_eq!(parts_files(&lamp), parts);
+fn a_level_17_or_18_lamp_climbs_to_the_renamed_builds_updater_first() {
+    for level in [17, 18] {
+        let mut lamp = Lamp::installed_switching_itself();
+        let units = lamp.root.join("etc/systemd/system");
+        fs::rename(units.join("pai.target"), units.join("lampos.target")).unwrap();
+        lamp.config.updater = level;
+        let old = lamp.own_build();
+        let parts = parts_files(&lamp);
+        let build = product_build_with_updater(&mut lamp, 2, "lamp-update 2");
+        assert_eq!(build.min_updater, Some(19));
+        let new = sha("lamp-update 2");
+        assert_eq!(
+            lamp.round(),
+            Outcome::Climbs {
+                sequence: 2,
+                needed: 19,
+                from: old,
+                to: new
+            },
+            "{:?}",
+            lamp.said
+        );
+        assert_eq!(parts_files(&lamp), parts);
+    }
 }
 
 /// Build 24132 on every 21233 start (#12192 c7950958280): a new updater
