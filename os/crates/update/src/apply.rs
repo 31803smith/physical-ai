@@ -764,31 +764,34 @@ fn low_stand(
     say: &mut dyn FnMut(&str),
 ) {
     use crate::migration::host::body_v2;
-    let was = match body_v2::give_low_stand(root) {
+    let pending = match body_v2::give_low_stand(root) {
         Ok(None) => return,
-        Ok(Some(was)) => was,
+        Ok(Some(pending)) => pending,
         Err(why) => return say(&format!("lamp body v2: the low stand not written: {why}")),
     };
-    say(&format!(
-        "lamp body v2: the low stand and --body v2 written into {}, the old kept as {}",
-        body_v2::NEW_ENV,
-        body_v2::BEFORE_LOW_STAND
-    ));
-    let since = format!(
-        "@{}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs())
-    );
-    if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
-        say(&format!("systemctl try-restart pai-body.service: {why}"));
-    }
+    // A pending one from a round cut off: the body has started on it since
+    // (that boot), so one read of its journal is enough.
+    let looks = if pending.new {
+        say(&format!(
+            "lamp body v2: the low stand and --body v2 written into {}, the old kept as {}",
+            body_v2::NEW_ENV,
+            body_v2::BEFORE_LOW_STAND
+        ));
+        if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
+            say(&format!("systemctl try-restart pai-body.service: {why}"));
+        }
+        LOW_STAND_LOOKS
+    } else {
+        1
+    };
+    let since = format!("@{}", pending.since);
     // The body refuses, at its start, a stand its pitch servo's stored
     // limits do not hold (`stand_floor`'s "stand pitch ... is" lines, in its
-    // exit report): then the lamp's own lamp.env goes back.
-    for _ in 0..LOW_STAND_LOOKS {
+    // exit report). `journalctl -g` exits 0 on a match and 1 on none
+    // (systemd 252, the image's, read on lamp-bde1 and lamp-361f).
+    let refused = (0..looks).any(|_| {
         std::thread::sleep(LOW_STAND_LOOK_EVERY);
-        let refused = command(&[
+        command(&[
             "journalctl",
             "-u",
             "pai-body.service",
@@ -799,24 +802,23 @@ fn low_stand(
             "-q",
             "-g",
             "stand pitch [0-9]+ is (under the head|outside its head pitch servo)",
-        ]);
-        if refused.is_err() {
-            continue;
-        }
-        match body_v2::put_back(root, &was) {
-            Ok(()) => say(&format!(
-                "lamp body v2: pai-body refused the low stand; {} put back, never lowered again ({})",
-                body_v2::NEW_ENV,
-                body_v2::LOW_STAND_REFUSED
-            )),
-            Err(why) => say(&format!(
-                "lamp body v2: pai-body refused the low stand; not put back: {why}"
-            )),
-        }
+        ])
+        .is_ok()
+    });
+    if let Err(why) = body_v2::settle(root, refused, &pending.was) {
+        return say(&format!(
+            "lamp body v2: the low stand's start not settled: {why}"
+        ));
+    }
+    if refused {
+        say(&format!(
+            "lamp body v2: pai-body refused the low stand; {} put back, never lowered again ({})",
+            body_v2::NEW_ENV,
+            body_v2::LOW_STAND_REFUSED
+        ));
         if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
             say(&format!("systemctl try-restart pai-body.service: {why}"));
         }
-        return;
     }
 }
 
@@ -1317,6 +1319,7 @@ mod tests {
             );
             let restarts = ran.iter().filter(|c| *c == "systemctl").count();
             assert_eq!(restarts, if refused { 2 } else { 1 });
+            assert!(!root.join(&body_v2::LOW_STAND_PENDING[1..]).exists());
         }
     }
     use ring::{rand::SystemRandom, signature::Ed25519KeyPair, signature::KeyPair};

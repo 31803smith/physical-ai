@@ -230,8 +230,23 @@ const V1_STAND_PITCH: i64 = 1772;
 /// Kept beside the lamp's `lamp.env` before its stand is lowered.
 pub(crate) const BEFORE_LOW_STAND: &str = "/etc/pai/body/lamp.env.before-v2-stand";
 /// Left when pai-body refused the low stand and the lamp's own `lamp.env`
-/// was put back ([`put_back`]): never lowered again by an update.
+/// was put back ([`settle`]): never lowered again by an update.
 pub(crate) const LOW_STAND_REFUSED: &str = "/etc/pai/body/lamp.env.v2-stand-refused";
+/// Written before the low stand is, and gone once the body's start was read
+/// ([`settle`]): when it was written, then the `lamp.env` it replaced. A
+/// cut before that read leaves it, so the next round reads again.
+pub(crate) const LOW_STAND_PENDING: &str = "/etc/pai/body/lamp.env.v2-stand-pending";
+
+/// A low stand written whose start the body has not been read on yet.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Pending {
+    /// When it was written, seconds since the epoch: the journal's `--since`.
+    pub since: u64,
+    /// The lamp's own `lamp.env` it replaced.
+    pub was: String,
+    /// Written by this call, not found from an earlier cut round.
+    pub new: bool,
+}
 const SHIPPED_NOTE: &str = "# lamp body v2: the low stand the factory tested this body for (factory.env SERVO_STRESS_BODY=v2), given by an update.";
 
 /// The factory tested this lamp as body v2: the last `SERVO_STRESS_BODY`
@@ -282,9 +297,20 @@ fn shipped_stand(line: &str) -> Option<String> {
 /// 20540's and 21233's lamp-body has no `--body` and would not start on it,
 /// and a body that reads `/etc/pai/body/lamp.env` is 23970's or later,
 /// which has it. What it wrote over, when it wrote: the caller restarts
-/// pai-body then, and [`put_back`] that if the body refuses the stand. Not
+/// pai-body then, and [`settle`]s it once the body's start is read. A
+/// pending one from a cut round comes back as it is, not written again. Not
 /// on a lamp whose body refused it once ([`LOW_STAND_REFUSED`]).
-pub(crate) fn give_low_stand(root: &Path) -> Result<Option<String>, String> {
+pub(crate) fn give_low_stand(root: &Path) -> Result<Option<Pending>, String> {
+    if let Some(text) = text(root, LOW_STAND_PENDING, manifest::MOST_SETTINGS_BYTES)? {
+        let (since, was) = text.split_once('\n').ok_or("a pending low stand unread")?;
+        let since = since.parse().map_err(|_| "a pending low stand unread")?;
+        let was = was.to_owned();
+        return Ok(Some(Pending {
+            since,
+            was,
+            new: false,
+        }));
+    }
     if !factory_v2(root) || std::fs::symlink_metadata(path(root, LOW_STAND_REFUSED, false)?).is_ok()
     {
         return Ok(None);
@@ -326,24 +352,41 @@ pub(crate) fn give_low_stand(root: &Path) -> Result<Option<String>, String> {
         records::write_whole(&kept, lamp_env.as_bytes(), 0o644)
             .map_err(|e| format!("{BEFORE_LOW_STAND}: {e}"))?;
     }
-    records::write_whole(&live, converted.as_bytes(), 0o644)
-        .map_err(|e| format!("{NEW_ENV}: {e}"))?;
-    Ok(Some(lamp_env))
-}
-
-/// pai-body refused the low stand (its pitch servo's stored limits do not
-/// hold it, body.md "The low stand"): the lamp's own `lamp.env` from before
-/// [`give_low_stand`], `was`, goes back, and [`LOW_STAND_REFUSED`] stays so
-/// no later round lowers it again. The lamp then stands as it did.
-pub(crate) fn put_back(root: &Path, was: &str) -> Result<(), String> {
-    records::write_whole(&path(root, NEW_ENV, false)?, was.as_bytes(), 0o644)
-        .map_err(|e| format!("{NEW_ENV}: {e}"))?;
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
     records::write_whole(
-        &path(root, LOW_STAND_REFUSED, false)?,
-        b"pai-body refused the low stand; lamp.env put back\n",
+        &path(root, LOW_STAND_PENDING, false)?,
+        format!("{since}\n{lamp_env}").as_bytes(),
         0o644,
     )
-    .map_err(|e| format!("{LOW_STAND_REFUSED}: {e}"))
+    .map_err(|e| format!("{LOW_STAND_PENDING}: {e}"))?;
+    records::write_whole(&live, converted.as_bytes(), 0o644)
+        .map_err(|e| format!("{NEW_ENV}: {e}"))?;
+    Ok(Some(Pending {
+        since,
+        was: lamp_env,
+        new: true,
+    }))
+}
+
+/// The body's start on the low stand was read: refused (its pitch servo's
+/// stored limits do not hold it, body.md "The low stand") puts the lamp's
+/// own `lamp.env`, `was`, back and leaves [`LOW_STAND_REFUSED`] so no later
+/// round lowers it again; either way [`LOW_STAND_PENDING`] goes last.
+pub(crate) fn settle(root: &Path, refused: bool, was: &str) -> Result<(), String> {
+    if refused {
+        records::write_whole(&path(root, NEW_ENV, false)?, was.as_bytes(), 0o644)
+            .map_err(|e| format!("{NEW_ENV}: {e}"))?;
+        records::write_whole(
+            &path(root, LOW_STAND_REFUSED, false)?,
+            b"pai-body refused the low stand; lamp.env put back\n",
+            0o644,
+        )
+        .map_err(|e| format!("{LOW_STAND_REFUSED}: {e}"))?;
+    }
+    std::fs::remove_file(path(root, LOW_STAND_PENDING, false)?)
+        .map_err(|e| format!("{LOW_STAND_PENDING}: {e}"))
 }
 
 #[cfg(test)]
@@ -536,7 +579,16 @@ pub(crate) mod tests {
     fn a_v2_lamp_on_the_v1_stand_is_lowered_once() {
         let before = lamp_env_with(POSES_V1_BDE1);
         let (_tmp, root) = low_root(Some(FACTORY_V2), Some(&before));
-        assert_eq!(give_low_stand(&root), Ok(Some(before.clone())));
+        let pending = give_low_stand(&root).unwrap().unwrap();
+        assert_eq!((pending.was.as_str(), pending.new), (before.as_str(), true));
+        // A cut before the body's start was read: the next round reads it.
+        let again = give_low_stand(&root).unwrap().unwrap();
+        assert_eq!(
+            (again.since, again.was.as_str(), again.new),
+            (pending.since, before.as_str(), false)
+        );
+        settle(&root, false, &again.was).unwrap();
+        assert!(!root.join(&LOW_STAND_PENDING[1..]).exists());
         let live = root.join(&NEW_ENV[1..]);
         let expected = format!("# lamp body\n{SHIPPED_NOTE}\n{POSES_V2_BDE1}\nOTHER=1\n");
         assert_eq!(fs::read_to_string(&live).unwrap(), expected);
@@ -589,8 +641,9 @@ pub(crate) mod tests {
     fn a_refused_low_stand_is_put_back_for_good() {
         let before = lamp_env_with(POSES_V1_BDE1);
         let (_tmp, root) = low_root(Some(FACTORY_V2), Some(&before));
-        let was = give_low_stand(&root).unwrap().unwrap();
-        put_back(&root, &was).unwrap();
+        let was = give_low_stand(&root).unwrap().unwrap().was;
+        settle(&root, true, &was).unwrap();
+        assert!(!root.join(&LOW_STAND_PENDING[1..]).exists());
         let live = root.join(&NEW_ENV[1..]);
         assert_eq!(fs::read_to_string(&live).unwrap(), before);
         assert!(root.join(&LOW_STAND_REFUSED[1..]).is_file());
