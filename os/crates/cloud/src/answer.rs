@@ -2992,6 +2992,7 @@ pub mod tests {
             ..Default::default()
         };
         let switching = |round: &pai_msgs::UpdateRound| pai_msgs::UpdateStatus {
+            updater: None,
             running: None,
             now: "switching".into(),
             last: None,
@@ -3081,6 +3082,7 @@ pub mod tests {
         says.publish_json(
             0,
             &pai_msgs::UpdateStatus {
+                updater: None,
                 running: None,
                 now: "switching".into(),
                 last: None,
@@ -3191,6 +3193,7 @@ pub mod tests {
             )
             .unwrap();
         let with = |state: &str| pai_msgs::UpdateStatus {
+            updater: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -3327,6 +3330,7 @@ pub mod tests {
         says.publish_json(
             0,
             &pai_msgs::UpdateStatus {
+                updater: None,
                 running: None,
                 now: "idle".into(),
                 last: None,
