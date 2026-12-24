@@ -5306,9 +5306,9 @@ over the one it holds. Before signing it checks:
 
 - GitHub stable's envelope is byte for byte the pinned build's own
   (`lampos-lamp-voice-<seq>`), and carries level 19, `lamp-update` and 1,000 bps. A build that asks level 18 is
-  still signed for when the grant is a pause (share 0) or keeps or lowers the
-  share of its live stable grant: never a first wave, a gate or a raise, so a
-  wave paused after the bump stays at or below the share it has. The Gate and
+  still signed for when the grant is a pause (share 0) or its build already has
+  a live stable grant: it can be paused, cut, kept and resumed after a pause,
+  but never take a first wave or a gate. The Gate and
   development-feed grants likewise renew a level-18 build's grant for the same
   lamps only, and the bench takes level 19 only;
 - the CDN's envelope verifies with the same key and is its mirror: the same

@@ -238,23 +238,19 @@ class Stable(unittest.TestCase):
         self.assets.append(dict(name=P.ASSET, id=2, body=body))
         self.bucket[f"lampos/stable/{P.ASSET}"] = body
 
-    def test_a_level_18_wave_can_be_paused_kept_or_cut_but_never_raised(self):
+    def test_a_level_18_wave_can_be_paused_cut_kept_and_resumed(self):
         self.level(18)
         self.wave(3000)
-        self.inputs["share_bps"] = "3001"
-        self.refused("a first grant or a raise needs updater 19")
-        for revision, share in enumerate((3000, 500, 0), 2):
+        for revision, share in enumerate((3000, 500, 0, 500, 3000), 2):
             self.inputs["share_bps"] = str(share)
             self.dispatch()
             self.assertEqual((self.served()["share_bps"], self.served()["revision"]), (share, revision))
-        self.inputs["share_bps"] = "500"
-        self.refused("a first grant or a raise needs updater 19")
 
     def test_a_level_18_build_takes_no_first_wave_or_gate_but_can_be_paused(self):
         self.level(18)
-        self.refused("a first grant or a raise needs updater 19")
+        self.refused("a first grant needs updater 19")
         self.gate()
-        self.refused("a first grant or a raise needs updater 19")
+        self.refused("a first grant needs updater 19")
         self.inputs.update(gate_ids="", share_bps="0")
         self.dispatch()
         self.assertEqual(self.served()["share_bps"], 0)
