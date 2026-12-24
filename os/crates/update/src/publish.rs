@@ -61,8 +61,10 @@ pub fn make(
 /// [`make`], with the product's `settings` carried too (#1680):
 /// `min_updater` is then at least [`manifest::SETTINGS_UPDATER`]; the
 /// image's own files (#1369, crate::image::from_tree), with it then at
-/// least [`manifest::IMAGE_UPDATER`]; and setup's reset plan (#806), with
-/// it then at least [`manifest::RESET_PLAN_UPDATER`].
+/// least [`manifest::IMAGE_UPDATER`], and [`manifest::PARTS_UPDATER`] with
+/// a hardware part's files (#12862, crate::image::parts_from_tree); and
+/// setup's reset plan (#806), with it then at least
+/// [`manifest::RESET_PLAN_UPDATER`].
 #[allow(clippy::too_many_arguments)]
 pub fn make_with(
     binaries: &Path,
@@ -92,6 +94,14 @@ pub fn make_with(
         min_updater
     } else {
         Some(min_updater.unwrap_or(1).max(manifest::IMAGE_UPDATER))
+    };
+    let min_updater = if image
+        .iter()
+        .any(|file| crate::image::is_part(&file.variant))
+    {
+        Some(min_updater.unwrap_or(1).max(manifest::PARTS_UPDATER))
+    } else {
+        min_updater
     };
     let mut min_updater = if reset_plan.is_none() {
         min_updater
@@ -917,7 +927,11 @@ mod tests {
         };
         let shipped =
             crate::image::shipped_from(include_str!("../../../deploy/image/shipped.json")).unwrap();
-        let image = crate::image::from_tree(&lamp, &shipped).unwrap();
+        let mut image = crate::image::from_tree(&lamp, &shipped).unwrap();
+        // With each hardware part's own files, as `manifest --image` adds.
+        let parts = crate::image::parts_from(crate::image::PARTS_SHIPPED).unwrap();
+        image.extend(crate::image::parts_from_tree(&lamp, &parts).unwrap());
+        assert!(image.iter().any(|file| file.variant == "hat-v2"));
         let commit = "d".repeat(40);
         let skills = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../skills");
         let made = make_with(
@@ -937,6 +951,7 @@ mod tests {
         .unwrap();
         assert_eq!(made.image, image);
         assert_eq!(made.min_updater, Some(crate::rollout::LEVEL));
+        const { assert!(manifest::PARTS_UPDATER <= crate::rollout::LEVEL) };
         let written = fs::read(out.join("manifest.json")).unwrap();
         assert!(
             written.len() < manifest::MOST_MANIFEST_BYTES,

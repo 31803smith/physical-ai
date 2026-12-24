@@ -71,7 +71,7 @@ def newest(public):
             and G["published"](run["id"], run), "not a successful main ARM64 push")
     require(m["channel"] == "lamp-voice"
             and m["files_url"] == f"https://github.com/{REPO}/releases/download/{tag}/"
-            and m["min_updater"] in (18, 19) and m["rollout_bps"] == 1000
+            and m["min_updater"] in (18, 19, 20) and m["rollout_bps"] == 1000
             and any(f["name"] == "lamp-update" for f in m["files"]), "wrong signed build policy")
     return seq, hashlib.sha256(envelope).hexdigest(), m["min_updater"]
 
@@ -100,9 +100,9 @@ def plan(gate_ids, now, public):
             revision = live["revision"] + 1
         else:
             require(live["sequence"] < seq, "live feed grant is for a newer build")
-    # A build that asks updater 18 keeps the lamps it already admits; a first grant or
-    # one that adds a lamp needs 19.
-    require(level == 19 or renewal, "wrong signed build policy")
+    # A build that asks updater 18 or 19 keeps the lamps it already admits; a first grant or
+    # one that adds a lamp needs 20.
+    require(level == 20 or renewal, "wrong signed build policy")
     fields = dict(channel="lamp-voice", sequence=seq, github_envelope_sha256=digest,
                   cdn_envelope_sha256=digest, revision=revision, audience="gate", share_bps=10000,
                   gate_ids=gate_ids, not_before=now, expires_at=now + WINDOW)

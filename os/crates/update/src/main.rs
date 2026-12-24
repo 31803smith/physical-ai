@@ -438,6 +438,18 @@ fn make_manifest(options: &BTreeMap<String, String>) -> Result<(), String> {
                 .map_err(|error| format!("{}: {error}", shipped_path.display()))?;
             let mut files = pai_update::image::from_tree(Path::new(lamp), &shipped)
                 .map_err(|error| format!("{lamp}: {error}"))?;
+            if journal.is_none() {
+                // Each hardware part's own files (#12862), after the
+                // variants': a lamp with no part is given its variant's.
+                let parts_path = deploy.join("image/parts.json");
+                let parts = std::fs::read_to_string(&parts_path)
+                    .and_then(|text| pai_update::image::parts_from(&text))
+                    .map_err(|error| format!("{}: {error}", parts_path.display()))?;
+                files.extend(
+                    pai_update::image::parts_from_tree(Path::new(lamp), &parts)
+                        .map_err(|error| format!("{lamp}: {error}"))?,
+                );
+            }
             if journal.is_some() {
                 let paths = pai_update::manifest::JOURNAL_FILES;
                 files.retain(|file| paths.contains(&file.path.as_str()));

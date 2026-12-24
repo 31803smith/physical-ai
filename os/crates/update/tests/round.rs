@@ -4384,13 +4384,13 @@ fn a_level_16_climb_cannot_open_the_first_product_switch() {
 }
 
 /// R12e (#12192, c7987985849): a lamp already on an older level's updater
-/// (lamp-bde1's case, on 23970's 17; 18 the same) climbs to a renamed
+/// (lamp-bde1's case, on 23970's 17; 18 and 19 the same) climbs to a renamed
 /// build's own updater before anything else, as a level-16 lamp does, and
 /// switches no part on the way: so it takes that updater's fixes without
-/// waiting for a product switch.
+/// waiting for a product switch. 20 is the hardware parts' level (#12862).
 #[test]
-fn a_level_17_or_18_lamp_climbs_to_the_renamed_builds_updater_first() {
-    for level in [17, 18] {
+fn a_level_17_to_19_lamp_climbs_to_the_renamed_builds_updater_first() {
+    for level in [17, 18, 19] {
         let mut lamp = Lamp::installed_switching_itself();
         let units = lamp.root.join("etc/systemd/system");
         fs::rename(units.join("pai.target"), units.join("lampos.target")).unwrap();
@@ -4398,13 +4398,13 @@ fn a_level_17_or_18_lamp_climbs_to_the_renamed_builds_updater_first() {
         let old = lamp.own_build();
         let parts = parts_files(&lamp);
         let build = product_build_with_updater(&mut lamp, 2, "lamp-update 2");
-        assert_eq!(build.min_updater, Some(19));
+        assert_eq!(build.min_updater, Some(20));
         let new = sha("lamp-update 2");
         assert_eq!(
             lamp.round(),
             Outcome::Climbs {
                 sequence: 2,
-                needed: 19,
+                needed: 20,
                 from: old,
                 to: new
             },
@@ -6176,7 +6176,16 @@ fn publish_image(lamp: &mut Lamp, sequence: u64, image: Vec<ImageFile>) {
         ],
         &[],
     );
-    manifest.min_updater = Some(manifest::IMAGE_UPDATER);
+    manifest.min_updater = Some(
+        if image
+            .iter()
+            .any(|file| pai_update::image::is_part(&file.variant))
+        {
+            manifest::PARTS_UPDATER
+        } else {
+            manifest::IMAGE_UPDATER
+        },
+    );
     manifest.image = image;
     let bytes = serde_json::to_vec(&manifest).unwrap();
     let envelope = manifest::seal(&bytes, &lamp.key).unwrap();
