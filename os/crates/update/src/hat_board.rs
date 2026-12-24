@@ -129,13 +129,16 @@ mod tests {
     }
 
     /// The slide of a v2 lamp moved by hand while it is asked, at any point:
-    /// never v1.
+    /// never v1, and held for the true reason.
     #[test]
     fn a_slide_moved_while_it_is_asked_is_never_taken_for_v1() {
         for at in 1..4 {
             for from in [false, true] {
                 let board = told(std::array::from_fn(|read| (read < at) == from));
-                assert!(board.may_be_v2(), "{from} until read {at}: {board:?}");
+                assert!(
+                    matches!(board, Board::Unsure(_)),
+                    "{from} until read {at}: {board:?}"
+                );
             }
         }
     }
