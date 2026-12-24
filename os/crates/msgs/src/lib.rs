@@ -2133,6 +2133,102 @@ pub struct UpdateStatus {
     /// it. An older reader passes over it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updater: Option<UpdaterBuild>,
+    /// Which hardware the lamp is, as lamp-update found it. Absent from a
+    /// lamp-update that does not say it. An older reader passes over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hardware: Option<Hardware>,
+}
+
+/// Which hardware the lamp is, to be told (`system.info`, health reports)
+/// and nothing else: no update, hold or voice decision may read it. The
+/// fields are private so no other crate can: a reader can only pass it on.
+/// lamp-update's HAT v2 hold asks the board itself.
+///
+/// A value a newer lamp-update adds reads as `unknown` or `none`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hardware {
+    hat: HardwareVersion,
+    body: HardwareVersion,
+    hat_from: HatFrom,
+    /// The known sound cards the lamp has now, in [`SoundCard`]'s order;
+    /// absent when the system's list of cards could not be read.
+    #[serde(
+        default,
+        deserialize_with = "known_cards",
+        skip_serializing_if = "Option::is_none"
+    )]
+    sound_cards: Option<Vec<SoundCard>>,
+}
+
+impl Hardware {
+    /// `hat` with where it came from, or `None` when nothing says; `body`
+    /// likewise. Never a guessed version.
+    pub fn new(hat: Option<(HardwareVersion, HatFrom)>, body: Option<HardwareVersion>) -> Self {
+        let (hat, hat_from) = hat.unwrap_or((HardwareVersion::Unknown, HatFrom::None));
+        Self {
+            hat,
+            body: body.unwrap_or(HardwareVersion::Unknown),
+            hat_from,
+            sound_cards: None,
+        }
+    }
+
+    /// With the sound cards the lamp has, `None` when they could not be
+    /// listed. Said in one order, each once.
+    pub fn with_sound_cards(mut self, cards: Option<Vec<SoundCard>>) -> Self {
+        self.sound_cards = cards.map(in_order);
+        self
+    }
+}
+
+/// A sound card lampOS knows. What a lamp has is read from the system, never
+/// taken from its HAT, and a lamp may have several.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SoundCard {
+    /// HAT v1's C-Media USB adapter.
+    CMedia,
+    /// HAT v2's ReSpeaker Lite.
+    RespeakerLite,
+    /// HAT v2 Basic's USB DAC.
+    BasicDac,
+    /// The separate USB microphone.
+    UsbMic,
+    /// One added later: dropped as it is read.
+    #[serde(other)]
+    Unknown,
+}
+
+fn in_order(mut cards: Vec<SoundCard>) -> Vec<SoundCard> {
+    cards.retain(|card| *card != SoundCard::Unknown);
+    cards.sort_unstable();
+    cards.dedup();
+    cards
+}
+
+fn known_cards<'de, D: serde::Deserializer<'de>>(
+    from: D,
+) -> Result<Option<Vec<SoundCard>>, D::Error> {
+    Ok(Option::<Vec<SoundCard>>::deserialize(from)?.map(in_order))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HardwareVersion {
+    V1,
+    V2,
+    #[serde(other)]
+    Unknown,
+}
+
+/// What told the HAT's version: the board itself, or the factory's record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HatFrom {
+    Board,
+    Factory,
+    #[serde(other)]
+    None,
 }
 
 /// Which lamp-update is running: its `level`, the one a release's
@@ -5030,6 +5126,7 @@ mod tests {
     fn an_update_status_carries_the_round_under_way_only_when_set() {
         let idle = UpdateStatus {
             updater: None,
+            hardware: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -5109,6 +5206,46 @@ mod tests {
         }
     }
 
+    /// `hardware` is absent unless said; said, only its fixed values pass,
+    /// and one added later reads as not known.
+    #[test]
+    fn an_update_status_carries_the_hardware_only_when_said() {
+        let older = r#"{"running":null,"now":"idle","last":null}"#;
+        let mut status: UpdateStatus = serde_json::from_str(older).unwrap();
+        assert_eq!(status.hardware, None);
+        status.hardware = Some(Hardware::new(
+            Some((HardwareVersion::V2, HatFrom::Factory)),
+            None,
+        ));
+        round_trip(
+            &status,
+            r#"{"running":null,"now":"idle","last":null,"hardware":{"hat":"v2","body":"unknown","hat_from":"factory"}}"#,
+        );
+        assert_eq!(
+            serde_json::to_string(&Hardware::new(None, None)).unwrap(),
+            r#"{"hat":"unknown","body":"unknown","hat_from":"none"}"#
+        );
+        let cards = Hardware::new(None, None).with_sound_cards(Some(vec![
+            SoundCard::UsbMic,
+            SoundCard::Unknown,
+            SoundCard::CMedia,
+            SoundCard::UsbMic,
+        ]));
+        assert_eq!(
+            serde_json::to_string(&cards).unwrap(),
+            r#"{"hat":"unknown","body":"unknown","hat_from":"none","sound_cards":["c-media","usb-mic"]}"#
+        );
+        let newer: Hardware = serde_json::from_str(
+            r#"{"hat":"unknown","body":"unknown","hat_from":"none","sound_cards":["usb-mic","/dev/x","c-media"]}"#,
+        )
+        .unwrap();
+        assert_eq!(newer, cards);
+        let later: Hardware =
+            serde_json::from_str(r#"{"hat":"v3","body":"/opt/x","hat_from":"label","mac":"a"}"#)
+                .unwrap();
+        assert_eq!(later, Hardware::new(None, None));
+    }
+
     /// #6240: `engines` is absent unless set, so a status without it reads
     /// and writes as before; with it, each engine by name, its optional
     /// fields left out when none, and only what lamp-update could say passes.
@@ -5116,6 +5253,7 @@ mod tests {
     fn an_update_status_carries_engines_only_when_set_and_checked() {
         let without = UpdateStatus {
             updater: None,
+            hardware: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -5240,6 +5378,7 @@ mod tests {
     fn an_update_status_carries_harness_only_when_set_and_checked() {
         let without = UpdateStatus {
             updater: None,
+            hardware: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -5498,6 +5637,7 @@ mod update_status_tests {
         };
         UpdateStatus {
             updater: None,
+            hardware: None,
             running: Some(build(running)),
             now: now.into(),
             last: None,

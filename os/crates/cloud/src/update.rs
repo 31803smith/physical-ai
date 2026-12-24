@@ -412,6 +412,13 @@ impl Checks {
     }
 }
 
+/// Which hardware the lamp is, as lamp-update last said it: passed on to
+/// `system.info` and health reports, and read for no decision. None from a
+/// lamp-update that does not say it.
+pub fn hardware(kept: Option<pai_bus::Message>) -> Option<pai_msgs::Hardware> {
+    kept?.parse::<pai_msgs::UpdateStatus>().ok()?.hardware
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -565,6 +572,7 @@ mod tests {
         };
         let idle = UpdateStatus {
             updater: None,
+            hardware: None,
             running: None,
             now: "idle".into(),
             last: None,
@@ -755,6 +763,7 @@ mod tests {
         let said = |reason: &str| {
             let mut status = UpdateStatus {
                 updater: None,
+                hardware: None,
                 running: None,
                 now: "idle".into(),
                 last: None,

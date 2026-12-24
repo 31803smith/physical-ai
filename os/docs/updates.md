@@ -1647,6 +1647,46 @@ Tests (`crates/update/tests/round.rs`):
 `product_skills_go_only_into_installs_folder_and_only_when_it_can_be_written`;
 and `product_skills::tests`, `publish::tests`.
 
+### The lamp's hardware
+
+`update/status` also carries `hardware`, which `system.info` and the health
+report pass on ([cloud.md](cloud.md)):
+
+```json
+"hardware": {"hat": "v1", "body": "unknown", "hat_from": "board", "sound_cards": ["c-media", "usb-mic"]}
+```
+
+`hat` and `body` are `v1`, `v2` or `unknown`; `hat_from` is `board`,
+`factory` or `none`. It is only told: no update, hold or voice decision may
+read it, and its fields are private to the message so that no crate can. The
+HAT v2 hold asks the board itself, as before.
+
+- **HAT.** The board's answer (the line the hold reads, only ever as an
+  input). If the board is unsure or has no chip, the last `HAT=` line of
+  `/var/lib/lamp-test/factory.env`. With neither, `unknown`: never a guessed
+  v1.
+- **Body.** Told by the arm, from `factory.env` alone: the first word of the
+  last `ARM=` line, `v1` or `v2`. Else the head pitch servo's range in the last
+  `SERVO_CAL=` line (`5:offset/low-high`), with the factory kit's bounds: `v2`
+  for a low end of 600 to 999 and a high end under 2650, `v1` for a low end
+  over 1100 and a high end of 2651 to 3299. Anything else, `unknown`.
+- **Sound cards.** Every card below that ALSA lists under `/proc/asound`, in
+  this order, whatever the HAT says: `c-media` (`device_cmedia`),
+  `respeaker-lite` (`Lite`), `basic-dac` (`lamp_dac`), `usb-mic`
+  (`device_micro2`). A card is known by that ALSA id, or by its USB id
+  (`/proc/asound/card<N>/usbid`): `0d8c:0014`, `2886:0019`, `001f:0b23` and
+  `4c4a:4155` in the same order, and said once. `[]` is a list read with none
+  of them; no `sound_cards` field, a list that could not be read. Other cards
+  are not named. They are read each time the status is made, as a USB card can
+  come late or drop off, so a change is said with the next status and causes
+  no extra one.
+
+lamp-update asks the board once per start; only while it was unsure, it asks
+again as a round starts. The record is read at the same moments, never as the
+status is said again. It is read as one regular file of at most 64 KiB, never
+through a link, and nothing of it but those fixed words is said. A
+lamp-update that does not say `hardware` leaves it out of both answers.
+
 ### The commands
 
 ```text

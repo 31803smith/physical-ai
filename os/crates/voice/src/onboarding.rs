@@ -12654,6 +12654,7 @@ mod tests {
     fn update_now(says: &mut pai_bus::Publisher, at_us: u64, now: &str) {
         let status = pai_msgs::UpdateStatus {
             updater: None,
+            hardware: None,
             running: None,
             now: now.into(),
             last: None,
@@ -12752,6 +12753,7 @@ mod tests {
         fn ended(says: &mut pai_bus::Publisher, at_us: u64, outcome: &str, started: u64) {
             let status = pai_msgs::UpdateStatus {
                 updater: None,
+                hardware: None,
                 running: None,
                 now: "idle".into(),
                 last: Some(pai_msgs::UpdateResult {
@@ -12829,6 +12831,7 @@ mod tests {
         fn ended(says: &mut pai_bus::Publisher, at_us: u64, outcome: &str, started: u64) {
             let status = pai_msgs::UpdateStatus {
                 updater: None,
+                hardware: None,
                 running: None,
                 now: "idle".into(),
                 last: Some(pai_msgs::UpdateResult {
@@ -12877,6 +12880,7 @@ mod tests {
         );
         let status = pai_msgs::UpdateStatus {
             updater: None,
+            hardware: None,
             running: None,
             now: "idle".into(),
             last: Some(pai_msgs::UpdateResult {

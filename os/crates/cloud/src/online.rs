@@ -3579,6 +3579,7 @@ mod tests {
         };
         pai_msgs::UpdateStatus {
             updater: None,
+            hardware: None,
             running: Some(build(running)),
             now: now.into(),
             last: last.map(|(outcome, round)| pai_msgs::UpdateResult {

@@ -425,6 +425,7 @@ pub(crate) fn said_status(with_parts: bool) -> (tempfile::TempDir, pai_bus::Bus,
     };
     let status = UpdateStatus {
         updater: None,
+        hardware: None,
         running: None,
         now: "idle".into(),
         last: None,

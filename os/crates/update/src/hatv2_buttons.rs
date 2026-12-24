@@ -77,14 +77,18 @@ pub enum Sound {
 /// The sound board of the lamp under `root`, read from `/proc/asound`'s
 /// card folders: `Lite` first, as the kit does, then `lamp_dac`.
 pub fn sound(root: &Path) -> Sound {
-    let card = |name: &str| root.join("proc/asound").join(name).is_dir();
-    if card("Lite") {
+    if has_card(root, "Lite") {
         Sound::ReSpeaker
-    } else if card("lamp_dac") {
+    } else if has_card(root, "lamp_dac") {
         Sound::Basic
     } else {
         Sound::Unknown
     }
+}
+
+/// Whether the lamp under `root` has the ALSA card with id `name`.
+pub(crate) fn has_card(root: &Path, name: &str) -> bool {
+    root.join("proc/asound").join(name).is_dir()
 }
 
 /// Whether `sha256` is the kit's privacy reader's unit.
