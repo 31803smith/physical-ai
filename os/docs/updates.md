@@ -3579,7 +3579,7 @@ path it doesn't know, and ignores a field it doesn't know.
   byte for byte its variant's files; `image::for_parts` lays a lamp's
   parts over its variant in that order. So far `hat-v2` carries
   `lamp-amp-auto.service.d/zz-hatv2.conf`, the kit's gpiod stand-in path
-  and `LAMP_AMP_CARDS=Lite,lamp_dac`.
+  and the sound cards the amp follows (`Lite,lamp_dac`).
 - **Written** by `lamp-update-apply` with the settings, by the same rule,
   when the round's request says `image` (only with the switch on). Each
   unit (not a drop-in) is first staged in `/run/lampos-update-apply/` and
