@@ -656,6 +656,8 @@ mod tests {
 
     fn status(now: &str, running: u64, last: Last) -> UpdateStatus {
         UpdateStatus {
+            updater: None,
+            hardware: None,
             running: Some(UpdateBuild {
                 sequence: running,
                 commit: "4a39f04".into(),
@@ -1482,6 +1484,8 @@ mod tests {
         let mut say = |_: &str| {};
         let secret = "Alice said HomeWiFi-5G at 192.168.1.42 lamp-7f72 Asia/Ho_Chi_Minh s3cret remind me journal line PRIVATE_FAILED_UNIT";
         let planted = |now: &str, last: Last| UpdateStatus {
+            updater: None,
+            hardware: None,
             running: Some(UpdateBuild {
                 sequence: 3309,
                 commit: format!("deadbeefcafe-Alice {secret}"),

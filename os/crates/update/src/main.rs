@@ -1386,6 +1386,11 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
     // While the old product runs, this loop is the lamp's only teller of
     // `update/status` (#12192): from its start, so the self-confirm a climb
     // ends with is said, and each try of the migration after it.
+    // Which hardware the lamp is, said with each status: one reader for the
+    // process, so the board is asked once.
+    let hardware = std::sync::Arc::new(std::sync::Mutex::new(pai_update::hardware::Reader::new(
+        &config.root,
+    )));
     let mut migration_telling =
         (config.apply && command == "serve" && pai_update::migration::updater_only(&config.root))
             .then(|| {
@@ -1396,6 +1401,7 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
                     None,
                     &mut say,
                 )
+                .with_hardware(hardware.clone())
             });
     let mut lease = None;
     let mut recovery_attempts = 0;
@@ -1483,6 +1489,7 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
                     None,
                     &mut say,
                 )
+                .with_hardware(hardware.clone())
             });
             telling.phase("switching");
             telling.target(&build);
@@ -1814,6 +1821,7 @@ fn on_the_lamp(command: &str, options: &BTreeMap<String, String>) -> ExitCode {
             Some(engines.clone()),
             &mut say,
         )
+        .with_hardware(hardware.clone())
     }));
     loop {
         if reversing() {

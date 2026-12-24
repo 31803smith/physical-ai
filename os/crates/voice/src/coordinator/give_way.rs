@@ -279,6 +279,8 @@ mod tests {
 
     fn switching(asked: Option<&str>, waiting: Option<&str>, began: u64) -> UpdateStatus {
         UpdateStatus {
+            updater: None,
+            hardware: None,
             running: None,
             now: "switching".into(),
             last: None,

@@ -1647,6 +1647,46 @@ Tests (`crates/update/tests/round.rs`):
 `product_skills_go_only_into_installs_folder_and_only_when_it_can_be_written`;
 and `product_skills::tests`, `publish::tests`.
 
+### The lamp's hardware
+
+`update/status` also carries `hardware`, which `system.info` and the health
+report pass on ([cloud.md](cloud.md)):
+
+```json
+"hardware": {"hat": "v1", "body": "unknown", "hat_from": "board", "sound_cards": ["c-media", "usb-mic"]}
+```
+
+`hat` and `body` are `v1`, `v2` or `unknown`; `hat_from` is `board`,
+`factory` or `none`. It is only told: no update, hold or voice decision may
+read it, and its fields are private to the message so that no crate can. The
+HAT v2 hold asks the board itself, as before.
+
+- **HAT.** The board's answer (the line the hold reads, only ever as an
+  input). If the board is unsure or has no chip, the last `HAT=` line of
+  `/var/lib/lamp-test/factory.env`. With neither, `unknown`: never a guessed
+  v1.
+- **Body.** Told by the arm, from `factory.env` alone: the first word of the
+  last `ARM=` line, `v1` or `v2`. Else the head pitch servo's range in the last
+  `SERVO_CAL=` line (`5:offset/low-high`), with the factory kit's bounds: `v2`
+  for a low end of 600 to 999 and a high end under 2650, `v1` for a low end
+  over 1100 and a high end of 2651 to 3299. Anything else, `unknown`.
+- **Sound cards.** Every card below that ALSA lists under `/proc/asound`, in
+  this order, whatever the HAT says: `c-media` (`device_cmedia`),
+  `respeaker-lite` (`Lite`), `basic-dac` (`lamp_dac`), `usb-mic`
+  (`device_micro2`). A card is known by that ALSA id, or by its USB id
+  (`/proc/asound/card<N>/usbid`): `0d8c:0014`, `2886:0019`, `001f:0b23` and
+  `4c4a:4155` in the same order, and said once. `[]` is a list read with none
+  of them; no `sound_cards` field, a list that could not be read. Other cards
+  are not named. They are read each time the status is made, as a USB card can
+  come late or drop off, so a change is said with the next status and causes
+  no extra one.
+
+lamp-update asks the board once per start; only while it was unsure, it asks
+again as a round starts. The record is read at the same moments, never as the
+status is said again. It is read as one regular file of at most 64 KiB, never
+through a link, and nothing of it but those fixed words is said. A
+lamp-update that does not say `hardware` leaves it out of both answers.
+
 ### The commands
 
 ```text
@@ -1798,7 +1838,8 @@ bus instead: a round that acts says `update/status` (#2194,
 `pai_update::status`) as each phase begins (`checking`, `fetching`,
 `switching`, `watching`, and `restoring` for a rollback's put-back) and
 `idle` with its outcome's name and build when it ends, with the build
-`state.json` says the lamp runs and no reason text. For a round that refused,
+`state.json` says the lamp runs, the running updater's level and hash (`updater`) and
+no reason text. For a round that refused,
 failed, rolled back, was unreachable or found no quiet moment, the end also
 says where it stopped by a fixed name (`reason`: the last phase it said, or
 `models` for `WaitsForModels`). A refusal, failure or rollback also keeps
@@ -5482,7 +5523,17 @@ is held** (Leo on #12192, c7984578274): a lamp with any trace of the kit (its
 reset stand-in, its privacy reader, the pins its dev way kept aside, or the
 dev drop-in under either Controls unit) is refused "HAT v2 reset kit present;
 rename held for its handoff" before the checks below, as on 23970, until the
-HAT v2 hearing rows (R11) pass. That is `HATV2_MOVES` in
+HAT v2 hearing rows (R11) pass. **The board is asked too** (`hat_board.rs`),
+because a new lamp set up from the app has no file of the kit: one moved with
+v1's pins, and its privacy slide read backwards (#12192, c8022344962). PL4
+(`/dev/gpiochip1` line 4) is wired on v2, to the slide's second end, and holds
+its level whichever pull is set; on v1 it follows the pull. The updater reads
+it with each pull, twice, as an input, never driven. A lamp that is v2 by its
+board is refused "HAT v2 board; rename held". One that cannot be told (the
+line is in use, cannot be read, or changed while it was read) is refused
+"cannot tell a HAT v1 board from a v2; rename held", with the cause, and is
+asked again at the next round. With no such chip under the root, as in a
+snapshot of a disk, only the kit's files are read. That is `HATV2_MOVES` in
 `migration/job.rs`, off; on, the checks below decide. **Gate lamps are the
 exception** (Lead, #12192 c7991906886, so R11a, R11d and R11e2 test the real
 moves): a HAT v2 lamp that a live gate grant names for the release on offer

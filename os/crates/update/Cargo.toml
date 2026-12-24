@@ -68,6 +68,11 @@ pai-gemini = { path = "../gemini" }
 # Controls' own check of the pins and settings install leaves (#1798).
 pai-controls = { path = "../controls" }
 
+# Which HAT the lamp has, read from the board (`src/hat_board.rs`): the same
+# crate and pin as Controls' reader.
+[target.'cfg(target_os = "linux")'.dependencies]
+gpiocdev = "=0.8.0"
+
 # Linux-only process tracing in the external cut harness, never runtime code.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 libc = "0.2"

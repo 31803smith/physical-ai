@@ -753,6 +753,8 @@ fn the_software_update_is_answered_from_lamp_updates_status() {
     says.publish_json(
         0,
         &pai_msgs::UpdateStatus {
+            updater: None,
+            hardware: None,
             running: Some(pai_msgs::UpdateBuild {
                 sequence: 3309,
                 commit: "4a39f0412".into(),
@@ -831,6 +833,8 @@ fn the_software_update_is_answered_from_lamp_updates_status() {
     assert_eq!(running["status"], "failure", "{running}");
     assert_eq!(running["error"], pai_cloud::update::RUNNING);
     let idle = pai_msgs::UpdateStatus {
+        updater: None,
+        hardware: None,
         running: None,
         now: "idle".into(),
         last: None,
@@ -840,6 +844,26 @@ fn the_software_update_is_answered_from_lamp_updates_status() {
         refused: None,
         engines: None,
     };
+    // #12846: `system.info` says which hardware the lamp is, only from a
+    // lamp-update that says it.
+    let about = |real: &mut Real| answer(real, "system.info", &json!({})).unwrap().unwrap();
+    says.publish_json(0, &idle).unwrap();
+    assert!(about(&mut real).get("hardware").is_none());
+    says.publish_json(
+        0,
+        &pai_msgs::UpdateStatus {
+            hardware: Some(pai_msgs::Hardware::new(
+                Some((pai_msgs::HardwareVersion::V2, pai_msgs::HatFrom::Board)),
+                None,
+            )),
+            ..idle.clone()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        about(&mut real)["hardware"],
+        json!({"hat": "v2", "body": "unknown", "hat_from": "board"})
+    );
     says.publish_json(0, &idle).unwrap();
     assert!(
         replied(&mut real)["data"].get("round").is_none(),
@@ -1013,6 +1037,8 @@ fn the_lamps_agents_are_answered_and_a_missing_one_installed() {
         )
         .unwrap();
     let with = |state: &str, version: Option<&str>, reason: Option<&str>| pai_msgs::UpdateStatus {
+        updater: None,
+        hardware: None,
         running: None,
         now: "idle".into(),
         last: None,
