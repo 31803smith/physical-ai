@@ -34,16 +34,16 @@ def test_the_environment_goes_first(working, monkeypatch, capsys, flags):
         f"pai: my-place is not on http://127.0.0.1:8800 yet. Submit the environment first: pai env submit {working.resolve()}"]
 
 
-def test_then_its_programs_are_scored(working, monkeypatch, capsys):
+def test_then_its_programs_are_played(working, monkeypatch, capsys):
     monkeypatch.setattr(env_publish, "published", lambda name: {"id": name})
     monkeypatch.setattr(env_submit, "credential", lambda: "t" * 43)
     asked = []
 
     def request(method, path, token, body=None):
         asked.append((method, path))
-        return dict(status="done", run_id="abc", score=60, reasons=["Bedtime: 6 of 10 goals"], rank=1)
+        return dict(status="done", run_id="abc", score=None, reasons=[], rank=None, message="Your run has been played. Watch it here.")
 
     monkeypatch.setattr(env_submit, "request", request)
     assert cli.main(["env", "submit"]) == 0
     assert asked == [("POST", "/api/submit?environment=my-place")]
-    assert "Score 60" in capsys.readouterr().out
+    assert capsys.readouterr().out == "Your run has been played. Watch it here.\nhttp://127.0.0.1:8800/my-place/abc\n"

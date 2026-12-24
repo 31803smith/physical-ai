@@ -39,8 +39,11 @@ For rooms with a second scenario, select it with `pai env test --variation 1`.
 
 **Submit a scored run.** Check the files with `pai env submit --dry-run`.
 Remove private data. Run `pai login`, then `pai env submit`. Official runs
-play in real time and are scored out of 100 by the site's AI judge. In an environment
-that someone submitted, meeting its goals earns part of the score.
+play in real time, which can take ten minutes or more. The command ends with a link, not a
+score: sign in there, watch your run for about a minute, and the site shows its score out of
+100 and what to look at. Watch a run before you submit the next one in that environment.
+Practice on your computer has no limit. In an environment that someone submitted, meeting
+its goals earns part of the score.
 
 **Submit an environment you made.** Run `pai env submit environments/my-room`. The site
 checks it and that its room draws. Only you can see it, signed in, until the site's team approves

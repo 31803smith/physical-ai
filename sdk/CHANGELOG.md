@@ -26,6 +26,11 @@ kit needs: see [Publish your app](../os/crates/tasks/script-helper/README.md#pub
 | `say` for think fast and think slow | 0.1.48 |
 | `pai program deploy` takes the library along to an older lamp | 0.1.46 |
 
+## 0.1.113rc15.dev0 · not released
+
+- `pai env submit` ends with your run's link, not its score. Watch the run on the site for about a minute, signed in, and the site shows its score. The next run in that environment can start then. Practice has no limit.
+- FILAMENT's official run is three nights, scored on their average.
+
 ## 0.1.113rc14 · release candidate 14
 
 - Tell a bedtime story with real shadows: `pai env open shadow-story`.

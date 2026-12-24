@@ -1,4 +1,4 @@
-"""Submit the current environment program and wait for its official score."""
+"""Submit the current environment program and wait until the site has played it."""
 from __future__ import annotations
 
 import getpass
@@ -47,8 +47,8 @@ def register(subparsers):
                     "give its source folder: pai env submit environments/my-room. Only you see it until the site's team approves it. "
                     "The default is https://robot.autonomous.ai. For local testing only, set PAI_SITE_URL "
                     "to a loopback URL before signing in. "
-                    "A program includes main.py and supporting files (up to 60 files and 5 MB) and returns a run "
-                    "link, score, reasons and rank. An environment is up to 60 files and 20 MB.",
+                    "A program includes main.py and supporting files (up to 60 files and 5 MB). The command ends with "
+                    "the run's link: watch it there, signed in, and the site shows its score. An environment is up to 60 files and 20 MB.",
     )
     submit.add_argument("--dry-run", action="store_true",
                         help="show the exact files and sizes without signing in or uploading")
@@ -106,7 +106,7 @@ def request(method, path, token, body=None):
                 raise LampError(f"{why} Check the site address and retry pai env submit.") from error
             raise LampError(f"{why} Check your runs on the site before submitting again.") from error
         if method == "GET" and path.startswith("/api/submit/"):
-            raise Trouble(f"{why} Open the run link above to check your score later.") from error
+            raise Trouble(f"{why} Open the run link above to watch it later.") from error
         raise LampError(f"{why} Check your connection and try again.") from error
     finally:
         connection.close()
@@ -128,7 +128,7 @@ def status(environment, run_id, token, link):
                 print("Connection lost; your run goes on. Trying again…", file=sys.stderr, flush=True)
             if now - since >= RETRY_FOR:
                 raise LampError(f"Could not reach {site()} for {RETRY_FOR // 60} minutes. Your run goes on: "
-                                f"open {link} to check your score later.") from None
+                                f"open {link} to watch it later.") from None
             time.sleep(RETRY_PAUSES[min(tries, len(RETRY_PAUSES) - 1)])
             tries += 1
 
@@ -309,42 +309,41 @@ def run(args):
     link = f"{site()}/{environment}/{run_id}"
     print(link, file=sys.stderr, flush=True)
     if not getattr(args, "json", False):
-        print("The run plays on the site and takes a few minutes.", file=sys.stderr, flush=True)
+        print("The run plays on the site in real time. It can take ten minutes or more.", file=sys.stderr, flush=True)
     started = time.monotonic()
     next_notice = 30
     previous = None
     try:
         while answer.get("status") == "running":
             elapsed = int(time.monotonic() - started)
-            if elapsed >= 1800:
-                raise LampError(f"Still waiting. Check {link} for the result.")
+            if elapsed >= 5400:
+                raise LampError(f"Still waiting. Watch it at {link}")
             if not getattr(args, "json", False):
                 progress = answer.get("progress")
                 if progress and progress != previous and elapsed < next_notice:
                     print(progress, file=sys.stderr, flush=True)
                 previous = progress
                 if elapsed >= next_notice:
-                    label = progress or "Waiting for the score"
+                    label = progress or "Playing"
                     print(f"{label} ({elapsed // 60}:{elapsed % 60:02d}). "
                           "Ctrl-C stops waiting and leaves the run on the site.", file=sys.stderr, flush=True)
                     next_notice = elapsed + 60
             time.sleep(2)
             answer = status(environment, run_id, token, link)
     except KeyboardInterrupt:
-        print(f"Stopped waiting. Find the result at {link}", file=sys.stderr)
+        print(f"Stopped waiting. Your run goes on: {link}", file=sys.stderr)
         return 130
-    ok = answer.get("status") == "done" and answer.get("score") is not None
+    # How it went is on the site, for whoever watches the run there.
+    ok = answer.get("status") == "done"
     # The site says so when the program played and is kept but the judge gave no score: not a failed run.
     kept = not ok and answer.get("kept") is True
     if getattr(args, "json", False):
         print(json.dumps(answer))
     elif ok:
-        print(f"Score {answer['score']}")
-        for reason in answer.get("reasons") or []:
-            print(f"  {reason}")
-        print(f"Rank {answer['rank'] if answer.get('rank') is not None else 'pending'}")
+        print(answer.get("message") or "Your run has been played. Watch it here.")
+        print(link)
     elif kept:
         print(f"Your run is kept, with no score yet: the judge did not answer. Its page: {link}", file=sys.stderr)
     else:
-        raise LampError(f"{answer.get('error') or 'The run ended without a score.'}\nOpen {link} to see what happened.")
+        raise LampError(f"{answer.get('error') or 'The run did not finish.'}\nOpen {link} to see what happened.")
     return 0 if ok else KEPT if kept else 1

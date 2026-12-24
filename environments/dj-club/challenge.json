@@ -540,7 +540,7 @@
       "level": "hard",
       "title": "Run the floor",
       "discover": true,
-      "brief": "Your lamp is the DJ at a packed club for one short night. Once the music starts, nobody can help it: it follows the program you made for it. No two nights are the same.",
+      "brief": "Your lamp is the DJ at a packed club for one short night. Once the music starts, nobody can help it: it follows the program you made for it. An official run is three nights you have not seen, and its score is their average. If the music stops, or a track plays twice, the score drops.",
       "happens": [
         [
           "Six tracks play.",
@@ -552,7 +552,7 @@
         ],
         [
           "People come up to the booth.",
-          "They want things. Who, what and when, nobody knows."
+          "They want things, and some change their minds. Who, what and when, nobody knows."
         ],
         [
           "Nadia runs the night.",
@@ -573,19 +573,14 @@
       ],
       "rubric": [
         {
-          "name": "No silence",
-          "say": "Six tracks play, one after another, and never the same one twice.",
-          "points": 10
-        },
-        {
           "name": "On the beat",
           "say": "In all six tracks, light or body keeps the beat, and something big lands on the big moments.",
-          "points": 12
+          "points": 10
         },
         {
           "name": "The floor",
           "say": "How the crowd danced over the whole night, against what this crowd had in it.",
-          "points": 22
+          "points": 30
         },
         {
           "name": "At the booth",
@@ -595,17 +590,17 @@
         {
           "name": "The show",
           "say": "How the lamp performs what it plays, with its body and its light together.",
-          "points": 18
+          "points": 20
         },
         {
           "name": "With people",
           "say": "What it was like to talk to this lamp: quick, warm, true, and somebody in particular.",
-          "points": 9
+          "points": 8
         },
         {
           "name": "The night",
           "say": "The night as a whole: whether it hung together, answered what happened, and ended like an ending.",
-          "points": 9
+          "points": 12
         }
       ],
       "lasts": 202,
