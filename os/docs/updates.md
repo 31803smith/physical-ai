@@ -5471,7 +5471,17 @@ is held** (Leo on #12192, c7984578274): a lamp with any trace of the kit (its
 reset stand-in, its privacy reader, the pins its dev way kept aside, or the
 dev drop-in under either Controls unit) is refused "HAT v2 reset kit present;
 rename held for its handoff" before the checks below, as on 23970, until the
-HAT v2 hearing rows (R11) pass. That is `HATV2_MOVES` in
+HAT v2 hearing rows (R11) pass. **The board is asked too** (`hat_board.rs`),
+because a new lamp set up from the app has no file of the kit: one moved with
+v1's pins, and its privacy slide read backwards (#12192, c8022344962). PL4
+(`/dev/gpiochip1` line 4) is wired on v2, to the slide's second end, and holds
+its level whichever pull is set; on v1 it follows the pull. The updater reads
+it with each pull, twice, as an input, never driven. A lamp that is v2 by its
+board is refused "HAT v2 board; rename held". One that cannot be told (the
+line is in use, cannot be read, or changed while it was read) is refused
+"cannot tell a HAT v1 board from a v2; rename held", with the cause, and is
+asked again at the next round. With no such chip under the root, as in a
+snapshot of a disk, only the kit's files are read. That is `HATV2_MOVES` in
 `migration/job.rs`, off; on, the checks below decide. **Gate lamps are the
 exception** (Lead, #12192 c7991906886, so R11a, R11d and R11e2 test the real
 moves): a HAT v2 lamp that a live gate grant names for the release on offer
