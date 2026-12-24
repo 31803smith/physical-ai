@@ -500,6 +500,7 @@ pub(crate) fn observed_round(
         setting_writes: Vec::new(),
         pins_planned: Vec::new(),
         image_writes: Vec::new(),
+        parts: Vec::new(),
         applying: None,
         rollback_order: None,
         held: None,
@@ -753,6 +754,10 @@ struct Run<'r, 'w> {
     pins_planned: Vec<(String, String)>,
     /// Those of them that are the image's own files (crate::image).
     image_writes: Vec<String>,
+    /// The lamp's hardware parts whose image files this build writes over
+    /// the variant's (crate::image::PARTS, #12862): staged for
+    /// `lamp-update-apply` with them.
+    parts: Vec<String>,
     applying: Option<u64>,
     /// Old startup order fixed before switching, including inactive changed
     /// units. None means an older journal must reconstruct its old graph.
@@ -1562,6 +1567,7 @@ impl Run<'_, '_> {
             })
             .map(|(name, text)| (name.clone(), text.clone()))
             .collect();
+        self.parts = self.parts_of(state, &manifest);
         self.settings_of(&manifest, state, envelope, &future_units)?;
         // A part that reads a model or a setting the switch changes is
         // restarted with it. Not for the reset plan: the reset reads it
@@ -2147,7 +2153,8 @@ impl Run<'_, '_> {
         if !manifest.image.is_empty() && (self.config.image || journal_only) {
             let steps = match image::variant(&self.config.root) {
                 Ok(Some(variant)) => {
-                    let (mut files, shipped) = image::for_variant(&manifest.image, &variant);
+                    let (mut files, shipped) =
+                        image::for_parts(&manifest.image, &variant, &self.parts);
                     if journal_only {
                         files.retain(|file| manifest::journal_file(&file.path));
                     }
@@ -2190,6 +2197,33 @@ impl Run<'_, '_> {
             self.envelope = envelope;
         }
         Ok(())
+    }
+
+    /// The lamp's hardware parts, read only for a build that carries a
+    /// part's image files with the image switch on (#12862): those
+    /// recorded, and those the hardware reads now
+    /// (crate::hardware::Reader::parts), a new one recorded at once. Any
+    /// other build: none, and nothing is read.
+    fn parts_of(&mut self, state: &mut State, manifest: &Manifest) -> Vec<String> {
+        if !self.config.image
+            || !manifest
+                .image
+                .iter()
+                .any(|file| image::is_part(&file.variant))
+        {
+            return Vec::new();
+        }
+        let mut reader = crate::hardware::Reader::new(&self.config.root);
+        reader.look();
+        let parts = image::kept_parts(&state.parts, &reader.parts());
+        if parts != state.parts && self.config.apply {
+            self.say(&format!("this lamp's hardware parts: {}", parts.join(", ")));
+            state.parts.clone_from(&parts);
+            if let Err(error) = self.records.save_state(state) {
+                self.say(&format!("the hardware parts are not recorded: {error}"));
+            }
+        }
+        parts
     }
 
     fn say_kept(&mut self, steps: &[apply::Step]) {
@@ -2307,7 +2341,8 @@ impl Run<'_, '_> {
         let image = wrote && self.config.image;
         let journal = wrote && !self.config.image;
         let writer = apply::writer(&self.config.root, self.world.systemd)?;
-        apply::stage_journal(&records, op, sequence, envelope, image, journal)
+        let parts = if image { &self.parts[..] } else { &[] };
+        apply::stage_journal(&records, op, sequence, envelope, image, journal, parts)
             .map_err(|error| format!("the settings cannot be staged: {error}"))?;
         self.world
             .systemd

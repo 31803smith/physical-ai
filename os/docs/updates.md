@@ -1657,9 +1657,11 @@ report pass on ([cloud.md](cloud.md)):
 ```
 
 `hat` and `body` are `v1`, `v2` or `unknown`; `hat_from` is `board`,
-`factory` or `none`. It is only told: no update, hold or voice decision may
-read it, and its fields are private to the message so that no crate can. The
-HAT v2 hold asks the board itself, as before.
+`factory` or `none`. It is told, and the same reads pick the lamp's
+hardware parts (#12862, `hardware::Reader::parts`, below under the image's
+files). No other update, hold or voice decision reads it, and its fields are
+private to the message so that no crate can. The HAT v2 hold asks the board
+itself, as before.
 
 - **HAT.** The board's answer (the line the hold reads, only ever as an
   input). If the board is unsure or has no chip, the last `HAT=` line of
@@ -3610,7 +3612,7 @@ path it doesn't know, and ignores a field it doesn't know.
   (`image::tests`) fails the same way: change a file in `robots/lamp`, add
   its new SHA-256, never remove one. A lamp's file that is none of them
   and not what an update recorded is the lamp's own: kept and said.
-- **Parts** (#12862, not yet published nor written). A lamp may have
+- **Parts** (#12862, not yet published). A lamp may have
   hardware parts beside its variant: `hat-v2` and `body-v2`
   (`image::PARTS`), each under `robots/lamp/overrides/<part>/rootfs` and
   never a variant (a hardware profile naming one names no variant). Their
@@ -3621,6 +3623,20 @@ path it doesn't know, and ignores a field it doesn't know.
   parts over its variant in that order. So far `hat-v2` carries
   `lamp-amp-auto.service.d/zz-hatv2.conf`, the kit's gpiod stand-in path
   and the sound cards the amp follows (`Lite,lamp_dac`).
+- **Which parts a lamp has.** Read only for a build that carries a part's
+  file, with the switch on, by the reader that makes `hardware`
+  (`hardware::Reader::parts`): `hat-v2` when the board reads v2, or it
+  can't tell and `factory.env`'s last `HAT=` is `v2`; `body-v2` when the
+  arm is v2 (`ARM=`, else the head pitch servo's own lower limit in
+  `SERVO_CAL=` entry 5). A board read of v1, and anything unknown or
+  unread, is no part. They are recorded in `state.json`'s `parts`, and a
+  part once recorded stays, so a later unsure read never takes its files
+  away. The round stages them for lamp-update-apply in the request's
+  `parts` beside `image`; the apply writes `image::for_parts` of the
+  variant and those parts. With no part, `parts` is left out of the
+  request and the state, and the apply writes `image::for_variant`'s
+  files byte for byte as before. A lamp-update-apply older than the field
+  ignores it and writes the variant's alone.
 - **Written** by `lamp-update-apply` with the settings, by the same rule,
   when the round's request says `image` (only with the switch on). Each
   unit (not a drop-in) is first staged in `/run/lampos-update-apply/` and
@@ -3629,7 +3645,10 @@ path it doesn't know, and ignores a field it doesn't know.
   for a unit or a unit's drop-in, `udevadm control --reload` for a rule
   (no trigger: a rule is used at the next plug or boot), and
   `pai-cmedia-speaker.service` started once when it changed (a failure
-  there is said: a lamp without the C-Media card). A put-back restores each
+  there is said: a lamp without the C-Media card), and
+  `systemctl try-restart lamp-amp-auto.service` after hat-v2's amp drop-in
+  is written (a lamp without the kit's unit is left as it is, a failure
+  only said). A put-back restores each
   file byte for byte and runs the same reloads.
 - **journald is never restarted** or signalled by an update (the first
   builder on #1680, 19:48: restarting it broke every part's log pipe on

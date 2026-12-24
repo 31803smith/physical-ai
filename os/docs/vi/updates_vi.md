@@ -1734,6 +1734,62 @@ vào bản kê cho từng cấu hình phần cứng. Tùy chọn
 các chỉnh sửa cục bộ. journald đọc `ForwardToSyslog=no` ở lần khởi động
 kế tiếp. Giới hạn 20 MiB không đảm bảo thời gian lưu cố định.
 
+## Tệp riêng của ảnh hệ thống (`LAMP_UPDATE_IMAGE`, mặc định tắt)
+
+Ảnh hệ thống tự đặt một số tệp mà `install` không bao giờ đặt
+(`robots/lamp/rootfs/`, và `robots/lamp/overrides/<variant>/rootfs/` đè lên).
+Một bản dựng có thể mang chúng (`image.rs`): danh sách `image` trong bản kê đã
+ký, mỗi mục gồm `variant`, `path`, `text`, `sha256` và `shipped`.
+
+- **Tệp nào.** Chỉ các đường dẫn trong `manifest::IMAGE_FILES`, được kiểm
+  khi đọc bản kê và kiểm lại trong lamp-update-apply trước lần ghi đầu tiên.
+  Bản dựng nêu đường dẫn khác, hoặc một đường dẫn vừa là thiết lập vừa là tệp
+  ảnh, thì không ghi gì. Không bao giờ đụng tới drop-in do đèn hay người dùng
+  tự tạo.
+- **Cấu hình phần cứng (variant).** `lamp-update manifest --image robots/lamp`
+  gộp từng cấu hình như `apply-overrides.py`: tệp riêng của cấu hình nếu có,
+  không thì tệp chuẩn. Trên đèn, cấu hình là nội dung
+  `/etc/autonomous/hardware-profile` (không có, rỗng hoặc `standard` là đèn
+  chuẩn). `min_updater` khi đó ít nhất là 4 (`manifest::IMAGE_UPDATER`).
+- **Đã phát hành.** Bản trước của bản dựng còn gồm mọi SHA-256 mà ảnh từng
+  phát hành tại đường dẫn đó cho cấu hình đó (`deploy/image/shipped.json`).
+  Tệp của đèn không khớp mã nào trong đó, và không phải tệp một bản cập nhật
+  đã ghi, là tệp riêng của đèn: được giữ lại và có ghi nhật ký.
+- **Phần cứng bổ sung (part, #12862, chưa phát hành).** Ngoài cấu hình, đèn
+  có thể có `hat-v2` và `body-v2` (`image::PARTS`), mỗi cái nằm trong
+  `robots/lamp/overrides/<part>/rootfs` và không bao giờ là một cấu hình.
+  SHA-256 của chúng nằm trong `deploy/image/parts.json`, tách khỏi
+  `shipped.json`, có cả các bản do bộ kit nhà máy ghi. `image::for_parts` đặt
+  tệp của từng part đè lên tệp của cấu hình, theo thứ tự `PARTS`; tại đường
+  dẫn đó, danh sách SHA-256 đã phát hành là hợp của cả hai. Hiện `hat-v2` mang
+  `lamp-amp-auto.service.d/zz-hatv2.conf` (đường dẫn gpiod thay thế của kit
+  và các card mà bộ khuếch đại theo, `Lite,lamp_dac`).
+- **Đèn có part nào.** Chỉ đọc khi bản dựng mang tệp của một part và công tắc
+  đang bật, bằng chính bộ đọc tạo ra `hardware` (`hardware::Reader::parts`):
+  `hat-v2` khi bo mạch đọc ra v2, hoặc bo mạch không chắc và dòng `HAT=` cuối
+  của `factory.env` là `v2`; `body-v2` khi cánh tay là v2 (`ARM=`, không thì
+  giới hạn dưới của servo gật đầu trong mục 5 của `SERVO_CAL=`). Bo mạch đọc
+  ra v1, hay bất cứ gì không rõ hoặc không đọc được, là không có part. Part
+  được ghi vào `parts` của `state.json`, và đã ghi thì giữ luôn, để một lần
+  đọc không chắc về sau không lấy mất tệp của nó. Lượt cập nhật chuyển chúng
+  cho lamp-update-apply trong trường `parts` của yêu cầu, cạnh `image`. Không
+  có part thì `parts` vắng mặt trong yêu cầu lẫn trạng thái, và tệp được ghi
+  giống hệt từng byte như trước (`image::for_variant`). lamp-update-apply cũ
+  hơn trường này bỏ qua nó và chỉ ghi tệp của cấu hình.
+- **Ghi.** lamp-update-apply ghi cùng với thiết lập, theo cùng quy tắc ba
+  chiều, khi yêu cầu có `image`. Mỗi unit (không phải drop-in) được kiểm bằng
+  `systemd-analyze verify` trước; unit systemd không nạp được thì không ghi gì.
+  Sau khi ghi: `systemctl daemon-reload` cho unit hay drop-in, `udevadm control
+  --reload` cho rule, `pai-cmedia-speaker.service` được khởi động một lần khi
+  thay đổi, và `systemctl try-restart lamp-amp-auto.service` sau khi ghi drop-in
+  khuếch đại của `hat-v2` (đèn không có unit của kit thì để nguyên, lỗi chỉ
+  được ghi nhật ký). Hoàn tác trả lại từng tệp nguyên từng byte.
+- **journald không bao giờ bị khởi động lại** hay nhận tín hiệu từ bản cập
+  nhật; drop-in của nó được đọc ở lần khởi động kế tiếp. Mọi lệnh đều qua
+  `image::guard`, vốn từ chối lệnh nào nêu tên journald.
+- **Giọng nói, lúc yên lặng.** `/etc/asound.conf` thay đổi thì khởi động lại
+  giọng nói (`image::restarts`), chỉ sau cổng yên lặng của lượt chuyển đổi.
+
 ## Phần cứng của đèn (`hardware`)
 
 `update/status` còn mang `hardware`; `system.info` và báo cáo sức khỏe chuyển
@@ -1744,8 +1800,10 @@ tiếp nguyên giá trị này:
 ```
 
 `hat` và `body` là `v1`, `v2` hoặc `unknown`; `hat_from` là `board`, `factory`
-hoặc `none`. Trường này chỉ để báo: không quyết định cập nhật, giữ lại hay
-giọng nói nào được đọc nó, và các trường con là riêng tư trong thông điệp nên
+hoặc `none`. Trường này để báo, và cũng chính những lần đọc đó chọn phần
+cứng bổ sung của đèn (#12862, `hardware::Reader::parts`, xem mục tệp riêng
+của ảnh hệ thống ở trên). Ngoài ra không quyết định cập nhật, giữ lại hay
+giọng nói nào đọc nó, và các trường con là riêng tư trong thông điệp nên
 không crate nào đọc được. Cơ chế giữ HAT v2 vẫn tự hỏi bo mạch như trước.
 
 - **HAT.** Theo câu trả lời của bo mạch (chân mà cơ chế giữ đọc, chỉ đọc đầu

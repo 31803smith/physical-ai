@@ -5751,6 +5751,7 @@ fn the_round_rejects_a_done_matching_a_rewritten_request_instead_of_its_own_requ
                 sequence,
                 image: false,
                 image_journal: false,
+                parts: Vec::new(),
             };
             let done = apply::Done {
                 version: apply::VERSION,
@@ -6278,6 +6279,51 @@ fn asound_waits_for_a_quiet_moment_within_the_bound_and_then_for_the_next_round(
             .iter()
             .any(|call| call == "restart lamp-voice.service")
     );
+}
+
+/// #12862: a build carrying a part's files reads which parts the lamp
+/// has, records them, and writes the part's file over the variant's. A part
+/// once recorded stays when a later read finds nothing; a lamp without one
+/// gets the variant's file and records none.
+#[test]
+fn a_part_the_lamp_has_is_recorded_its_file_written_and_it_stays() {
+    for hat in [false, true] {
+        let (mut lamp, _) = lamp_with_image();
+        let record = lamp.root.join("var/lib/lamp-test/factory.env");
+        fs::create_dir_all(record.parent().unwrap()).unwrap();
+        if hat {
+            fs::write(&record, "HAT=v2 (PL4 wired, PL5 wired)\n").unwrap();
+        }
+        let build = |lamp: &mut Lamp, sequence: u64| {
+            let shipped = ["journal 1", "journal 2", "journal 3"];
+            publish_image(
+                lamp,
+                sequence,
+                vec![
+                    image_file(JOURNAL, &format!("journal {sequence}"), &shipped),
+                    ImageFile {
+                        variant: "hat-v2".into(),
+                        ..image_file(JOURNAL, &format!("journal hat {sequence}"), &["journal 1"])
+                    },
+                ],
+            )
+        };
+        let (want, parts) = if hat {
+            ("journal hat", serde_json::json!(["hat-v2"]))
+        } else {
+            ("journal", serde_json::Value::Null)
+        };
+        build(&mut lamp, 2);
+        assert_eq!(lamp.round(), Outcome::Switched(2), "{:?}", lamp.said);
+        assert_eq!(lamp.read(JOURNAL), format!("{want} 2"));
+        assert_eq!(lamp.state()["parts"], parts);
+        // The record gone: the part is kept, and its file still written.
+        fs::remove_file(&record).ok();
+        build(&mut lamp, 3);
+        assert_eq!(lamp.round(), Outcome::Switched(3), "{:?}", lamp.said);
+        assert_eq!(lamp.read(JOURNAL), format!("{want} 3"));
+        assert_eq!(lamp.state()["parts"], parts);
+    }
 }
 
 #[test]
