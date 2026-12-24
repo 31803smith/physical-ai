@@ -229,6 +229,7 @@ pub mod ring_update;
 pub mod ring_wire;
 pub mod ring_worker;
 pub mod room_floor;
+pub mod room_prints;
 pub mod room_told;
 pub mod rules;
 pub mod run_write_yes;
