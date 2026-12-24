@@ -48,7 +48,8 @@ def test_submit(folder, monkeypatch, capsys, url):
             with zipfile.ZipFile(io.BytesIO(body)) as z:
                 assert sorted(z.namelist()) == ["facts.json", "main.py"]
             return dict(status="running", run_id="abc")
-        return dict(status="done", run_id="abc", score=0, reasons=["Try again"], rank=2)
+        return dict(status="done", run_id="abc", score=None, reasons=[], rank=None,
+                    message="Your night has been played. Watch it here.")
 
     monkeypatch.setattr(site, "request", request)
     monkeypatch.setattr(site.time, "sleep", lambda _: None)
@@ -61,11 +62,11 @@ def test_submit(folder, monkeypatch, capsys, url):
     assert (folder / ".config/store.json").stat().st_mode & 0o077 == 0
     assert cli.main(["env", "submit"]) == 0
     out, err = capsys.readouterr()
-    assert "Score 0" in out and "Try again" in out and "Rank 2" in out
+    assert out.endswith(f"Your night has been played. Watch it here.\n{target}/photo-booth/abc\n")
     assert f"{target}/photo-booth/abc" in err and token not in out + err
     assert calls[1:] == [("POST", "/api/submit?environment=photo-booth"), ("GET", "/api/submit/photo-booth/abc")]
     assert cli.main(["env", "submit", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["score"] == 0
+    assert json.loads(capsys.readouterr().out)["message"].startswith("Your night has been played")
     assert cli.main(["logout"]) == 0
     assert not (folder / ".config/store.json").exists()
 
@@ -125,8 +126,8 @@ def test_wait_and_interrupt(folder, monkeypatch, capsys):
         monkeypatch.setattr(site, "time", types.SimpleNamespace(monotonic=lambda: next(times), sleep=interrupt))
         assert cli.main(["env", "submit", *args]) == 130
         out, err = capsys.readouterr()
-        assert not out and "Stopped waiting. Find the result at http://127.0.0.1:8800/photo-booth/run123" in err
-        assert ("Waiting for the score (0:31)" in err) == (not args)
+        assert not out and "Stopped waiting. Your run goes on: http://127.0.0.1:8800/photo-booth/run123" in err
+        assert ("Playing (0:31)" in err) == (not args)
 
 
 def test_practice_only_submission_is_one_line(folder, monkeypatch, capsys):
@@ -212,11 +213,27 @@ def test_bad_exchange_preserves_existing_login(folder, monkeypatch, capsys, resp
     assert site.credential() == "x" * 43
 
 
-def test_done_without_optional_fields(folder, monkeypatch, capsys):
+def test_a_played_run_ends_with_its_link_and_never_a_score(folder, monkeypatch, capsys):
+    """How it went is for whoever watches the run on the site, even where the site's answer still says it."""
     monkeypatch.setattr(site, "credential", lambda: "t" * 43)
-    monkeypatch.setattr(site, "request", lambda *args: dict(status="done", score=0, run_id="abc"))
+    monkeypatch.setattr(site, "request", lambda *args: dict(status="done", score=83, rank=2, reasons=["Too slow"], run_id="abc"))
     assert cli.main(["env", "submit"]) == 0
-    assert "Score 0\nRank pending" in capsys.readouterr().out
+    out, err = capsys.readouterr()
+    assert out == "Your run has been played. Watch it here.\nhttp://127.0.0.1:8800/photo-booth/abc\n"
+    assert not any(word in out + err for word in ("83", "Rank", "Too slow", "judge"))
+
+
+def test_a_run_still_to_watch_is_said_with_its_link(folder, monkeypatch, capsys):
+    monkeypatch.setattr(site, "credential", lambda: "t" * 43)
+    said = "Watch your last night first, then play the next one: http://127.0.0.1:8800/photo-booth/abc"
+
+    def refuse(*args):
+        raise site.LampError(said)
+
+    monkeypatch.setattr(site, "request", refuse)
+    assert cli.main(["env", "submit"]) == 1
+    out, err = capsys.readouterr()
+    assert not out and said in err
 
 
 def test_site_and_store_do_not_share_credentials(folder, monkeypatch):
@@ -300,7 +317,7 @@ def test_kept_run_without_a_score_is_not_a_failed_run(folder, monkeypatch, capsy
     assert cli.UNREACHABLE == 3          # 3 stays "the robot can't be reached"
     out, err = capsys.readouterr()
     assert not out
-    assert "The run plays on the site and takes a few minutes." in err
+    assert "The run plays on the site in real time. It can take ten minutes or more." in err
     assert "Your run is kept, with no score yet: the judge did not answer. Its page: http://127.0.0.1:8800/photo-booth/run9" in err
     assert "pai: " not in err
 
@@ -311,7 +328,7 @@ def test_kept_run_in_json_prints_the_answer_and_exits_4(folder, monkeypatch, cap
     monkeypatch.setattr(site, "request", lambda *args: kept)
     assert cli.main(["env", "submit", "--json"]) == 4
     out, err = capsys.readouterr()
-    assert json.loads(out) == kept and "takes a few minutes" not in err
+    assert json.loads(out) == kept and "ten minutes" not in err
 
 
 def test_failed_run_without_the_kept_field_exits_1_and_points_to_the_page(folder, monkeypatch, capsys):
@@ -375,10 +392,10 @@ def waiting(monkeypatch, replies):
 
 def test_one_dropped_status_request_is_asked_again(folder, monkeypatch, capsys):
     made, clock = waiting(monkeypatch, [site.Trouble("Could not reach the site."), site.Trouble("again"),
-                                        dict(status="done", score=7, rank=2, run_id="run9")])
+                                        dict(status="done", run_id="run9")])
     assert cli.main(["env", "submit"]) == 0
     out, err = capsys.readouterr()
-    assert "Score 7" in out and "Rank 2" in out
+    assert out == "Your run has been played. Watch it here.\nhttp://127.0.0.1:8800/photo-booth/run9\n"
     assert err.count("Connection lost; your run goes on. Trying again…") == 1      # once per spell of trouble
     assert made == ["POST", "GET", "GET", "GET"]                                    # the POST is never repeated
     assert clock.slept[:3] == [2, 1, 2]                                             # the wait, then a growing pause
@@ -389,7 +406,7 @@ def test_a_long_drop_ends_with_the_link_after_two_minutes(folder, monkeypatch, c
     assert cli.main(["env", "submit"]) == 1
     err = capsys.readouterr().err
     assert err.count("Connection lost; your run goes on. Trying again…") == 1
-    assert "Could not reach http://127.0.0.1:8800 for 2 minutes. Your run goes on: open http://127.0.0.1:8800/photo-booth/run9 to check your score later." in err
+    assert "Could not reach http://127.0.0.1:8800 for 2 minutes. Your run goes on: open http://127.0.0.1:8800/photo-booth/run9 to watch it later." in err
     assert made.count("POST") == 1 and 120 <= clock.now < 160
 
 

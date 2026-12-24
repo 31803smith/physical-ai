@@ -43,12 +43,14 @@ Read `PROBLEM.md`, then edit `main.py` yourself or ask your coding agent to. Try
 pai env test
 ```
 
-When you're ready, send it in for an official score and a place on the leaderboard. This uploads the files in the folder, so keep secrets out of it.
+When you're ready, send it in for an official run and a place on the leaderboard. This uploads the files in the folder, so keep secrets out of it.
 
 ```sh
 pai login
 pai env submit
 ```
+
+You get a link. Watch your run there, and the site shows you its score.
 
 See the other environments with `pai env ls`. [The full guide](guide/environments.md) covers replays, faster practice and other robots.
 
