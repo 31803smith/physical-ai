@@ -10195,6 +10195,9 @@ fn conversation_with_gate_inner(
                                 json!({"kind":"input_not_taken_paused","at_us":at_us}),
                             )?;
                         }
+                        if let Some(veto) = lite_veto.as_mut() {
+                            veto.not_admitted();
+                        }
                         continue;
                     }
                     if lite_release.is_none() {
