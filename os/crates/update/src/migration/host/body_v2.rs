@@ -642,6 +642,16 @@ pub(crate) mod tests {
         assert_declined(Some("SERVO_CAL=1:470/807-3272 (t)\n"), Some(&env));
     }
 
+    /// The margin is pai-body's own, so the updater never lowers a stand
+    /// the body would refuse (Reviewer-lead, #12865).
+    #[test]
+    fn the_margin_is_the_bodys() {
+        let body = include_str!("../../../../body/src/body.rs");
+        assert!(body.contains(&format!(
+            "const OWN_RANGE_MARGIN: u16 = {OWN_RANGE_MARGIN};"
+        )));
+    }
+
     /// The margin's edge: 1023 - 20 = 1003 is the highest lower limit taken.
     #[test]
     fn a_lower_limit_at_the_margin_is_a_v2_arm() {
