@@ -1,4 +1,4 @@
-"""Submit the current environment program and wait for its official score."""
+"""Submit the current environment program and wait until the site has played it."""
 from __future__ import annotations
 
 import getpass
@@ -47,8 +47,8 @@ def register(subparsers):
                     "give its source folder: pai env submit environments/my-room. Only you see it until the site's team approves it. "
                     "The default is https://robot.autonomous.ai. For local testing only, set PAI_SITE_URL "
                     "to a loopback URL before signing in. "
-                    "A program includes main.py and supporting files (up to 60 files and 5 MB) and returns a run "
-                    "link, score, reasons and rank. An environment is up to 60 files and 20 MB.",
+                    "A program includes main.py and supporting files (up to 60 files and 5 MB). The command ends with "
+                    "the run's link: watch it there, signed in, and the site shows its score. An environment is up to 60 files and 20 MB.",
     )
     submit.add_argument("--dry-run", action="store_true",
                         help="show the exact files and sizes without signing in or uploading")
