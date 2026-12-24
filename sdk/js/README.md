@@ -14,13 +14,13 @@ If you have the **release file**, put the downloaded tarball in this directory.
 Install it with the following command.
 
 ```sh
-npm install ./autonomous-ai-physical-ai-0.1.113-rc.13.tgz
+npm install ./autonomous-ai-physical-ai-0.1.113-rc.14.tgz
 ```
 
 The release candidate is on **npm** under the `rc` tag. `latest` still points at an older candidate, so name the version:
 
 ```sh
-npm install @autonomous-ai/physical-ai@0.1.113-rc.13
+npm install @autonomous-ai/physical-ai@0.1.113-rc.14
 ```
 
 For a **local checkout**, replace `/path/to/physical-ai` in
