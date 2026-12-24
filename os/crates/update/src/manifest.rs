@@ -49,7 +49,8 @@ pub const SCHEMA: u32 = 1;
 /// (the old layout's first update read at once, the voice started again),
 /// asked by every renamed build so a lamp on 17 climbs to them first
 /// ([`crate::rollout::LEVEL`], R12e on #12192). 19: `update/status` names
-/// what stopped a round (`detail`).
+/// what stopped a round (`detail`). 20: the hardware parts' image files
+/// ([`PARTS_UPDATER`], #12862).
 pub const UPDATER: u64 = crate::rollout::LEVEL;
 /// Older updaters can refuse the very build carrying this fix when an
 /// installed skill needs an absent part. Switch lamp-update first.
@@ -128,6 +129,10 @@ pub const SETTINGS_UPDATER: u64 = 3;
 pub const IMAGE_UPDATER: u64 = 4;
 /// The level a build that carries the reset plan needs.
 pub const RESET_PLAN_UPDATER: u64 = 5;
+/// The level a build that carries a hardware part's image files needs
+/// (crate::image::PARTS, #12862): an older updater refuses the paths only a
+/// part has, so it climbs first.
+pub const PARTS_UPDATER: u64 = 20;
 /// Setup's reset plan (#806): what the 5 s reset wipes. The product's and
 /// never the person's, so a build carries it in a field of its own
 /// (`reset_plan`), never in `settings`, and it is written over any plan a
@@ -1093,6 +1098,16 @@ fn check(manifest: &Manifest) -> Result<(), Refused> {
             "a build with the image's files needs min_updater {IMAGE_UPDATER} or more"
         )));
     }
+    if manifest
+        .image
+        .iter()
+        .any(|file| crate::image::is_part(&file.variant))
+        && manifest.min_updater.unwrap_or(1) < PARTS_UPDATER
+    {
+        return Err(refused(format!(
+            "a build with a hardware part's files needs min_updater {PARTS_UPDATER} or more"
+        )));
+    }
     if let Some(file) = manifest.image.iter().find(|file| {
         manifest
             .settings
@@ -1873,6 +1888,30 @@ mod tests {
         assert!(is_token("lamp-4ace"));
         assert!(!is_token("4ace"));
         assert_eq!(fingerprint(&[0; 32]).len(), 16);
+    }
+
+    /// #12862: a hardware part's files are read only by an updater that
+    /// knows the parts; an older one climbs first.
+    #[test]
+    fn a_parts_files_need_the_parts_updater() {
+        let file = |variant: &str| ImageFile {
+            variant: variant.into(),
+            path: "/etc/asound.conf".into(),
+            text: "x".into(),
+            sha256: sha256_hex(b"x"),
+            shipped: Vec::new(),
+        };
+        let mut with = manifest();
+        with.image = vec![file("standard"), file("hat-v2")];
+        with.min_updater = Some(PARTS_UPDATER - 1);
+        let why = parse(&serde_json::to_vec(&with).unwrap()).unwrap_err().0;
+        assert!(why.contains("min_updater 20"), "{why}");
+        with.min_updater = Some(PARTS_UPDATER);
+        assert_eq!(parse(&serde_json::to_vec(&with).unwrap()).unwrap(), with);
+        with.image.pop();
+        with.min_updater = Some(IMAGE_UPDATER);
+        assert_eq!(parse(&serde_json::to_vec(&with).unwrap()).unwrap(), with);
+        const { assert!(PARTS_UPDATER <= UPDATER) };
     }
 
     /// #806: the reset plan is a field of its own, not a setting, so a

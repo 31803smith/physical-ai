@@ -4390,13 +4390,13 @@ fn a_level_16_climb_cannot_open_the_first_product_switch() {
 }
 
 /// R12e (#12192, c7987985849): a lamp already on an older level's updater
-/// (lamp-bde1's case, on 23970's 17; 18 the same) climbs to a renamed
+/// (lamp-bde1's case, on 23970's 17; 18 and 19 the same) climbs to a renamed
 /// build's own updater before anything else, as a level-16 lamp does, and
 /// switches no part on the way: so it takes that updater's fixes without
-/// waiting for a product switch.
+/// waiting for a product switch. 20 is the hardware parts' level (#12862).
 #[test]
-fn a_level_17_or_18_lamp_climbs_to_the_renamed_builds_updater_first() {
-    for level in [17, 18] {
+fn a_level_17_to_19_lamp_climbs_to_the_renamed_builds_updater_first() {
+    for level in [17, 18, 19] {
         let mut lamp = Lamp::installed_switching_itself();
         let units = lamp.root.join("etc/systemd/system");
         fs::rename(units.join("pai.target"), units.join("lampos.target")).unwrap();
@@ -4404,13 +4404,13 @@ fn a_level_17_or_18_lamp_climbs_to_the_renamed_builds_updater_first() {
         let old = lamp.own_build();
         let parts = parts_files(&lamp);
         let build = product_build_with_updater(&mut lamp, 2, "lamp-update 2");
-        assert_eq!(build.min_updater, Some(19));
+        assert_eq!(build.min_updater, Some(20));
         let new = sha("lamp-update 2");
         assert_eq!(
             lamp.round(),
             Outcome::Climbs {
                 sequence: 2,
-                needed: 19,
+                needed: 20,
                 from: old,
                 to: new
             },
@@ -5762,6 +5762,7 @@ fn the_round_rejects_a_done_matching_a_rewritten_request_instead_of_its_own_requ
                 sequence,
                 image: false,
                 image_journal: false,
+                parts: Vec::new(),
             };
             let done = apply::Done {
                 version: apply::VERSION,
@@ -6181,7 +6182,16 @@ fn publish_image(lamp: &mut Lamp, sequence: u64, image: Vec<ImageFile>) {
         ],
         &[],
     );
-    manifest.min_updater = Some(manifest::IMAGE_UPDATER);
+    manifest.min_updater = Some(
+        if image
+            .iter()
+            .any(|file| pai_update::image::is_part(&file.variant))
+        {
+            manifest::PARTS_UPDATER
+        } else {
+            manifest::IMAGE_UPDATER
+        },
+    );
     manifest.image = image;
     let bytes = serde_json::to_vec(&manifest).unwrap();
     let envelope = manifest::seal(&bytes, &lamp.key).unwrap();
@@ -6289,6 +6299,51 @@ fn asound_waits_for_a_quiet_moment_within_the_bound_and_then_for_the_next_round(
             .iter()
             .any(|call| call == "restart lamp-voice.service")
     );
+}
+
+/// #12862: a build carrying a part's files reads which parts the lamp
+/// has, records them, and writes the part's file over the variant's. A part
+/// once recorded stays when a later read finds nothing; a lamp without one
+/// gets the variant's file and records none.
+#[test]
+fn a_part_the_lamp_has_is_recorded_its_file_written_and_it_stays() {
+    for hat in [false, true] {
+        let (mut lamp, _) = lamp_with_image();
+        let record = lamp.root.join("var/lib/lamp-test/factory.env");
+        fs::create_dir_all(record.parent().unwrap()).unwrap();
+        if hat {
+            fs::write(&record, "HAT=v2 (PL4 wired, PL5 wired)\n").unwrap();
+        }
+        let build = |lamp: &mut Lamp, sequence: u64| {
+            let shipped = ["journal 1", "journal 2", "journal 3"];
+            publish_image(
+                lamp,
+                sequence,
+                vec![
+                    image_file(JOURNAL, &format!("journal {sequence}"), &shipped),
+                    ImageFile {
+                        variant: "hat-v2".into(),
+                        ..image_file(JOURNAL, &format!("journal hat {sequence}"), &["journal 1"])
+                    },
+                ],
+            )
+        };
+        let (want, parts) = if hat {
+            ("journal hat", serde_json::json!(["hat-v2"]))
+        } else {
+            ("journal", serde_json::Value::Null)
+        };
+        build(&mut lamp, 2);
+        assert_eq!(lamp.round(), Outcome::Switched(2), "{:?}", lamp.said);
+        assert_eq!(lamp.read(JOURNAL), format!("{want} 2"));
+        assert_eq!(lamp.state()["parts"], parts);
+        // The record gone: the part is kept, and its file still written.
+        fs::remove_file(&record).ok();
+        build(&mut lamp, 3);
+        assert_eq!(lamp.round(), Outcome::Switched(3), "{:?}", lamp.said);
+        assert_eq!(lamp.read(JOURNAL), format!("{want} 3"));
+        assert_eq!(lamp.state()["parts"], parts);
+    }
 }
 
 #[test]

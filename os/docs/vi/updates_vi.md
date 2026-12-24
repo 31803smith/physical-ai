@@ -680,14 +680,14 @@ là `part_unwell` của bản 21233, dù kênh đang đưa bản mới hơn.
 `last.reason` cho biết lượt thử đã đi tới đâu (`checking`, `fetching`,
 `switching`), nên cùng một tên trước và sau khi có quyền đọc được khác nhau.
 
-**Cấp 19** (`rollout::LEVEL`) là trình cập nhật đầu tiên gửi `detail`. Mọi
-bản dựng đổi tên đều yêu cầu cấp này, nên đèn ở cấp 17 hoặc 18 nhận trình cập
+**Cấp 19** là trình cập nhật đầu tiên gửi `detail`. Mọi
+bản dựng đổi tên đều yêu cầu cấp này hoặc mới hơn (`rollout::LEVEL`, 20 từ #12862), nên đèn ở cấp 17 hoặc 18 nhận trình cập
 nhật mới trước, không cần quyền, kể cả khi việc chuyển sản phẩm vẫn bị từ
 chối, rồi báo lý do.
 
 ## Cập nhật theo từng đợt có chữ ký
 
-Sản phẩm đổi tên yêu cầu trình cập nhật cấp 19 (`rollout::LEVEL`), tệp
+Sản phẩm đổi tên yêu cầu trình cập nhật cấp 20 (`rollout::LEVEL`), tệp
 `lamp-update` và `rollout_bps=1000` trong bản kê có chữ ký. **Cấp 18 từ
 R12e** (#12192): trình cập nhật của 23970 ở cấp 17, và bản #12550 sửa cũng ở
 cấp 17, nên đèn đã chạy cấp 17 của 23970 không bao giờ nhận bản sửa trước khi
@@ -695,8 +695,11 @@ chuyển sản phẩm. Bản dựng yêu cầu 18 khiến đèn đó coi mình q
 hết chuyển sang `lamp-update` mà bản dựng mang theo, không cần quyền, như
 đèn cấp 15 và 16 đã làm. Mức tối thiểu mà một bản phát hành theo đợt được
 yêu cầu vẫn là 17 (`rollout::ROLLOUT_LEVEL`, `check_policy`), nên trình cập
-nhật cấp 19 vẫn đọc được bản phát hành yêu cầu 17. **Cấp 19** thêm `detail`
-vào `update/status` (mục dưới). Bản cũ có thể nhận riêng trình
+nhật cấp 20 vẫn đọc được bản phát hành yêu cầu 17. **Cấp 19** thêm `detail`
+vào `update/status` (mục dưới). **Cấp 20 từ #12862:** bản dựng có thể mang
+tệp ảnh của phần cứng bổ sung (`manifest::PARTS_UPDATER`), mà trình cấp 19
+trở xuống từ chối đường dẫn, nên đèn cấp 19 cũng chuyển trước sang trình cập
+nhật của bản dựng theo cùng cách. Bản cũ có thể nhận riêng trình
 cập nhật. Bước kiểm tra chỉ đọc có thể xác nhận nó trước khi mở đợt cập nhật.
 Quyền cài sản phẩm nằm trong `lampos-rollout.json` có chữ ký riêng cho hai
 mã băm của cùng bản phát hành trên hai nguồn. Thiếu quyền, hết hạn, tạm dừng,
@@ -793,7 +796,7 @@ trên `main` **sau** khi đưa bản dựng lên Stable và sau khi CDN sao ché
 Quyền gắn với mã băm của cả hai bản kê, và đèn giữ quyền đầu tiên nó đọc cho
 một bản dựng: nó từ chối quyền sau mang mã băm khác. Quyền ký trước khi bản kê
 trên CDN tồn tại sẽ chặn mọi đèn đã đọc nó. Giữa lúc đưa lên Stable và lúc có
-quyền, đèn chỉ nhận trình cập nhật cấp 19 và chờ.
+quyền, đèn chỉ nhận trình cập nhật cấp 20 và chờ.
 
 Nhập số bản dựng, tỷ lệ (`1000` cho đợt đầu, `10000` cho mọi đèn, `0` để tạm
 dừng), SHA-256 của toàn bộ `lampos-manifest.json` trên GitHub Stable và trên
@@ -804,12 +807,12 @@ tỷ lệ 0, và mọi đèn nhận phiên bản sau thay cho quyền đang gi�
 tác vụ kiểm tra:
 
 - bản kê trên GitHub Stable giống từng byte bản kê của chính bản dựng cố định
-  (`lampos-lamp-voice-<seq>`), và mang cấp 19, `lamp-update` và 1.000 điểm cơ bản.
-  Bản dựng đòi cấp 18 vẫn được ký khi lần cấp là tạm dừng (phần 0) hoặc
+  (`lampos-lamp-voice-<seq>`), và mang cấp 20, `lamp-update` và 1.000 điểm cơ bản.
+  Bản dựng đòi cấp 18 hoặc 19 vẫn được ký khi lần cấp là tạm dừng (phần 0) hoặc
   bản dựng đó đã có lần cấp stable đang có hiệu lực: vẫn tạm dừng, giảm, giữ
   nguyên và chạy lại sau khi tạm dừng được, nhưng không bao giờ nhận đợt đầu
   hay Gate. Quyền Gate và quyền của kênh phát triển cũng chỉ gia hạn cho
-  bản dựng cấp 18 với đúng các đèn đã có, còn bàn thử chỉ nhận cấp 19;
+  bản dựng cấp 18 hoặc 19 với đúng các đèn đã có, còn bàn thử chỉ nhận cấp 20;
 - bản kê trên CDN xác minh được bằng cùng khóa và là bản sao của nó: cùng nội
   dung, chỉ khác địa chỉ tệp và mô hình, với tệp nằm dưới
   `lampos/stable/<seq>/files/`;
@@ -1685,7 +1688,7 @@ gắn lại đĩa bản phát hành có chữ ký và tạo lại dấu hiệu m
   hai nhóm tên, kiểm tra dữ liệu gốc, bản sao và tài khoản rồi khôi phục
   dịch vụ, danh tính, quy tắc khởi động và bản ghi phiên bản cũ. Dữ liệu
   thay đổi sẽ chặn khôi phục. Khởi động lại để thử bản cũ. Trình cập nhật
-  vẫn ở mức của nó (19). Không cho phép tự hạ cấp hay đặt lại máy. Chương trình
+  vẫn ở mức của nó (20). Không cho phép tự hạ cấp hay đặt lại máy. Chương trình
   và cấu hình không hoạt động có thể còn trên đĩa máy thử.
 
 Khi bắt đầu từ bản cũ hơn, lưu bằng chứng bản có chữ ký, mức trình cập nhật,
@@ -1878,6 +1881,68 @@ vào bản kê cho từng cấu hình phần cứng. Tùy chọn
 các chỉnh sửa cục bộ. journald đọc `ForwardToSyslog=no` ở lần khởi động
 kế tiếp. Giới hạn 20 MiB không đảm bảo thời gian lưu cố định.
 
+## Tệp riêng của ảnh hệ thống (công tắc `image::SWITCH`, mặc định tắt)
+
+Ảnh hệ thống tự đặt một số tệp mà `install` không bao giờ đặt
+(`robots/lamp/rootfs/`, và `robots/lamp/overrides/<variant>/rootfs/` đè lên).
+Một bản dựng có thể mang chúng (`image.rs`): danh sách `image` trong bản kê đã
+ký, mỗi mục gồm `variant`, `path`, `text`, `sha256` và `shipped`.
+
+- **Tệp nào.** Chỉ các đường dẫn trong `manifest::IMAGE_FILES`, được kiểm
+  khi đọc bản kê và kiểm lại trong lamp-update-apply trước lần ghi đầu tiên.
+  Bản dựng nêu đường dẫn khác, hoặc một đường dẫn vừa là thiết lập vừa là tệp
+  ảnh, thì không ghi gì. Không bao giờ đụng tới drop-in do đèn hay người dùng
+  tự tạo.
+- **Cấu hình phần cứng (variant).** `lamp-update manifest --image robots/lamp`
+  gộp từng cấu hình như `apply-overrides.py`: tệp riêng của cấu hình nếu có,
+  không thì tệp chuẩn. Trên đèn, cấu hình là nội dung
+  `/etc/autonomous/hardware-profile` (không có, rỗng hoặc `standard` là đèn
+  chuẩn). `min_updater` khi đó ít nhất là 4 (`manifest::IMAGE_UPDATER`).
+- **Đã phát hành.** Bản trước của bản dựng còn gồm mọi SHA-256 mà ảnh từng
+  phát hành tại đường dẫn đó cho cấu hình đó (`deploy/image/shipped.json`).
+  Tệp của đèn không khớp mã nào trong đó, và không phải tệp một bản cập nhật
+  đã ghi, là tệp riêng của đèn: được giữ lại và có ghi nhật ký.
+- **Phần cứng bổ sung (part, #12862).** Ngoài cấu hình, đèn
+  có thể có `hat-v2` và `body-v2` (`image::PARTS`), mỗi cái nằm trong
+  `robots/lamp/overrides/<part>/rootfs` và không bao giờ là một cấu hình.
+  SHA-256 của chúng nằm trong `deploy/image/parts.json`, tách khỏi
+  `shipped.json`, có cả các bản do bộ kit nhà máy ghi. `image::for_parts` đặt
+  tệp của từng part đè lên tệp của cấu hình, theo thứ tự `PARTS`; tại đường
+  dẫn đó, danh sách SHA-256 đã phát hành là hợp của cả hai. Hiện `hat-v2` mang
+  `lamp-amp-auto.service.d/zz-hatv2.conf` (đường dẫn gpiod thay thế của kit
+  và các card mà bộ khuếch đại theo, `Lite,lamp_dac`). `lamp-update manifest
+  --image` thêm tệp riêng của từng part sau tệp của các cấu hình, và bản dựng
+  mang chúng yêu cầu `min_updater` ít nhất 20 (`manifest::PARTS_UPDATER`).
+- **Đèn có part nào.** Chỉ đọc khi bản dựng mang tệp của một part và công tắc
+  đang bật, bằng chính bộ đọc tạo ra `hardware` (`hardware::Reader::parts`):
+  `hat-v2` khi bo mạch đọc ra v2, hoặc bo mạch không chắc và dòng `HAT=` cuối
+  của `factory.env` là `v2`; `body-v2` khi cánh tay là v2 (`ARM=`, không thì
+  giới hạn dưới của servo gật đầu trong mục 5 của `SERVO_CAL=`). Bo mạch đọc
+  ra v1, hay bất cứ gì không rõ hoặc không đọc được, là không có part. Part
+  được ghi vào `parts` của `state.json`, và đã ghi thì giữ luôn, để một lần
+  đọc không chắc hay không đọc được về sau không lấy mất tệp của nó, trừ một
+  trường hợp: `hat-v2` đã ghi bị bỏ khi bo mạch đọc ra v1
+  (`hardware::Reader::ruled_out`), vì đèn có lần đọc đầu không chắc với
+  `HAT=v2` lúc đó đã được biết là v1. Bo mạch vẫn không chắc hay không có
+  chip thì không bỏ gì, và `body-v2` không bao giờ bị bỏ. Lượt cập nhật chuyển chúng
+  cho lamp-update-apply trong trường `parts` của yêu cầu, cạnh `image`. Không
+  có part thì `parts` vắng mặt trong yêu cầu lẫn trạng thái, và tệp được ghi
+  giống hệt từng byte như trước (`image::for_variant`). lamp-update-apply cũ
+  hơn trường này bỏ qua nó và chỉ ghi tệp của cấu hình.
+- **Ghi.** lamp-update-apply ghi cùng với thiết lập, theo cùng quy tắc ba
+  chiều, khi yêu cầu có `image`. Mỗi unit (không phải drop-in) được kiểm bằng
+  `systemd-analyze verify` trước; unit systemd không nạp được thì không ghi gì.
+  Sau khi ghi: `systemctl daemon-reload` cho unit hay drop-in, `udevadm control
+  --reload` cho rule, `pai-cmedia-speaker.service` được khởi động một lần khi
+  thay đổi, và `systemctl try-restart lamp-amp-auto.service` sau khi ghi drop-in
+  khuếch đại của `hat-v2` (đèn không có unit của kit thì để nguyên, lỗi chỉ
+  được ghi nhật ký). Hoàn tác trả lại từng tệp nguyên từng byte.
+- **journald không bao giờ bị khởi động lại** hay nhận tín hiệu từ bản cập
+  nhật; drop-in của nó được đọc ở lần khởi động kế tiếp. Mọi lệnh đều qua
+  `image::guard`, vốn từ chối lệnh nào nêu tên journald.
+- **Giọng nói, lúc yên lặng.** `/etc/asound.conf` thay đổi thì khởi động lại
+  giọng nói (`image::restarts`), chỉ sau cổng yên lặng của lượt chuyển đổi.
+
 ## Phần cứng của đèn (`hardware`)
 
 `update/status` còn mang `hardware`; `system.info` và báo cáo sức khỏe chuyển
@@ -1888,8 +1953,10 @@ tiếp nguyên giá trị này:
 ```
 
 `hat` và `body` là `v1`, `v2` hoặc `unknown`; `hat_from` là `board`, `factory`
-hoặc `none`. Trường này chỉ để báo: không quyết định cập nhật, giữ lại hay
-giọng nói nào được đọc nó, và các trường con là riêng tư trong thông điệp nên
+hoặc `none`. Trường này để báo, và cũng chính những lần đọc đó chọn phần
+cứng bổ sung của đèn (#12862, `hardware::Reader::parts`, xem mục tệp riêng
+của ảnh hệ thống ở trên). Ngoài ra không quyết định cập nhật, giữ lại hay
+giọng nói nào đọc nó, và các trường con là riêng tư trong thông điệp nên
 không crate nào đọc được. Cơ chế giữ HAT v2 vẫn tự hỏi bo mạch như trước.
 
 - **HAT.** Theo câu trả lời của bo mạch (chân mà cơ chế giữ đọc, chỉ đọc đầu

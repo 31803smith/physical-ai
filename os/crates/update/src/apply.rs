@@ -158,6 +158,12 @@ pub struct Request {
     /// than this field ignores it and writes no image file.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub image_journal: bool,
+    /// The lamp's hardware parts (crate::image::PARTS, `State::parts`):
+    /// their image files are written over the variant's. None: the
+    /// variant's alone, as before the field. A writer older than this field
+    /// ignores it and writes the variant's alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<String>,
 }
 
 /// One file as it was before an apply wrote it.
@@ -550,11 +556,12 @@ pub fn stage(
     envelope: Option<&[u8]>,
     image: bool,
 ) -> io::Result<()> {
-    stage_journal(records, op, sequence, envelope, image, false)
+    stage_journal(records, op, sequence, envelope, image, false, &[])
 }
 
 /// [`stage`], and with `journal` the image's journal files alone are asked
-/// for (`image` off).
+/// for (`image` off); with `parts`, those parts' image files over the
+/// variant's ([`Request::parts`]).
 pub fn stage_journal(
     records: &Path,
     op: Op,
@@ -562,6 +569,7 @@ pub fn stage_journal(
     envelope: Option<&[u8]>,
     image: bool,
     journal: bool,
+    parts: &[String],
 ) -> io::Result<()> {
     let folder = folder(records);
     fs::DirBuilder::new()
@@ -580,6 +588,7 @@ pub fn stage_journal(
             sequence,
             image,
             image_journal: journal,
+            parts: parts.to_vec(),
         },
     )
 }
@@ -1041,7 +1050,8 @@ fn apply(
     if (request.image || request.image_journal) && !signed.image.is_empty() {
         match image::variant(root).map_err(|error| format!("{}: {error}", image::PROFILE))? {
             Some(variant) => {
-                let (mut files, shipped) = image::for_variant(&signed.image, &variant);
+                let (mut files, shipped) =
+                    image::for_parts(&signed.image, &variant, &request.parts);
                 // With `image` off, the journal's files alone (#7254).
                 if !request.image {
                     files.retain(|file| manifest::journal_file(&file.path));
@@ -1501,6 +1511,8 @@ mod tests {
         image: bool,
         /// The request asks for the image's journal files alone.
         journal: bool,
+        /// The request's hardware parts.
+        parts: Vec<String>,
         /// A command that fails, by its start.
         failing: Option<String>,
     }
@@ -1522,6 +1534,7 @@ mod tests {
                 commands: Vec::new(),
                 image: false,
                 journal: false,
+                parts: Vec::new(),
                 failing: None,
             }
         }
@@ -1618,6 +1631,7 @@ mod tests {
                 envelope,
                 self.image,
                 self.journal,
+                &self.parts,
             )
             .unwrap();
             let key: [u8; 32] = self.key.public_key().as_ref().try_into().unwrap();
@@ -2485,6 +2499,7 @@ mod tests {
             sequence: 2,
             image: false,
             image_journal: true,
+            parts: Vec::new(),
         })
         .unwrap();
         assert!(!serde_json::from_slice::<Earlier>(&json).unwrap().image);
@@ -2653,6 +2668,79 @@ mod tests {
         assert_eq!(lamp.read(SPEAKER).as_deref(), Some("speaker 9, remain"));
         assert_eq!(lamp.read(ASOUND).as_deref(), Some("asound 1"));
         assert!(!lamp.records.join(FOLDER).join(BACK).exists());
+    }
+
+    const AMP_DROP_IN: &str = "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf";
+
+    /// A HAT v2 lamp's apply (#12862): the variant's file, and hat-v2's
+    /// drop-in over the kit's when the request names the part. Without a
+    /// part, the request is staged as before the field and the kit's file
+    /// is never touched.
+    fn parts_run(parts: &[&str]) -> Lamp {
+        let mut lamp = Lamp::new();
+        lamp.image = true;
+        lamp.parts = parts.iter().map(|p| (*p).to_owned()).collect();
+        lamp.installed(&[]);
+        lamp.write(ASOUND, "asound 1");
+        lamp.write(AMP_DROP_IN, "amp of the kit");
+        let image = vec![
+            image_file("standard", ASOUND, "asound 2", &["asound 1"]),
+            image_file("hat-v2", AMP_DROP_IN, "amp 2", &["amp of the kit"]),
+        ];
+        let envelope = lamp.product_envelope(2, Vec::new(), image);
+        lamp.run(Op::Apply, 2, Some(&envelope)).unwrap();
+        lamp
+    }
+
+    #[test]
+    fn with_no_part_the_variants_files_alone_are_written_as_before() {
+        let lamp = parts_run(&[]);
+        assert_eq!(lamp.read(ASOUND).as_deref(), Some("asound 2"));
+        assert_eq!(lamp.read(AMP_DROP_IN).as_deref(), Some("amp of the kit"));
+        assert!(!lamp.commands.iter().any(|c| c.contains("lamp-amp-auto")));
+        let records = tempfile::tempdir().unwrap();
+        stage_journal(records.path(), Op::Apply, 2, None, true, false, &[]).unwrap();
+        let staged = fs::read(folder(records.path()).join(REQUEST)).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&staged).unwrap(),
+            serde_json::json!({"version": VERSION, "op": "apply", "sequence": 2, "image": true})
+        );
+    }
+
+    #[test]
+    fn with_hat_v2_its_drop_in_is_written_over_the_kits_and_put_back() {
+        let mut lamp = parts_run(&["hat-v2"]);
+        assert_eq!(lamp.read(ASOUND).as_deref(), Some("asound 2"));
+        assert_eq!(lamp.read(AMP_DROP_IN).as_deref(), Some("amp 2"));
+        assert!(
+            lamp.commands
+                .iter()
+                .any(|c| c == "systemctl try-restart lamp-amp-auto.service"),
+            "{:?}",
+            lamp.commands
+        );
+        lamp.run(Op::Back, 2, None).unwrap();
+        assert_eq!(lamp.read(AMP_DROP_IN).as_deref(), Some("amp of the kit"));
+        assert_eq!(lamp.read(ASOUND).as_deref(), Some("asound 1"));
+    }
+
+    #[test]
+    fn a_request_with_parts_reads_back_and_one_without_reads_as_none() {
+        let request = Request {
+            version: VERSION,
+            op: Op::Apply,
+            sequence: 2,
+            image: true,
+            image_journal: false,
+            parts: vec!["hat-v2".into()],
+        };
+        let json = serde_json::to_string(&request).unwrap();
+        assert!(json.contains(r#""parts":["hat-v2"]"#), "{json}");
+        assert_eq!(serde_json::from_str::<Request>(&json).unwrap(), request);
+        let earlier: Request =
+            serde_json::from_str(r#"{"version":1,"op":"apply","sequence":2,"image":true}"#)
+                .unwrap();
+        assert!(earlier.parts.is_empty());
     }
 
     /// The first builder on #1680, 19:48: an apply and its put-back of

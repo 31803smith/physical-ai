@@ -154,6 +154,11 @@ pub struct State {
     /// Signed build sequences increase. Refusal eviction must not renew a spent retry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spent_through: Option<u64>,
+    /// The hardware parts this lamp has (crate::image::PARTS, #12862), in
+    /// that order: their image files are laid over the variant's. One once
+    /// recorded stays. Absent from a state written before: no part.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<String>,
     /// Fields a later build wrote that this one does not know: kept as
     /// they were across a save, for that build to read again (#1505).
     #[serde(flatten)]
@@ -1196,6 +1201,26 @@ mod tests {
         assert!(other.lock().is_ok());
     }
 
+    /// The hardware parts (#12862): a state from before reads as none, none
+    /// is written as before, and a recorded list reads back as it was.
+    #[test]
+    fn a_state_before_the_parts_reads_as_no_part_and_none_is_written_as_before() {
+        let before: super::State =
+            serde_json::from_str(r#"{"installed":null,"previous":null,"refused":[],"made":[]}"#)
+                .unwrap();
+        assert!(before.parts.is_empty());
+        assert!(before.later.is_empty());
+        let json = serde_json::to_string(&before).unwrap();
+        assert!(!json.contains("parts"), "{json}");
+        let with = super::State {
+            parts: vec!["hat-v2".into(), "body-v2".into()],
+            ..before
+        };
+        let json = serde_json::to_string(&with).unwrap();
+        assert!(json.contains(r#""parts":["hat-v2","body-v2"]"#), "{json}");
+        assert_eq!(serde_json::from_str::<super::State>(&json).unwrap(), with);
+    }
+
     /// lamp-update's own records as today's build writes them: every field
     /// of the state and of a switch under way filled in.
     fn todays_records() -> (super::State, super::Journal) {
@@ -1237,6 +1262,7 @@ mod tests {
             held_retried: Vec::new(),
             startup: None,
             spent_through: None,
+            parts: vec!["hat-v2".into()],
             later: Default::default(),
         };
         let journal = Journal {

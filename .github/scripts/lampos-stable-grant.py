@@ -82,7 +82,7 @@ def envelopes(seq, inputs, public, work):
             "GitHub stable is not the pinned build's own envelope")
     m = S["verified"](json.loads(github), public)
     require(m["sequence"] == seq and m["files_url"] in M.release_urls(seq)
-            and m["min_updater"] in (18, 19) and m["rollout_bps"] == 1000
+            and m["min_updater"] in (18, 19, 20) and m["rollout_bps"] == 1000
             and any(f["name"] == "lamp-update" for f in m["files"]), "wrong signed build policy")
     cdn = cdn_read(f"{CDN_FOLDER}/{MANIFEST}", work)
     require(cdn is not None, "the CDN has no stable envelope: mirror the promotion first")
@@ -122,11 +122,11 @@ def plan(inputs, start, now, public, work):
         require(end <= start + GATE_LONGEST, "oversized gate lease")
     github, cdn, level = envelopes(seq, inputs, public, work)
     grant, _, names = live(public, work)
-    # A build that asks updater 18 and already has a stable wave can still be paused, cut,
-    # kept, or resumed after a pause; only a first wave (or a gate) needs a build that asks 19.
+    # A build that asks updater 18 or 19 and already has a stable wave can still be paused, cut,
+    # kept, or resumed after a pause; only a first wave (or a gate) needs a build that asks 20.
     held = grant if grant and grant["sequence"] == seq and grant["audience"] == "stable" else None
-    require(level == 19 or share == 0 or bool(held),
-            "wrong signed build policy: a first grant needs updater 19")
+    require(level == 20 or share == 0 or bool(held),
+            "wrong signed build policy: a first grant needs updater 20")
     revision = 1
     if grant:
         require(grant["channel"] == "lamp-voice" and grant["audience"] in ("stable", "gate"),

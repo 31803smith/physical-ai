@@ -2,8 +2,10 @@
 //! the health reports (#12846). lamp-update works it out, as it runs as root
 //! and already asks the board which HAT it has ([`hat_board`]).
 //!
-//! It is only told. No update, hold or voice decision reads it
-//! ([`pai_msgs::Hardware`] keeps its fields to itself).
+//! It is told, and it picks the hardware parts whose image files a round
+//! lays over the variant's ([`Reader::parts`], crate::image::PARTS, #12862).
+//! No other update, hold or voice decision reads it ([`pai_msgs::Hardware`]
+//! keeps its fields to itself).
 //!
 //! The HAT is the board's answer, else the factory record's last `HAT=` line.
 //! The body is told by the arm, from the factory record alone: its `ARM=`
@@ -87,6 +89,7 @@ pub struct Reader {
     /// The board's answer; asked again only while it is unsure.
     board: Option<Board>,
     found: Option<Hardware>,
+    parts: Vec<String>,
 }
 
 impl Reader {
@@ -101,6 +104,7 @@ impl Reader {
             ask: Box::new(ask),
             board: None,
             found: None,
+            parts: Vec::new(),
         }
     }
 
@@ -114,7 +118,30 @@ impl Reader {
         let record = regular_file::read(&self.root.join(RECORD), RECORD_MOST)
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
             .unwrap_or_default();
-        self.found = Some(told(self.board.as_ref(), &record));
+        let (hat, body) = (hat(self.board.as_ref(), &record), body(&record));
+        self.parts = [(hat.map(|(hat, _)| hat), "hat-v2"), (body, "body-v2")]
+            .into_iter()
+            .filter(|(version, _)| *version == Some(HardwareVersion::V2))
+            .map(|(_, part)| part.to_owned())
+            .collect();
+        self.found = Some(Hardware::new(hat, body));
+    }
+
+    /// The parts the last look found, in crate::image::PARTS' order:
+    /// `hat-v2` for a v2 HAT, `body-v2` for a v2 arm. Unknown or unread is
+    /// no part. Empty before the first look.
+    pub fn parts(&self) -> Vec<String> {
+        self.parts.clone()
+    }
+
+    /// The parts the last look rules out, so a recorded one is dropped
+    /// (crate::image::kept_parts): `hat-v2` when the board answered v1. An
+    /// unsure board, no chip or no look rules nothing out.
+    pub fn ruled_out(&self) -> Vec<String> {
+        match self.board {
+            Some(Board::V1) => vec!["hat-v2".to_owned()],
+            _ => Vec::new(),
+        }
     }
 
     /// What the last look found, with the sound cards there now; none
@@ -125,15 +152,14 @@ impl Reader {
     }
 }
 
-fn told(board: Option<&Board>, record: &str) -> Hardware {
-    let hat = match board {
+fn hat(board: Option<&Board>, record: &str) -> Option<(HardwareVersion, HatFrom)> {
+    match board {
         Some(Board::V1) => Some((HardwareVersion::V1, HatFrom::Board)),
         Some(Board::V2) => Some((HardwareVersion::V2, HatFrom::Board)),
         _ => word(record, "HAT")
             .and_then(version)
             .map(|hat| (hat, HatFrom::Factory)),
-    };
-    Hardware::new(hat, body(record))
+    }
 }
 
 fn body(record: &str) -> Option<HardwareVersion> {
@@ -437,6 +463,65 @@ mod tests {
         let folder = lamp(None);
         fs::create_dir(folder.path().join(RECORD)).unwrap();
         assert_eq!(said(folder.path(), Board::NoChip), nothing);
+    }
+
+    /// The parts a round lays over the variant (#12862): `hat-v2` from the
+    /// board, else the record's `HAT=`; `body-v2` from the record's arm;
+    /// anything unknown is no part.
+    #[test]
+    fn the_parts_are_a_v2_hat_and_a_v2_arm_and_nothing_unknown() {
+        let parts = |record: &str, board: Board| {
+            let root = lamp((!record.is_empty()).then_some(record.as_bytes()));
+            let mut reader = Reader::asking(root.path(), move |_| board.clone());
+            assert!(reader.parts().is_empty());
+            reader.look();
+            reader.parts()
+        };
+        let v2_arm = "SERVO_CAL=1:-1023/831-3317 5:468/765-2436 (x)\n";
+        let v1_arm = "SERVO_CAL=1:-1023/831-3317 5:1686/1395-3090\n";
+        let unsure = || Board::Unsure("busy".into());
+        for (record, board, want) in [
+            ("", Board::V2, &["hat-v2"][..]),
+            ("HAT=v2\n", Board::V1, &[]),
+            ("HAT=v2\n", Board::NoChip, &["hat-v2"]),
+            ("HAT=v2\n", unsure(), &["hat-v2"]),
+            ("HAT=v1\n", unsure(), &[]),
+            ("HAT=v9\n", unsure(), &[]),
+            (v2_arm, Board::NoChip, &["body-v2"]),
+            (v1_arm, Board::V2, &["hat-v2"]),
+            (
+                &format!("HAT=v2\n{v2_arm}"),
+                Board::V2,
+                &["hat-v2", "body-v2"],
+            ),
+            (&format!("{v2_arm}ARM=v1\n"), Board::NoChip, &[]),
+            ("SERVO_CAL=5:0/1050-2700\n", Board::NoChip, &[]),
+            ("SERVO_CAL=FAIL no servo\n", unsure(), &[]),
+            ("", Board::NoChip, &[]),
+        ] {
+            assert_eq!(parts(record, board.clone()), want, "{record:?} {board:?}");
+        }
+    }
+
+    /// A recorded `hat-v2` (a first look that was unsure, with `HAT=v2`) is
+    /// dropped once the board reads v1, and kept while it is unsure or
+    /// absent; a recorded `body-v2` is kept whatever the board says.
+    #[test]
+    fn a_board_read_of_v1_drops_a_recorded_hat_v2() {
+        let recorded = ["hat-v2".to_owned(), "body-v2".to_owned()];
+        for (board, kept) in [
+            (Board::V1, &["body-v2"][..]),
+            (Board::Unsure("busy".into()), &["hat-v2", "body-v2"]),
+            (Board::NoChip, &["hat-v2", "body-v2"]),
+            (Board::V2, &["hat-v2", "body-v2"]),
+        ] {
+            let root = lamp(Some(b"HAT=v2\n"));
+            let mut reader = Reader::asking(root.path(), move |_| board.clone());
+            assert!(reader.ruled_out().is_empty());
+            reader.look();
+            let parts = crate::image::kept_parts(&recorded, &reader.parts(), &reader.ruled_out());
+            assert_eq!(parts, kept, "{:?}", reader.board);
+        }
     }
 
     #[test]

@@ -990,13 +990,13 @@ that build could never be promoted. Now:
   release eligible for stable promotion.
 
 `min_updater` remains a signed level, not the build sequence:
-`manifest::UPDATER` is 19 (2 reads models, 3 settings, 4 image, 5 reset plans,
+`manifest::UPDATER` is 20 (2 reads models, 3 settings, 4 image, 5 reset plans,
 6 product service units, 7 a part's templates, sockets and timers, 8 a
 product unit the lamp lacks added, 9 the switch in the build's own order,
 which every product build asks for: `ORDER_UPDATER`, #4582, 10 the Skills
 Store's switch file among the settings: `STORE_ENV_UPDATER`, 11 the models
 switch file among the settings: `MODELS_ENV_UPDATER`, 12 lamp-update's own
-switch file among the settings: `UPDATE_ENV_UPDATER`, #6607, 13 the factory's acceleration drop-in admitted and moved aside, which every product build asks for since: `ACCELERATION_UPDATER`, #7946; 14 adds the developer Bridge unit and lifecycle: `DEVELOPER_KIT_UPDATER`, #9438; 15 the HAT v2 kit's privacy drop-in admitted and kept, which every product build asks for since: `HATV2_DEV_PRIVACY_UPDATER`, #9865. Level 16 distinguishes missing parts from skill errors; 17 authenticated rollout of the renamed product; 18 #12550's fixes, the old layout's first update read at once and the voice started again, which every renamed build asks for so a lamp already on 17 climbs to them first, R12e on #12192; 19 `update/status` says what stopped a round, `detail`, and every renamed build asks for it: `rollout::LEVEL`). With its product deploy tree, this workflow now
+switch file among the settings: `UPDATE_ENV_UPDATER`, #6607, 13 the factory's acceleration drop-in admitted and moved aside, which every product build asks for since: `ACCELERATION_UPDATER`, #7946; 14 adds the developer Bridge unit and lifecycle: `DEVELOPER_KIT_UPDATER`, #9438; 15 the HAT v2 kit's privacy drop-in admitted and kept, which every product build asks for since: `HATV2_DEV_PRIVACY_UPDATER`, #9865. Level 16 distinguishes missing parts from skill errors; 17 authenticated rollout of the renamed product; 18 #12550's fixes, the old layout's first update read at once and the voice started again, which every renamed build asks for so a lamp already on 17 climbs to them first, R12e on #12192; 19 `update/status` says what stopped a round, `detail`, #12845; 20 the hardware parts' image files, which every renamed build asks for since, so a lamp on 19 or older climbs before it reads one: `manifest::PARTS_UPDATER`, `rollout::LEVEL`, #12862). With its product deploy tree, this workflow now
 carries ordinary service templates, allowlisted settings and the reset plan
 by default. Models and image inputs remain separate; publication does not
 enable their lamp switches. The manifest CLI can specify `--min-updater N`;
@@ -1657,9 +1657,11 @@ report pass on ([cloud.md](cloud.md)):
 ```
 
 `hat` and `body` are `v1`, `v2` or `unknown`; `hat_from` is `board`,
-`factory` or `none`. It is only told: no update, hold or voice decision may
-read it, and its fields are private to the message so that no crate can. The
-HAT v2 hold asks the board itself, as before.
+`factory` or `none`. It is told, and the same reads pick the lamp's
+hardware parts (#12862, `hardware::Reader::parts`, below under the image's
+files). No other update, hold or voice decision reads it, and its fields are
+private to the message so that no crate can. The HAT v2 hold asks the board
+itself, as before.
 
 - **HAT.** The board's answer (the line the hold reads, only ever as an
   input). If the board is unsure or has no chip, the last `HAT=` line of
@@ -1991,8 +1993,8 @@ same name before and after the grant reads apart.
 | `models_off` | the build's models differ and the models switch is off |
 | `other` | anything else |
 
-**Level 19** (`rollout::LEVEL`) is the first updater that says `detail`.
-Every renamed build asks for it, so a lamp on 17 or 18 takes this updater
+**Level 19** is the first updater that says `detail`.
+Every renamed build asks for it or newer (`rollout::LEVEL`, 20 since #12862), so a lamp on 17 or 18 takes this updater
 first, without a grant, even while its product switch is still refused, and
 then says why.
 
@@ -2124,6 +2126,8 @@ are by the step that says them, with `…` for what changes (`round.rs`'s
 | `the image's files are not written: they cannot be read: …` | the image's files in the build can't be read |
 | `the image's files are not written: /etc/autonomous/hardware-profile names no variant` | the lamp's hardware profile says no variant |
 | `the image's files are not written: /etc/autonomous/hardware-profile cannot be read: …` | the hardware profile can't be read |
+| `this lamp's hardware parts: …` | the build carries a part's files, the image switch is on, and the parts the lamp has (`parts_of`, "The image's own files") differ from the ones recorded: the new list, now recorded in `State.parts` |
+| `the hardware parts are not recorded: …` | the new list could not be saved: the next round reads them again |
 | `the settings writer's host steps did not run: …` | an up-to-date round's `Op::Host` ("The writer's host steps with no setting") failed: the next round asks again |
 | `the settings writer's host steps ran and are not recorded: …` | they ran, and `host-steps` could not be written: the next round asks again |
 | `kept …: …; the build's is not written` | a setting the lamp changed itself is kept, with why |
@@ -2827,7 +2831,7 @@ A build can carry the models its parts read (`models.rs`, #1680): a
 an optional `archive` for a file inside a pinned `.tgz`).
 `lamp-update manifest --models deploy/product/models.json` writes it and
 raises `min_updater` to 2 (`manifest::MODELS_UPDATER`), so an updater from
-before the field climbs first. The current `UPDATER` is 19; a build with the product's units raises the floor to 16 (`manifest::SKILL_PARTS_UPDATER`, so older updaters take the new skill check first), past the HAT v2 privacy drop-in (15, `manifest::HATV2_DEV_PRIVACY_UPDATER`, #9865), the factory's acceleration drop-in (13, `manifest::ACCELERATION_UPDATER`, #7946), the switch in the build's own order (9), their service units (6), a part's templates, sockets and timers (7) and the units it adds (8): see "Every lamp switches in its build's order". A manifest
+before the field climbs first. The current `UPDATER` is 20; a build with the product's units raises the floor to 16 (`manifest::SKILL_PARTS_UPDATER`, so older updaters take the new skill check first), past the HAT v2 privacy drop-in (15, `manifest::HATV2_DEV_PRIVACY_UPDATER`, #9865), the factory's acceleration drop-in (13, `manifest::ACCELERATION_UPDATER`, #7946), the switch in the build's own order (9), their service units (6), a part's templates, sockets and timers (7) and the units it adds (8): see "Every lamp switches in its build's order". A manifest
 without models doesn't write the field and is byte for byte what it was.
 Product model and voice notice destinations in `deploy/product/models.json`
 are under `/opt/pai/`. Their download URLs, sizes, archive members and digests
@@ -3299,7 +3303,7 @@ production key after any round on the channel, because every round writes the
 file again. A test-environment Store check needs a lamp off the channel. Settings alone need
 `min_updater` 3 (`manifest::SETTINGS_UPDATER`); `--settings on` also carries
 the reset plan described below and therefore raises the floor to 5
-(`manifest::RESET_PLAN_UPDATER`). The current `UPDATER` is 19; a build with the product's units raises the floor to 16 (`manifest::SKILL_PARTS_UPDATER`, so older updaters take the new skill check first), past the HAT v2 privacy drop-in (15, `manifest::HATV2_DEV_PRIVACY_UPDATER`, #9865), the factory's acceleration drop-in (13, `manifest::ACCELERATION_UPDATER`, #7946), the switch in the build's own order (9), their service units (6), a part's templates, sockets and timers (7) and the units it adds (8): see "Every lamp switches in its build's order".
+(`manifest::RESET_PLAN_UPDATER`). The current `UPDATER` is 20; a build with the product's units raises the floor to 16 (`manifest::SKILL_PARTS_UPDATER`, so older updaters take the new skill check first), past the HAT v2 privacy drop-in (15, `manifest::HATV2_DEV_PRIVACY_UPDATER`, #9865), the factory's acceleration drop-in (13, `manifest::ACCELERATION_UPDATER`, #7946), the switch in the build's own order (9), their service units (6), a part's templates, sockets and timers (7) and the units it adds (8): see "Every lamp switches in its build's order".
 A manifest without settings doesn't write the field. A path must be
 `/etc/pai/records.json`, `/etc/tmpfiles.d/pai.conf`,
 `/etc/pai/skills/store.env` (from updater 10), `/etc/lampOS/models.env`
@@ -3660,7 +3664,7 @@ by install as "this lamp's own" and never carried by a round.
 - **Carried.** `lamp-update manifest --settings on` also writes
   `reset_plan`, the fixture `crates/setup/fixtures/reset-plan-product.json`
   as one setting (`install::reset_plan_setting`), 0644, and raises
-  `min_updater` to 5 (`manifest::RESET_PLAN_UPDATER`). `UPDATER` is 19. It
+  `min_updater` to 5 (`manifest::RESET_PLAN_UPDATER`). `UPDATER` is 20. It
   is a field of its own, not in `settings`, for the image's reason: a
   lamp-update-back from before it refuses a setting path it doesn't know,
   and passes over a field it doesn't know. Its path must be the plan's,
@@ -3739,7 +3743,7 @@ path it doesn't know, and ignores a field it doesn't know.
   (`image::tests`) fails the same way: change a file in `robots/lamp`, add
   its new SHA-256, never remove one. A lamp's file that is none of them
   and not what an update recorded is the lamp's own: kept and said.
-- **Parts** (#12862, not yet published nor written). A lamp may have
+- **Parts** (#12862). A lamp may have
   hardware parts beside its variant: `hat-v2` and `body-v2`
   (`image::PARTS`), each under `robots/lamp/overrides/<part>/rootfs` and
   never a variant (a hardware profile naming one names no variant). Their
@@ -3750,6 +3754,26 @@ path it doesn't know, and ignores a field it doesn't know.
   parts over its variant in that order. So far `hat-v2` carries
   `lamp-amp-auto.service.d/zz-hatv2.conf`, the kit's gpiod stand-in path
   and the sound cards the amp follows (`Lite,lamp_dac`).
+  `lamp-update manifest --image robots/lamp` appends each part's own files
+  after the variants', and a build carrying them asks `min_updater` 20 or
+  more (`manifest::PARTS_UPDATER`).
+- **Which parts a lamp has.** Read only for a build that carries a part's
+  file, with the switch on, by the reader that makes `hardware`
+  (`hardware::Reader::parts`): `hat-v2` when the board reads v2, or it
+  can't tell and `factory.env`'s last `HAT=` is `v2`; `body-v2` when the
+  arm is v2 (`ARM=`, else the head pitch servo's own lower limit in
+  `SERVO_CAL=` entry 5). A board read of v1, and anything unknown or
+  unread, is no part. They are recorded in `state.json`'s `parts`, and a
+  part once recorded stays, so a later unsure or unread look never takes
+  its files away, with one exception: a recorded `hat-v2` is dropped once
+  the board reads v1 (`hardware::Reader::ruled_out`), as a lamp whose first
+  look was unsure with `HAT=v2` is then known to be v1. A board that stays
+  unsure or has no chip drops nothing, and `body-v2` is never dropped. The round stages them for lamp-update-apply in the request's
+  `parts` beside `image`; the apply writes `image::for_parts` of the
+  variant and those parts. With no part, `parts` is left out of the
+  request and the state, and the apply writes `image::for_variant`'s
+  files byte for byte as before. A lamp-update-apply older than the field
+  ignores it and writes the variant's alone.
 - **Written** by `lamp-update-apply` with the settings, by the same rule,
   when the round's request says `image` (only with the switch on). Each
   unit (not a drop-in) is first staged in `/run/lampos-update-apply/` and
@@ -3758,7 +3782,10 @@ path it doesn't know, and ignores a field it doesn't know.
   for a unit or a unit's drop-in, `udevadm control --reload` for a rule
   (no trigger: a rule is used at the next plug or boot), and
   `pai-cmedia-speaker.service` started once when it changed (a failure
-  there is said: a lamp without the C-Media card). A put-back restores each
+  there is said: a lamp without the C-Media card), and
+  `systemctl try-restart lamp-amp-auto.service` after hat-v2's amp drop-in
+  is written (a lamp without the kit's unit is left as it is, a failure
+  only said). A put-back restores each
   file byte for byte and runs the same reloads.
 - **journald is never restarted** or signalled by an update (the first
   builder on #1680, 19:48: restarting it broke every part's log pipe on
@@ -4976,10 +5003,10 @@ The [developer kit product lifecycle](developer-kit-product.md) describes the sh
 
 ### Developer kit updater floor (#9438)
 
-The current updater level is 19. A build carrying `pai-bridge.service` requires
+The current updater level is 20. A build carrying `pai-bridge.service` requires
 `manifest::DEVELOPER_KIT_UPDATER` (14), so a level-13 updater climbs before
 installing the kit unit and reconciling developer mode. The skill parts check requires
-level 16 (`manifest::SKILL_PARTS_UPDATER`). The renamed product requires level 19 (`rollout::LEVEL`). Connect SDK defaults to
+level 16 (`manifest::SKILL_PARTS_UPDATER`). The renamed product requires level 20 (`rollout::LEVEL`). Connect SDK defaults to
 On after a fresh setup. The migration from 21233 or 21434 treats a missing
 legacy developer flag as Off, because both releases deleted the file when
 the owner disabled access. This also covers a lamp that never enabled it.
@@ -5354,8 +5381,8 @@ new OS's first round installs what the agent asks for.
 
 ## Signed product waves
 
-A renamed product requires level 19 (`rollout::LEVEL`), a carried `lamp-update` and signed
-`rollout_bps=1000`. **18 since R12e** (#12192, c7987985849): 23970's updater is level 17, and so was the one #12550 fixed, so a lamp already on 23970's 17 never took the fix before a product switch. A build asking 18 makes such a lamp climb to the build's own updater first, as any older lamp does; the climb asks no grant. A staged release still needs only 17 to be read (`rollout::ROLLOUT_LEVEL`, `check_policy`), so an updater at 19 reads one that asks 17. **19** adds `detail` to `update/status` ([above](#why-a-round-was-refused)). Old readers can take the updater alone. A dry check can
+A renamed product requires level 20 (`rollout::LEVEL`), a carried `lamp-update` and signed
+`rollout_bps=1000`. **18 since R12e** (#12192, c7987985849): 23970's updater is level 17, and so was the one #12550 fixed, so a lamp already on 23970's 17 never took the fix before a product switch. A build asking 18 makes such a lamp climb to the build's own updater first, as any older lamp does; the climb asks no grant. A staged release still needs only 17 to be read (`rollout::ROLLOUT_LEVEL`, `check_policy`), so an updater at 20 reads one that asks 17. **19** adds `detail` to `update/status` ([above](#why-a-round-was-refused)). **20 since #12862:** a build may carry a hardware part's image files (`manifest::PARTS_UPDATER`), whose paths a 19 or older refuses, so a lamp on 19 climbs to the build's own updater first the same way. Old readers can take the updater alone. A dry check can
 confirm that updater before the product wave opens. Product admission requires
 a separate signed `lampos-rollout.json` for the exact release. The grant binds
 both mirror hashes and one revision. Both feeds use the same assignment.
@@ -5447,7 +5474,7 @@ Dispatch it on `main` **after** the promotion and its CDN mirror. The grant
 binds both envelopes' hashes, and a lamp keeps the first grant it reads for a
 build: it refuses a later one that names other hashes. A grant signed before
 the CDN envelope exists would stop every lamp that read it. Between the
-promotion and the grant, lamps take the level-19 updater alone and wait.
+promotion and the grant, lamps take the level-20 updater alone and wait.
 
 Give the build's sequence, the share in basis points (`0` to pause, `500`
 for 5%, `3000`, `7500`, `10000` for every lamp; any whole number from 0 to 10000), the SHA-256 of GitHub stable's
@@ -5458,12 +5485,12 @@ A pause is a later grant with share 0, and every lamp takes a later revision
 over the one it holds. Before signing it checks:
 
 - GitHub stable's envelope is byte for byte the pinned build's own
-  (`lampos-lamp-voice-<seq>`), and carries level 19, `lamp-update` and 1,000 bps. A build that asks level 18 is
+  (`lampos-lamp-voice-<seq>`), and carries level 20, `lamp-update` and 1,000 bps. A build that asks level 18 or 19 is
   still signed for when the grant is a pause (share 0) or its build already has
   a live stable grant: it can be paused, cut, kept and resumed after a pause,
   but never take a first wave or a gate. The Gate and
-  development-feed grants likewise renew a level-18 build's grant for the same
-  lamps only, and the bench takes level 19 only;
+  development-feed grants likewise renew a level-18 or 19 build's grant for the same
+  lamps only, and the bench takes level 20 only;
 - the CDN's envelope verifies with the same key and is its mirror: the same
   manifest but for the files and model URLs, with its files under
   `lampos/stable/<seq>/files/`;
@@ -6221,7 +6248,7 @@ after reboot, and the volatile guest marker recreated.
 * On an untouched committed clone, `restore` fences both names, checks the
   original and copied stores and account records, and restores the old
   graph, identities, boot rules and build record. A changed store blocks
-  withdrawal. Restart to test the old build. The updater remains at its level (19).
+  withdrawal. Restart to test the old build. The updater remains at its level (20).
   The restore never authorizes an ordinary downgrade or a reset. Inactive
   staged programs and settings can remain on the disposable disk.
 

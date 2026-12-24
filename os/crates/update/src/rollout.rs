@@ -15,10 +15,13 @@ use serde::{Deserialize, Serialize};
 /// at once, the voice started again) instead of waiting for a product switch.
 /// 19: `update/status` names what stopped a round (`detail`), so a lamp held
 /// on 17 or 18 takes it first and says why its product switch is refused.
-pub const LEVEL: u64 = 19;
+/// 20 (#12862): the hardware parts' image files
+/// ([`manifest::PARTS_UPDATER`]); an updater at 19 or older refuses their
+/// paths, so it climbs first.
+pub const LEVEL: u64 = 20;
 /// The level whose updaters know authenticated rollout: the least a staged
 /// release may ask ([`check_policy`]). Kept apart from [`LEVEL`], so an
-/// updater at 19 still reads a release that asks 17.
+/// updater at 20 still reads a release that asks 17.
 pub const ROLLOUT_LEVEL: u64 = 17;
 pub const FIRST_WAVE: u16 = 1000;
 pub const ALL: u16 = 10000;

@@ -40,6 +40,9 @@ pub const ASOUND: &str = "/etc/asound.conf";
 /// journald's drop-in: read at the next boot, never by a restart.
 pub const JOURNALD_DROP_IN: &str = "/etc/systemd/journald.conf.d/zz-lamp-journal.conf";
 const UNITS: &str = "/etc/systemd/system/";
+/// The HAT v2 kit's amp unit: tried again when its drop-in is written
+/// (hat-v2's part), and left alone on a lamp without it.
+const AMP_UNIT: &str = "lamp-amp-auto.service";
 const RULES: &str = "/etc/udev/rules.d/";
 
 /// Whether the switch is on, from its value.
@@ -75,12 +78,16 @@ pub fn is_part(name: &str) -> bool {
 
 /// The build's files for this variant with these parts laid over it, in
 /// [`PARTS`]' order: a part's file replaces the variant's at its path, and
-/// what the image shipped there is both's. No part: [`for_variant`]'s.
+/// what the image shipped there is both's. No part: [`for_variant`]'s,
+/// by that path alone, so a v1 or Lite lamp is written as before.
 pub fn for_parts(
     image: &[ImageFile],
     variant: &str,
     parts: &[String],
 ) -> (Vec<Setting>, BTreeMap<String, Vec<String>>) {
+    if parts.is_empty() {
+        return for_variant(image, variant);
+    }
     let (mut settings, mut shipped) = for_variant(image, variant);
     for part in PARTS.iter().filter(|part| parts.iter().any(|p| p == *part)) {
         for file in image.iter().filter(|file| file.variant == *part) {
@@ -95,6 +102,20 @@ pub fn for_parts(
         }
     }
     (settings, shipped)
+}
+
+/// The parts a lamp has: those recorded, and those `found` now
+/// (crate::hardware::Reader::parts), in [`PARTS`]' order. A part once
+/// recorded stays, so a later unsure or unread look never takes its files
+/// away, unless the look rules it out (crate::hardware::Reader::ruled_out:
+/// `hat-v2` when the board reads v1); a name not one of [`PARTS`] is dropped.
+pub fn kept_parts(recorded: &[String], found: &[String], ruled_out: &[String]) -> Vec<String> {
+    PARTS
+        .iter()
+        .filter(|part| recorded.iter().chain(found).any(|p| p == *part))
+        .filter(|part| !ruled_out.iter().any(|p| p == *part))
+        .map(|part| (*part).to_owned())
+        .collect()
 }
 
 /// The build's files for this variant, as settings, and what the image
@@ -128,6 +149,12 @@ pub fn after(paths: &[String]) -> Vec<(Vec<String>, bool)> {
     let has = |test: &dyn Fn(&str) -> bool| paths.iter().any(|path| test(path));
     if has(&|path| path.starts_with(UNITS)) {
         commands.push((vec!["systemctl".into(), "daemon-reload".into()], false));
+    }
+    if has(&|path| path.starts_with(&format!("{UNITS}{AMP_UNIT}.d/"))) {
+        commands.push((
+            vec!["systemctl".into(), "try-restart".into(), AMP_UNIT.into()],
+            true,
+        ));
     }
     if has(&|path| path.starts_with(RULES)) {
         commands.push((
@@ -649,5 +676,54 @@ mod tests {
         assert!(commands(&[ASOUND]).is_empty());
         assert_eq!(restarts(ASOUND), Some("pai-voice.service"));
         assert_eq!(restarts("/etc/udev/rules.d/99-lamp-device.rules"), None);
+    }
+
+    /// A part once recorded stays (#12862): a later look that finds
+    /// nothing, or only the other part, never takes it away.
+    #[test]
+    fn a_recorded_part_stays_and_parts_keep_their_order() {
+        let names = |list: &[&str]| list.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+        for (recorded, found, kept) in [
+            (&[][..], &[][..], &[][..]),
+            (&[], &["body-v2", "hat-v2"], &["hat-v2", "body-v2"]),
+            (&["hat-v2"], &[], &["hat-v2"]),
+            (&["body-v2"], &["hat-v2"], &["hat-v2", "body-v2"]),
+            (&["hat-v2", "hat-v2"], &["hat-v2"], &["hat-v2"]),
+            (&["pro"], &["hat-v3"], &[]),
+        ] {
+            assert_eq!(
+                kept_parts(&names(recorded), &names(found), &[]),
+                names(kept),
+                "{recorded:?} {found:?}"
+            );
+        }
+    }
+
+    /// hat-v2's amp drop-in tries the kit's amp unit again once systemd has
+    /// reloaded; a lamp without the unit is left as it is.
+    #[test]
+    fn the_amp_drop_in_tries_the_amp_unit_again_after_the_reload() {
+        let path = "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf";
+        assert!(manifest::IMAGE_FILES.contains(&path));
+        let commands: Vec<(String, bool)> = after(&[path.to_owned()])
+            .into_iter()
+            .map(|(command, only_said)| (command.join(" "), only_said))
+            .collect();
+        assert_eq!(
+            commands,
+            [
+                ("systemctl daemon-reload".to_owned(), false),
+                (
+                    "systemctl try-restart lamp-amp-auto.service".to_owned(),
+                    true
+                ),
+            ]
+        );
+        let other = after(&["/etc/systemd/system/pai-cmedia-speaker.service".to_owned()]);
+        assert!(
+            !other
+                .iter()
+                .any(|(command, _)| command.contains(&"try-restart".to_owned()))
+        );
     }
 }
