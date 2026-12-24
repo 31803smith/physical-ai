@@ -407,6 +407,11 @@ impl Baseline {
             for line in super::program_links::forward(root) {
                 eprintln!("lamp-update: {line}");
             }
+            // The speaker's level unit follows its drop-ins, before the
+            // lamp's first power-on under the new names.
+            if let Err(why) = super::speaker_unit::forward(root) {
+                eprintln!("lamp-update: {why}");
+            }
             Ok(())
         } else {
             super::program_links::back_before_old_starts(root)
