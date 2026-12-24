@@ -1733,3 +1733,44 @@ vào bản kê cho từng cấu hình phần cứng. Tùy chọn
 `--image` dùng riêng cho toàn bộ ảnh hệ thống. Khi cập nhật, máy giữ lại
 các chỉnh sửa cục bộ. journald đọc `ForwardToSyslog=no` ở lần khởi động
 kế tiếp. Giới hạn 20 MiB không đảm bảo thời gian lưu cố định.
+
+## Phần cứng của đèn (`hardware`)
+
+`update/status` còn mang `hardware`; `system.info` và báo cáo sức khỏe chuyển
+tiếp nguyên giá trị này:
+
+```json
+"hardware": {"hat": "v1", "body": "unknown", "hat_from": "board", "sound_cards": ["c-media", "usb-mic"]}
+```
+
+`hat` và `body` là `v1`, `v2` hoặc `unknown`; `hat_from` là `board`, `factory`
+hoặc `none`. Trường này chỉ để báo: không quyết định cập nhật, giữ lại hay
+giọng nói nào được đọc nó, và các trường con là riêng tư trong thông điệp nên
+không crate nào đọc được. Cơ chế giữ HAT v2 vẫn tự hỏi bo mạch như trước.
+
+- **HAT.** Theo câu trả lời của bo mạch (chân mà cơ chế giữ đọc, chỉ đọc đầu
+  vào). Nếu bo mạch không trả lời rõ hoặc không có chip GPIO, lấy dòng `HAT=`
+  cuối cùng trong `/var/lib/lamp-test/factory.env`. Không nguồn nào trả lời
+  thì là `unknown`, không bao giờ đoán v1.
+- **Thân đèn.** Xác định theo cánh tay, chỉ từ `factory.env`: từ đầu tiên của
+  dòng `ARM=` cuối cùng, `v1` hoặc `v2`. Nếu không, xét dải quay của servo gật
+  đầu trong dòng `SERVO_CAL=` cuối cùng (`5:offset/thấp-cao`), theo ngưỡng của
+  bộ kiểm tra nhà máy: `v2` khi đầu thấp từ 600 đến 999 và đầu cao dưới 2650,
+  `v1` khi đầu thấp trên 1100 và đầu cao từ 2651 đến 3299. Còn lại là
+  `unknown`.
+- **Card âm thanh.** Mọi card dưới đây mà ALSA liệt kê trong `/proc/asound`,
+  theo đúng thứ tự này, không suy ra từ HAT: `c-media` (`device_cmedia`),
+  `respeaker-lite` (`Lite`), `basic-dac` (`lamp_dac`), `usb-mic`
+  (`device_micro2`). Card được nhận ra theo mã ALSA đó, hoặc theo mã USB
+  (`/proc/asound/card<N>/usbid`): `0d8c:0014`, `2886:0019`, `001f:0b23` và
+  `4c4a:4155` theo cùng thứ tự, và chỉ nêu một lần. `[]` là đọc được danh sách
+  nhưng không có card nào trong số đó; không có trường `sound_cards` là không
+  đọc được danh sách. Card khác không được nêu tên. Danh sách được đọc mỗi lần
+  tạo trạng thái, vì card USB có thể xuất hiện muộn hoặc rớt ra, nên thay đổi
+  đi cùng trạng thái kế tiếp và không làm gửi thêm.
+
+lamp-update hỏi bo mạch một lần mỗi khi khởi động; chỉ khi chưa rõ mới hỏi lại
+lúc bắt đầu một đợt cập nhật. Tệp ghi của nhà máy được đọc cùng những lúc đó,
+không đọc lại mỗi lần phát trạng thái. Tệp phải là tệp thường, tối đa 64 KiB,
+không đi qua liên kết, và chỉ các giá trị cố định trên được gửi ra. Bản
+lamp-update chưa gửi `hardware` thì cả hai câu trả lời đều không có trường này.

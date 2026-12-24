@@ -678,6 +678,7 @@ mod tests {
                 pai_ipc::monotonic_us(),
                 &pai_msgs::UpdateStatus {
                     updater: None,
+                    hardware: None,
                     running: Some(pai_msgs::UpdateBuild {
                         sequence: 813,
                         commit: "9f00aa11bb22cc33dd44".into(),
