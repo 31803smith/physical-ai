@@ -3700,3 +3700,131 @@ fn a_line_over_the_story(h: &mut Harness, blocks: usize) -> bool {
     }
     false
 }
+
+/// What the speech-to-text writes of everything heard over the lamp, as the
+/// kept answer's stop listener hears it (`heard-always`): `said`, once it
+/// is asked for at a pause after speech. How many blocks it was sent.
+struct KeptAnswerEars {
+    said: &'static str,
+    flushed: bool,
+    heard: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl crate::stop_words::Ears for KeptAnswerEars {
+    fn ready(&mut self) {}
+    fn hear(&mut self, _: u64, _: &[i16]) {
+        self.heard
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    fn finalize(&mut self) {}
+    fn flush(&mut self) {
+        self.flushed = true;
+    }
+    fn words(&mut self) -> Option<String> {
+        std::mem::take(&mut self.flushed).then(|| self.said.to_owned())
+    }
+    fn forget(&mut self) {}
+    fn rest(&mut self) {}
+}
+
+/// An answer to turn 7 kept in a busy room, first heard at 10 s, the lamp
+/// sounding for 8 s, with `said` spoken over it `after_us` into the window
+/// for 0.4 s, through the session loop's own [`hear_kept_stop`] and
+/// [`kept_stop_listens`]: how far into the window the stop listener
+/// stopped it, if it did, and how many blocks it sent to the
+/// speech-to-text.
+fn said_over_a_kept_answer(said: &'static str, after_us: u64) -> (Option<u64>, usize) {
+    let heard = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut words = crate::stop_words::StopWords::always(Box::new(KeptAnswerEars {
+        said,
+        flushed: false,
+        heard: std::sync::Arc::clone(&heard),
+    }));
+    let since = 10_000_000;
+    let mut stopped = None;
+    for block in 0..800 {
+        let into = block * 10_000;
+        let speech = (after_us..after_us + 400_000).contains(&into);
+        hear_kept_stop(
+            &mut words,
+            kept_stop_listens(Some(7), Some((7, since)), since + into),
+            true,
+            if speech { 0.9 } else { 0.1 },
+            since + into,
+            &[0; 160],
+        );
+        if words.spoken_stop() && stopped.is_none() {
+            stopped = Some(into);
+        }
+    }
+    (stopped, heard.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// The PM's audit on #10529: in the first 4 s of an answer kept in a busy
+/// room the detector hears nothing, so a stop said by the person who asked
+/// was not heard. Its own listener hears it there and stops the answer, at
+/// the pause after it; one said as the window ends still does, by the
+/// words that come back after it.
+#[test]
+fn a_stop_said_over_the_start_of_an_answer_kept_in_a_busy_room_stops_it() {
+    let (stopped, _) = said_over_a_kept_answer("Stop.", 1_000_000);
+    let stopped = stopped.expect("a stop in the window stops the answer");
+    assert!(
+        (1_400_000..KEEP_ANSWER_US).contains(&stopped),
+        "stopped at {stopped} µs"
+    );
+    for said in ["Stop, stop!", "Lamp, stop.", "That's enough."] {
+        let (stopped, _) = said_over_a_kept_answer(said, 1_000_000);
+        assert!(stopped.is_some(), "{said:?} stops the answer");
+    }
+    let (stopped, _) = said_over_a_kept_answer("Stop.", 3_800_000);
+    assert!(
+        stopped.is_some_and(|at| at < KEEP_ANSWER_US + KEPT_STOP_TAIL_US),
+        "a stop as the window ends: {stopped:?}"
+    );
+}
+
+/// Talk over the start of an answer kept in a busy room is heard by the
+/// stop listener, and stops nothing, a stop word inside a longer line
+/// among it (#4868). Past the window and its tail nothing more is sent,
+/// and a stop said there is left to the duplex rule, which hears again.
+#[test]
+fn talk_over_the_start_of_an_answer_kept_in_a_busy_room_does_not_stop_it() {
+    for said in [
+        "So I told her the meeting moved to Thursday.",
+        "Don't stop now, we were just getting to the good part.",
+    ] {
+        let (stopped, heard) = said_over_a_kept_answer(said, 1_000_000);
+        assert_eq!(stopped, None, "{said:?}");
+        assert!(heard > 0, "{said:?} was listened to");
+    }
+    let (stopped, heard) = said_over_a_kept_answer("Stop.", 6_000_000);
+    assert_eq!(stopped, None);
+    assert_eq!(
+        heard as u64,
+        (KEEP_ANSWER_US + KEPT_STOP_TAIL_US) / 10_000,
+        "only the window and its tail are sent"
+    );
+}
+
+/// The kept answer's stop listener hears only the answer kept, in its
+/// window and the tail after it.
+#[test]
+fn the_kept_answers_stop_listener_hears_only_its_window() {
+    let since = 10;
+    let kept = Some((7, since));
+    assert!(kept_stop_listens(Some(7), kept, since));
+    assert!(kept_stop_listens(
+        Some(7),
+        kept,
+        since + KEEP_ANSWER_US + KEPT_STOP_TAIL_US - 1
+    ));
+    assert!(!kept_stop_listens(
+        Some(7),
+        kept,
+        since + KEEP_ANSWER_US + KEPT_STOP_TAIL_US
+    ));
+    assert!(!kept_stop_listens(Some(8), kept, since));
+    assert!(!kept_stop_listens(None, kept, since));
+    assert!(!kept_stop_listens(Some(7), None, since));
+}
