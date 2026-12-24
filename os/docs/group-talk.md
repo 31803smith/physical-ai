@@ -93,29 +93,8 @@ remembered, and for the first four seconds that the lamp is heard answering
 it, what the microphone hears is not scored as speech: nothing over the
 lamp's voice stops it and nothing starts a new turn. The service records
 `answer_kept` once for the turn. Most answers are shorter than four
-seconds; a story can be stopped once they have passed.
-
-A short stop said in those four seconds still stops it (#10529). Before,
-the person who asked could not stop it there either, as the PM's audit of
-the voice's rules found. Now a listener of its own
-(`kept_answer_stop_words`) sends what the microphone takes in the window,
-and 1.5 s after it (`KEPT_STOP_TAIL_US`), to the second voice's
-speech-to-text, as `PAI_STOP_WORDS=heard-always` did (#828).
-- A short stop over the lamp's voice ("Stop.", "Stop, stop!", "Lamp,
-  stop.", "That's enough.") stops the answer as the hand does, and the
-  service records `kept_answer_stopped`.
-- Other talk, a stop word inside a longer line among it, stops nothing,
-  and the detector still hears nothing in the window.
-- The stream opens as the window begins and rests after it: at most 5.5 s
-  of speech-to-text, for an answer kept in a busy room.
-- With no network it hears nothing, as every spoken stop does today.
-- Tested by `a_stop_said_over_the_start_of_an_answer_kept_in_a_busy_room_stops_it`,
-  `talk_over_the_start_of_an_answer_kept_in_a_busy_room_does_not_stop_it` and
-  `the_kept_answers_stop_listener_hears_only_its_window`, through the session
-  loop's own `hear_kept_stop` with a written speech-to-text. On a lamp, a
-  short stop said over the answer is heard through the canceller's output,
-  which took a quiet "Stop." out with the lamp's echo on lamp-4ace (#1047):
-  said as a person says it, loud and repeated, it is not yet measured there.
+seconds; a story can be stopped once they have passed. The cost is that the
+person who asked cannot stop it in those four seconds either.
 
 **Speech before an answer starts**
 

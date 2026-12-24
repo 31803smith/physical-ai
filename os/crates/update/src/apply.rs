@@ -755,6 +755,8 @@ pub fn run(
                 for line in crate::migration::settings_links::forward(root) {
                     say(&line);
                 }
+                amp_drop_in(root, &mut guarded, say);
+                low_stand(root, &mut guarded, say);
             }
             Ok(())
         }
@@ -762,12 +764,131 @@ pub fn run(
     }
 }
 
+/// A body v2 lamp the factory tested, still on the v1 stand, gets the low
+/// stand in its `lamp.env` and pai-body restarts on it (#12860,
+/// `body_v2::give_low_stand`). Only once no return can run; a failure is
+/// only said, and the next round tries again.
+fn low_stand(
+    root: &Path,
+    command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
+    say: &mut dyn FnMut(&str),
+) {
+    use crate::migration::host::body_v2;
+    let pending = match body_v2::give_low_stand(root) {
+        Ok(None) => return,
+        Ok(Some(pending)) => pending,
+        Err(why) => return say(&format!("lamp body v2: the low stand not written: {why}")),
+    };
+    // A pending one from a round cut off: the body has started on it since
+    // (that boot), so one read of its journal is enough.
+    let looks = if pending.new {
+        say(&format!(
+            "lamp body v2: the low stand and --body v2 written into {}, the old kept as {}",
+            body_v2::NEW_ENV,
+            body_v2::BEFORE_LOW_STAND
+        ));
+        if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
+            say(&format!("systemctl try-restart pai-body.service: {why}"));
+        }
+        LOW_STAND_LOOKS
+    } else {
+        1
+    };
+    let since = format!("@{}", pending.since);
+    // The body refuses, at its start, a stand its pitch servo's stored
+    // limits do not hold (`stand_floor`'s "stand pitch ... is" lines, in its
+    // exit report). `journalctl -g` exits 0 on a match and 1 on none
+    // (systemd 252, the image's, read on lamp-bde1 and lamp-361f).
+    let refused = (0..looks).any(|_| {
+        std::thread::sleep(LOW_STAND_LOOK_EVERY);
+        command(&[
+            "journalctl",
+            "-u",
+            "pai-body.service",
+            "--since",
+            &since,
+            "-o",
+            "cat",
+            "-q",
+            "-g",
+            "stand pitch [0-9]+ is (under the head|outside its head pitch servo)",
+        ])
+        .is_ok()
+    });
+    if let Err(why) = body_v2::settle(root, refused, &pending.was) {
+        return say(&format!(
+            "lamp body v2: the low stand's start not settled: {why}"
+        ));
+    }
+    if refused {
+        say(&format!(
+            "lamp body v2: pai-body refused the low stand; {} put back, never lowered again ({})",
+            body_v2::NEW_ENV,
+            body_v2::LOW_STAND_REFUSED
+        ));
+        if let Err(why) = command(&["systemctl", "try-restart", "pai-body.service"]) {
+            say(&format!("systemctl try-restart pai-body.service: {why}"));
+        }
+    }
+}
+
+/// How long [`low_stand`] reads pai-body's journal for a refused stand, well
+/// inside lamp-update-apply's 60 s: the body checks its stand at its start.
+#[cfg(not(test))]
+const LOW_STAND_LOOK_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+#[cfg(test)]
+const LOW_STAND_LOOK_EVERY: std::time::Duration = std::time::Duration::ZERO;
+const LOW_STAND_LOOKS: usize = 8;
+
 /// `systemd-tmpfiles --create` of the product's tmpfiles.
 fn tmpfiles(
     renamed: bool,
     command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
 ) -> Result<(), String> {
     command(&["systemd-tmpfiles", "--create", tmp_path(renamed)])
+}
+
+const AMP_DROP_IN: &str = "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf";
+
+/// A HAT v2 lamp already renamed had `lamp-amp-auto`'s `zz-hatv2.conf`
+/// parked as `.before-pai` (hw-first c8019834658): copied back when the live
+/// file is gone and the backup is a plain 0644 file owned as the root is, the backup
+/// kept. Only after no return can run: a return gives `.before-pai` files
+/// back by digest. A failure is only said.
+fn amp_drop_in(
+    root: &Path,
+    command: &mut dyn FnMut(&[&str]) -> Result<(), String>,
+    say: &mut dyn FnMut(&str),
+) {
+    use std::os::unix::fs::MetadataExt;
+    let live = on_root(root, AMP_DROP_IN);
+    let parked = on_root(root, &format!("{AMP_DROP_IN}.before-pai"));
+    if fs::symlink_metadata(&live).is_ok() {
+        return;
+    }
+    let plain = fs::symlink_metadata(&parked).is_ok_and(|m| {
+        m.is_file()
+            && m.mode() & 0o7777 == 0o644
+            && fs::symlink_metadata(root).is_ok_and(|r| r.uid() == m.uid())
+    });
+    if !plain {
+        return;
+    }
+    let result = fs::read(&parked)
+        .and_then(|bytes| write_whole(&live, &bytes, 0o644))
+        .map_err(|e| format!("{AMP_DROP_IN}: {e}"));
+    if let Err(why) = result {
+        say(&why);
+        return;
+    }
+    for parts in [
+        &["systemctl", "daemon-reload"][..],
+        &["systemctl", "try-restart", "lamp-amp-auto.service"][..],
+    ] {
+        if let Err(why) = command(parts) {
+            say(&format!("{}: {why}", parts.join(" ")));
+        }
+    }
 }
 
 /// What the image's files written or put back need: each command run, one
@@ -1225,7 +1346,84 @@ fn put(root: &Path, path: &str, bytes: &[u8], mode: u32) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The body's refusal of the low stand in its journal puts lamp.env
+    /// back; with none the low stand stays (#12860, Reviewer-lead P2).
+    #[test]
+    fn a_low_stand_the_body_refuses_is_put_back() {
+        use crate::migration::host::body_v2::{self, tests as v2};
+        for refused in [true, false] {
+            let before = v2::lamp_env_with(v2::POSES_V1_BDE1);
+            let (_tmp, root) = v2::low_root(Some(v2::FACTORY_V2), Some(&before));
+            let mut ran = Vec::new();
+            let mut command = |parts: &[&str]| {
+                ran.push(parts[0].to_owned());
+                if parts[0] == "journalctl" && !refused {
+                    Err("no entries".to_owned())
+                } else {
+                    Ok(())
+                }
+            };
+            low_stand(&root, &mut command, &mut |_| {});
+            let live = std::fs::read_to_string(root.join(&body_v2::NEW_ENV[1..])).unwrap();
+            assert_eq!(live == before, refused);
+            assert_eq!(
+                root.join(&body_v2::LOW_STAND_REFUSED[1..]).is_file(),
+                refused
+            );
+            let restarts = ran.iter().filter(|c| *c == "systemctl").count();
+            assert_eq!(restarts, if refused { 2 } else { 1 });
+            assert!(!root.join(&body_v2::LOW_STAND_PENDING[1..]).exists());
+        }
+    }
     use ring::{rand::SystemRandom, signature::Ed25519KeyPair, signature::KeyPair};
+
+    #[test]
+    fn amp_drop_in_is_copied_back_once_and_only_when_safe() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let live = on_root(root, AMP_DROP_IN);
+        let parked = on_root(root, &format!("{AMP_DROP_IN}.before-pai"));
+        fs::create_dir_all(live.parent().unwrap()).unwrap();
+        let run = |ran: &mut Vec<String>| {
+            amp_drop_in(
+                root,
+                &mut |p: &[&str]| {
+                    ran.push(p.join(" "));
+                    Ok(())
+                },
+                &mut |_| {},
+            )
+        };
+        let mut ran = vec![];
+        run(&mut ran); // no backup
+        assert!(ran.is_empty() && !live.exists());
+        fs::write(&parked, "[Service]\nEnvironment=X=1\n").unwrap();
+        fs::set_permissions(&parked, fs::Permissions::from_mode(0o600)).unwrap();
+        run(&mut ran); // odd mode
+        assert!(ran.is_empty() && !live.exists());
+        fs::set_permissions(&parked, fs::Permissions::from_mode(0o644)).unwrap();
+        run(&mut ran);
+        assert_eq!(fs::read(&live).unwrap(), fs::read(&parked).unwrap());
+        assert_eq!(
+            fs::metadata(&live).unwrap().permissions().mode() & 0o7777,
+            0o644
+        );
+        assert!(parked.exists());
+        assert_eq!(
+            ran,
+            [
+                "systemctl daemon-reload",
+                "systemctl try-restart lamp-amp-auto.service"
+            ]
+        );
+        run(&mut ran); // live there: nothing more
+        assert_eq!(ran.len(), 2);
+        fs::write(&live, "mine").unwrap();
+        run(&mut ran);
+        assert_eq!(fs::read_to_string(&live).unwrap(), "mine");
+    }
 
     const EXPRESSION: &str = "/etc/lampOS/expression/expression.json";
     const CONTROLS: &str = "/etc/lampOS/controls/controls.json";

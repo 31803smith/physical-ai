@@ -2128,6 +2128,7 @@ fn run(arguments: Arguments) -> Result<bool, Box<dyn std::error::Error>> {
         // holding) (the reviewer-lead's P1 on #8983).
         own_ranges: app_reach_on,
         rest_lets_go: arguments.body_v2,
+        arm_support: arguments.body_v2,
         // #7513's switch-on: the wide reach only behind the map's guard, and only for the joints it holds.
         app_reach: app_reach_on,
         strain_guard: Some(pai_body::body::StrainGuard {

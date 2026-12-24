@@ -60,6 +60,11 @@ fn sound_cards(root: &Path) -> Option<Vec<SoundCard>> {
     Some(present.map(|(_, _, card)| card).collect())
 }
 
+/// Whether the lamp under `root` has `card` now, by its ALSA id or its USB id.
+pub(crate) fn has_sound_card(root: &Path, card: SoundCard) -> bool {
+    sound_cards(root).is_some_and(|cards| cards.contains(&card))
+}
+
 /// The `vvvv:pppp` of a USB card's `usbid` file; none for a card without
 /// one, or one that reads otherwise. Read no further than a few dozen bytes.
 fn usb_id(file: &Path) -> Option<String> {
