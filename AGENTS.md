@@ -70,6 +70,22 @@ links to its setup instructions and first programs.
    around for my keys"). When a design passes its tests but would look odd,
    awkward, or robotic to someone in the room, it is not done.
 
+9. **No hard-coded rule to fix a fault** - Read [the design rules](os/docs/design-rules.md)
+   before writing code; they bind every agent, whatever tool it runs in. When the
+   robot does the wrong thing, never add a timer, cap, cooldown, threshold, word
+   list, special case or prompt prohibition that decides behavior. Fix it with a
+   fact the model was missing, an action it could not ask for, or a line missing
+   from the contract between programs; if none fits, stop and take the design
+   question to the PM. Hardware safety, signal processing, the named reflexes and
+   plumbing are the rules that stay.
+
+10. **Architecture first, programs after** - Programs are small, have one job and
+    talk only over named bus topics, services and actions. Senses and actors
+    decide nothing; a short list of reflexes and the brain decide. A judgment is
+    made in one place. Get the contract between programs right before changing a
+    program's inside, and say in every pull request which rules it adds, or
+    "adds no rule".
+
 ## Working Style
 
 - The user reviews and commits by hand. Do not create commits unless explicitly
