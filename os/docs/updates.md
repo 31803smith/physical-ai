@@ -5717,7 +5717,7 @@ read as the kit reads it, from `/proc/asound`'s cards
 - **The ReSpeaker Lite** (card `Lite`): a lamp with no
   `/etc/autonomous/hardware-profile` is given `pro-respeaker-lite`, as the
   kit gives it, so the new OS writes ReSpeaker's image files.
-- **The Basic variant** (the kit's DAC, card `lamp_dac`): no profile, as the
+- **The Basic variant** (its DAC, USB ID `001f:0b23`, whatever its card is named: the kit's `lamp_dac`, an early kit's `Audio`, or the maker's own name on a lamp without the kit; never an unknown card): no profile, as the
   kit writes none. It has no image variant yet, so the lamp stays `standard`
   and its kit-written `asound.conf` stays its own.
 - **Neither:** the lamp keeps its product, "early HAT v2 lamp with neither
