@@ -378,6 +378,7 @@ mod tests {
                 sequence: Some(813),
                 at_unix_ms: at,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: started,
             }),
             harness: None,

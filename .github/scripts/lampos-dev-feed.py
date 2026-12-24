@@ -70,7 +70,7 @@ def newest(public):
             and G["published"](run["id"], run), "not a successful main ARM64 push")
     require(m["channel"] == "lamp-voice"
             and m["files_url"] == f"https://github.com/{REPO}/releases/download/{tag}/"
-            and m["min_updater"] == 18 and m["rollout_bps"] == 1000
+            and m["min_updater"] == 19 and m["rollout_bps"] == 1000
             and any(f["name"] == "lamp-update" for f in m["files"]), "wrong signed build policy")
     return seq, hashlib.sha256(envelope).hexdigest()
 

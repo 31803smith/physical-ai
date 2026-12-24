@@ -39,7 +39,7 @@ class Feed(unittest.TestCase):
         tag, commit = f"lampos-lamp-voice-{seq}", f"{seq:040x}"
         raw = json.dumps(dict(channel="lamp-voice", sequence=seq, commit=commit,
                               files_url=f"https://github.com/{F.REPO}/releases/download/{tag}/",
-                              min_updater=18, rollout_bps=1000, files=[{"name": "lamp-update"}],
+                              min_updater=19, rollout_bps=1000, files=[{"name": "lamp-update"}],
                               units=[{}], settings=[{}])).encode()
         self.envelope = F.R["encoded"](dict(format="lampos-update/1",
             key=hashlib.sha256(self.public).hexdigest()[:16], manifest=base64.b64encode(raw).decode(),

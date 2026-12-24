@@ -232,6 +232,8 @@ pub struct Alert {
     /// A fixed reason code from lamp-update, if it said one.
     pub code: Option<&'static str>,
     pub cause: Option<pai_msgs::UpdateCause>,
+    /// What stopped the round, one of [`UpdateResult::DETAILS`].
+    pub detail: Option<&'static str>,
     /// Whole seconds the round took, if lamp-update said when it began.
     pub took_s: Option<u64>,
     /// When the stage was seen, wall seconds.
@@ -254,6 +256,9 @@ impl Alert {
         }
         if let Some(cause) = self.cause {
             text.push_str(&format!("\ncause: {}", cause.name()));
+        }
+        if let Some(detail) = self.detail {
+            text.push_str(&format!("\ndetail: {detail}"));
         }
         if let Some(took) = self.took_s {
             text.push_str(&format!("\ntook: {took} s"));
@@ -445,6 +450,12 @@ impl Watcher {
                         to: result.sequence,
                         code,
                         cause,
+                        // Only a name this build knows is told.
+                        detail: result.detail.as_deref().and_then(|detail| {
+                            UpdateResult::DETAILS
+                                .into_iter()
+                                .find(|name| *name == detail)
+                        }),
                         took_s: extras
                             .started_at_unix_ms
                             .and_then(|began| result.at_unix_ms.checked_sub(began))
@@ -474,6 +485,7 @@ impl Watcher {
                         to: None,
                         code: None,
                         cause: None,
+                        detail: None,
                         took_s: None,
                         at_s: now_ms / 1000,
                     });
@@ -667,6 +679,7 @@ mod tests {
                 sequence,
                 at_unix_ms,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: None,
             }),
             harness: None,
@@ -786,6 +799,28 @@ mod tests {
         assert_eq!(tell(3_000, UpdateCause::Other).len(), 1);
     }
 
+    /// What refused a round is told beside its cause, only by a name this
+    /// build knows.
+    #[test]
+    fn a_refusal_tells_the_check_that_stopped_it() {
+        let mut watcher = Watcher::new(None);
+        watcher.observe(&status("idle", 20876, None), &none(), T0);
+        let mut tell = |n, detail: &str| {
+            let mut current = status("idle", 20876, Some(("refused", Some(21161 + n), T0 + n)));
+            let end = current.last.as_mut().unwrap();
+            end.cause = Some(pai_msgs::UpdateCause::Other);
+            end.detail = Some(detail.into());
+            watcher.observe(&current, &none(), T0 + n)[0].message()
+        };
+        assert!(tell(1, "disk_full").contains("cause: other\ndetail: disk_full"));
+        assert!(!tell(2, "/etc/x").contains("detail"));
+        // The build told is the one the end names, as it is.
+        let mut held = status("idle", 20540, Some(("refused", Some(21233), T0 + 3)));
+        held.last.as_mut().unwrap().detail = Some("part_unwell".into());
+        let told = watcher.observe(&held, &none(), T0 + 3)[0].message();
+        assert!(told.contains("to: 21233\ndetail: part_unwell"), "{told}");
+    }
+
     #[test]
     fn each_stage_has_its_message_from_the_fixed_template() {
         let alert = |stage, from: Option<&str>, to, code, took_s| Alert {
@@ -794,6 +829,7 @@ mod tests {
             to,
             code,
             cause: None,
+            detail: None,
             took_s,
             at_s: 5,
         };
@@ -880,6 +916,7 @@ mod tests {
                 to: None,
                 code: read.reason,
                 cause: None,
+                detail: None,
                 took_s: None,
                 at_s: 1,
             };
@@ -1493,6 +1530,7 @@ mod tests {
                 sequence,
                 at_unix_ms,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: None,
             }),
             harness: None,

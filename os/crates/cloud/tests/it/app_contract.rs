@@ -764,6 +764,7 @@ fn the_software_update_is_answered_from_lamp_updates_status() {
                 sequence: Some(3309),
                 at_unix_ms: 1_760_950_000_000,
                 reason: None,
+                detail: None,
                 started_at_unix_ms: None,
             }),
             harness: None,

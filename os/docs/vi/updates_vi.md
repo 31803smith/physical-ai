@@ -545,9 +545,49 @@ không mang theo. Gateway đang bật mà thiếu các điểm vào của tác n
 không chạy trên hệ điều hành cũ: nó được mang theo, ghi nhật ký, và vòng cập
 nhật đầu tiên của hệ điều hành mới cài những gì tác nhân cần.
 
+## Vì sao một lượt cập nhật bị từ chối
+
+`last.detail` trong `update/status` (và `update.status` của ứng dụng, cùng
+dòng `detail:` trong cảnh báo cập nhật) là một tên cố định cho điều đã dừng
+lượt cập nhật hoặc hoãn việc chuyển từ cách bố trí sản phẩm cũ. Nội dung lý
+do vẫn chỉ nằm trong nhật ký. Tên được đọc từ dòng nhật ký đó
+(`crates/update/src/refusal.rs`, nơi liệt kê lời của từng tên), nên khi đổi
+một dòng nhật ký phải sửa cả dòng tương ứng ở đó. Chỉ lượt bị từ chối, không
+đọc được kênh hoặc không có lúc yên lặng mới có tên; dòng chưa có tên riêng là
+`other`. Bước lên bản 21233 bị trả về vì một thành phần không khỏe được báo
+là `part_unwell` của bản 21233, dù kênh đang đưa bản mới hơn.
+`lamp-update` cũ không gửi trường này, và bản đọc cũ bỏ qua nó.
+
+| `detail` | Điều đã dừng lượt cập nhật |
+|---|---|
+| `local_override` | có tệp ghi đè tại chỗ trên một unit đi kèm (`head touch mode has a local override …`) |
+| `needs_migration` | lần đổi tên sản phẩm đầu tiên cần tác vụ chuyển đổi, hoặc một tác vụ thủ công đã duyệt |
+| `updater_too_old` | bản dựng cần trình cập nhật mới hơn |
+| `hatv2_hold` | bo mạch HAT v2 được giữ ở sản phẩm hiện tại |
+| `rollout_no_grant`, `rollout_wave`, `rollout_refused` | không đọc được quyền cập nhật có chữ ký; chưa tới đợt của đèn; quyền không cho đèn hoặc bản phát hành này |
+| `feed_unreachable`, `file_missing` | không đọc được kênh; kênh không có tệp đó |
+| `checksum_mismatch`, `manifest_rejected` | tệp khác mã SHA-256; bản kê có chữ ký không được chấp nhận |
+| `wrong_channel`, `older_build` | bản dựng của kênh khác, hoặc cũ hơn bản đang chạy |
+| `build_put_back`, `retry_spent` | bản dựng từng bị trả về trên đèn này; lượt thử lại khi khởi động đã dùng |
+| `own_switch_unconfirmed` | lần tự chuyển của `lamp-update` chưa được xác nhận |
+| `migration_held`, `migration_running`, `migration_fenced`, `migration_unavailable`, `migration_blocked`, `recovery_pending`, `recovery_not_ready` | trạng thái của việc chuyển đổi sản phẩm hoặc khôi phục |
+| `product_layout`, `unsupported_product`, `not_rename_build` | sản phẩm đã cài và bản dựng không khớp |
+| `head_pins`, `settings_writer`, `unit_start_mismatch`, `skills_incompatible` | chân cảm ứng đầu, trình ghi cài đặt, unit hoặc kỹ năng của bản dựng |
+| `disk_full`, `part_unwell` | không đủ chỗ trống; một thành phần không khỏe |
+| `auto_update_off`, `setup_walk`, `reset_hold`, `no_quiet_moment`, `updater_busy` | tự cập nhật đang tắt; đang thiết lập; đang đặt lại hoặc vừa khởi động; không có lúc yên lặng; một `lamp-update` khác đang chạy |
+| `stepup_refused`, `stepup_failed` | bước lên bản 21233 từng bị từ chối, hoặc không hoàn tất |
+| `updater_not_confirmed`, `updater_not_current` | trình cập nhật phải chuyển sản phẩm chưa được xác nhận, hoặc không phải bản đang chạy |
+| `models_off` | mô hình của bản dựng khác và công tắc mô hình đang tắt |
+| `other` | mọi trường hợp khác |
+
+**Cấp 19** (`rollout::LEVEL`) là trình cập nhật đầu tiên gửi `detail`. Mọi
+bản dựng đổi tên đều yêu cầu cấp này, nên đèn ở cấp 17 hoặc 18 nhận trình cập
+nhật mới trước, không cần quyền, kể cả khi việc chuyển sản phẩm vẫn bị từ
+chối, rồi báo lý do.
+
 ## Cập nhật theo từng đợt có chữ ký
 
-Sản phẩm đổi tên yêu cầu trình cập nhật cấp 18 (`rollout::LEVEL`), tệp
+Sản phẩm đổi tên yêu cầu trình cập nhật cấp 19 (`rollout::LEVEL`), tệp
 `lamp-update` và `rollout_bps=1000` trong bản kê có chữ ký. **Cấp 18 từ
 R12e** (#12192): trình cập nhật của 23970 ở cấp 17, và bản #12550 sửa cũng ở
 cấp 17, nên đèn đã chạy cấp 17 của 23970 không bao giờ nhận bản sửa trước khi
@@ -555,7 +595,8 @@ chuyển sản phẩm. Bản dựng yêu cầu 18 khiến đèn đó coi mình q
 hết chuyển sang `lamp-update` mà bản dựng mang theo, không cần quyền, như
 đèn cấp 15 và 16 đã làm. Mức tối thiểu mà một bản phát hành theo đợt được
 yêu cầu vẫn là 17 (`rollout::ROLLOUT_LEVEL`, `check_policy`), nên trình cập
-nhật cấp 18 vẫn đọc được bản phát hành yêu cầu 17. Bản cũ có thể nhận riêng trình
+nhật cấp 19 vẫn đọc được bản phát hành yêu cầu 17. **Cấp 19** thêm `detail`
+vào `update/status` (mục dưới). Bản cũ có thể nhận riêng trình
 cập nhật. Bước kiểm tra chỉ đọc có thể xác nhận nó trước khi mở đợt cập nhật.
 Quyền cài sản phẩm nằm trong `lampos-rollout.json` có chữ ký riêng cho hai
 mã băm của cùng bản phát hành trên hai nguồn. Thiếu quyền, hết hạn, tạm dừng,
@@ -652,7 +693,7 @@ trên `main` **sau** khi đưa bản dựng lên Stable và sau khi CDN sao ché
 Quyền gắn với mã băm của cả hai bản kê, và đèn giữ quyền đầu tiên nó đọc cho
 một bản dựng: nó từ chối quyền sau mang mã băm khác. Quyền ký trước khi bản kê
 trên CDN tồn tại sẽ chặn mọi đèn đã đọc nó. Giữa lúc đưa lên Stable và lúc có
-quyền, đèn chỉ nhận trình cập nhật cấp 18 và chờ.
+quyền, đèn chỉ nhận trình cập nhật cấp 19 và chờ.
 
 Nhập số bản dựng, tỷ lệ (`1000` cho đợt đầu, `10000` cho mọi đèn, `0` để tạm
 dừng), SHA-256 của toàn bộ `lampos-manifest.json` trên GitHub Stable và trên
@@ -663,8 +704,8 @@ tỷ lệ 0, và mọi đèn nhận phiên bản sau thay cho quyền đang gi�
 tác vụ kiểm tra:
 
 - bản kê trên GitHub Stable giống từng byte bản kê của chính bản dựng cố định
-  (`lampos-lamp-voice-<seq>`), và mang cấp 18, `lamp-update` và 1.000 điểm cơ bản
-  (bốn tập lệnh cấp quyền kiểm tra đúng 18 từ R12e: bản dựng trước lần nâng
+  (`lampos-lamp-voice-<seq>`), và mang cấp 19, `lamp-update` và 1.000 điểm cơ bản
+  (bốn tập lệnh cấp quyền kiểm tra đúng 19: bản dựng trước lần nâng
   cấp không còn được cấp quyền hay đưa lên nữa);
 - bản kê trên CDN xác minh được bằng cùng khóa và là bản sao của nó: cùng nội
   dung, chỉ khác địa chỉ tệp và mô hình, với tệp nằm dưới
@@ -1530,7 +1571,7 @@ gắn lại đĩa bản phát hành có chữ ký và tạo lại dấu hiệu m
   hai nhóm tên, kiểm tra dữ liệu gốc, bản sao và tài khoản rồi khôi phục
   dịch vụ, danh tính, quy tắc khởi động và bản ghi phiên bản cũ. Dữ liệu
   thay đổi sẽ chặn khôi phục. Khởi động lại để thử bản cũ. Trình cập nhật
-  vẫn ở mức của nó (18). Không cho phép tự hạ cấp hay đặt lại máy. Chương trình
+  vẫn ở mức của nó (19). Không cho phép tự hạ cấp hay đặt lại máy. Chương trình
   và cấu hình không hoạt động có thể còn trên đĩa máy thử.
 
 Khi bắt đầu từ bản cũ hơn, lưu bằng chứng bản có chữ ký, mức trình cập nhật,

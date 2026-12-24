@@ -81,7 +81,7 @@ def envelopes(seq, inputs, public, work):
             "GitHub stable is not the pinned build's own envelope")
     m = S["verified"](json.loads(github), public)
     require(m["sequence"] == seq and m["files_url"] in M.release_urls(seq)
-            and m["min_updater"] == 18 and m["rollout_bps"] == 1000
+            and m["min_updater"] == 19 and m["rollout_bps"] == 1000
             and any(f["name"] == "lamp-update" for f in m["files"]), "wrong signed build policy")
     cdn = cdn_read(f"{CDN_FOLDER}/{MANIFEST}", work)
     require(cdn is not None, "the CDN has no stable envelope: mirror the promotion first")

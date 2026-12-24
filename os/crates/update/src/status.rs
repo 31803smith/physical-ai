@@ -111,6 +111,7 @@ pub fn result(outcome: &Outcome, at_unix_ms: u64) -> UpdateResult {
         sequence: outcome.sequence(),
         at_unix_ms,
         reason: None,
+        detail: crate::refusal::detail(outcome).map(str::to_owned),
         started_at_unix_ms: None,
     }
 }
@@ -141,6 +142,29 @@ pub fn ended(
         reason: reason.map(str::to_owned),
         started_at_unix_ms: began_unix_ms,
         ..result(outcome, at_unix_ms)
+    }
+}
+
+/// A deferred move whose step up to build 21233 was put back because a part
+/// is unwell, as the records hold it: said as `part_unwell`, about 21233 and
+/// not the build the feed offers. Anything else stays as it was.
+pub fn step_up_held(records: &Path, result: &mut UpdateResult) {
+    if !matches!(
+        result.detail.as_deref(),
+        Some("stepup_failed" | "stepup_refused")
+    ) {
+        return;
+    }
+    let held = Records::new(records.to_owned())
+        .legacy_state()
+        .is_ok_and(|state| {
+            state
+                .refusal(21233)
+                .is_some_and(|refusal| refusal.kind.as_deref() == Some("part_unwell"))
+        });
+    if held {
+        result.detail = Some("part_unwell".into());
+        result.sequence = Some(21233);
     }
 }
 
@@ -560,6 +584,30 @@ mod tests {
             serde_json::from_str::<Older>(&newer).unwrap().outcome,
             "refused"
         );
+    }
+
+    /// A refusal's check is named on `update/status` as a fixed code, read
+    /// back from the log, and absent from what an older lamp-update wrote.
+    #[test]
+    fn a_refusals_detail_round_trips_and_an_older_end_still_parses() {
+        let records = tempfile::tempdir().unwrap();
+        let log = Records::new(records.path().to_owned());
+        let refused = Outcome::Refused("/etc/lampOS/x cannot be read".into());
+        let mut end = ended(&refused, 9_000, Some("switching"), None);
+        assert_eq!(end.detail.as_deref(), Some("other"));
+        end.detail = Some("disk_full".into());
+        let text = serde_json::to_string(&end).unwrap();
+        assert!(text.contains(r#""detail":"disk_full""#), "{text}");
+        assert_eq!(serde_json::from_str::<UpdateResult>(&text).unwrap(), end);
+        let older: UpdateResult =
+            serde_json::from_str(r#"{"outcome":"refused","sequence":1,"at_unix_ms":2}"#).unwrap();
+        assert_eq!(older.detail, None);
+        log.log_result(&end, &refused.kept());
+        assert_eq!(super::last_in_records(records.path()).unwrap(), end);
+        // A name this build does not know is not said again.
+        end.detail = Some("/home/x".into());
+        log.log_result(&end, &refused.kept());
+        assert_eq!(super::last_in_records(records.path()).unwrap().detail, None);
     }
 
     /// The reviewers on #2271: the last result survives a restart (read

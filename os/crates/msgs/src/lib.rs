@@ -2559,6 +2559,12 @@ pub struct UpdateResult {
     /// that ended before its first phase, and for legacy records without a phase.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// For a round that refused, was unreachable or found no quiet moment,
+    /// and a deferred migration, a fixed name for what stopped it, one of
+    /// [`UpdateResult::DETAILS`] (`other` for one with no name of its own):
+    /// never text. None for any other end, and from an older lamp-update.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
     /// When the round began, its `checking`, in Unix milliseconds. None for
     /// one that ended before its first phase (its lock taken), and for one
     /// read back from the records at start.
@@ -2577,6 +2583,54 @@ impl UpdateResult {
         "watching",
         "restoring",
         "models",
+    ];
+
+    /// The names `detail` may be; what each means is in
+    /// `docs/updates.md`, "Why a round was refused".
+    pub const DETAILS: [&str; 43] = [
+        "local_override",
+        "needs_migration",
+        "updater_too_old",
+        "hatv2_hold",
+        "rollout_no_grant",
+        "rollout_wave",
+        "rollout_refused",
+        "feed_unreachable",
+        "file_missing",
+        "checksum_mismatch",
+        "manifest_rejected",
+        "wrong_channel",
+        "older_build",
+        "build_put_back",
+        "retry_spent",
+        "own_switch_unconfirmed",
+        "migration_held",
+        "migration_running",
+        "migration_fenced",
+        "product_layout",
+        "head_pins",
+        "settings_writer",
+        "unit_start_mismatch",
+        "disk_full",
+        "skills_incompatible",
+        "part_unwell",
+        "auto_update_off",
+        "setup_walk",
+        "reset_hold",
+        "no_quiet_moment",
+        "updater_busy",
+        "migration_unavailable",
+        "migration_blocked",
+        "recovery_not_ready",
+        "recovery_pending",
+        "stepup_refused",
+        "stepup_failed",
+        "updater_not_confirmed",
+        "updater_not_current",
+        "not_rename_build",
+        "unsupported_product",
+        "models_off",
+        "other",
     ];
 }
 
