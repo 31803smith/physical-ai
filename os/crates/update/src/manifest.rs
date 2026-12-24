@@ -171,6 +171,9 @@ pub const IMAGE_FILES: &[&str] = &[
     "/etc/systemd/system/respeaker-lite-softvol.service",
     "/etc/systemd/system/logrotate.service.d/zz-lamp-ramlog.conf",
     "/etc/systemd/system/orangepi-ramlog.service.d/zz-lamp-journal-keep.conf",
+    // The HAT v2 part's alone (#12862, `image::PARTS`): the kit's amp unit
+    // reads its gpiod and its cards from it. No variant has it.
+    "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf",
     "/etc/systemd/journald.conf.d/zz-lamp-journal.conf",
     "/etc/udev/rules.d/90-respeaker-lite.rules",
     "/etc/udev/rules.d/91-pulseaudio-hal-ignore.rules",

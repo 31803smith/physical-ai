@@ -1,0 +1,13 @@
+{
+  "about": "Every SHA-256 each hardware part (robots/lamp/overrides/<part>/rootfs, #12862) has shipped at each of its image files, beside the variant's (shipped.json). The factory kit's own bytes are listed too, so a kit file is known as the part's, not the lamp's own. Kept apart from shipped.json, which the rename's replay pins (os/tools/rename_records.py). When a file changes, add its new SHA-256 here; never remove one.",
+  "parts": {
+    "hat-v2": {
+      "/etc/systemd/system/lamp-amp-auto.service.d/zz-hatv2.conf": [
+        "ec0874aab145feecb5e5c8b19224eb3be4ad7a4e0ac35615fbc39a8c4f11981d",
+        "c8c558c6f15cefcddcc4227aa6a61ad84d762d89c663f8b2d452a15df3fa81ae",
+        "e9671459b9d7692c5e41a124f5fd4fe24118f361a15b5e608dc4b66f522df697",
+        "053f1a6a2649bf4aa536d0c179595a116966e2327e6ea9ce3b722c510ed27699"
+      ]
+    }
+  }
+}
