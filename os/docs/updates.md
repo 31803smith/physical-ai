@@ -2126,6 +2126,8 @@ are by the step that says them, with `…` for what changes (`round.rs`'s
 | `the image's files are not written: they cannot be read: …` | the image's files in the build can't be read |
 | `the image's files are not written: /etc/autonomous/hardware-profile names no variant` | the lamp's hardware profile says no variant |
 | `the image's files are not written: /etc/autonomous/hardware-profile cannot be read: …` | the hardware profile can't be read |
+| `this lamp's hardware parts: …` | the build carries a part's files, the image switch is on, and the parts the lamp has (`parts_of`, "The image's own files") differ from the ones recorded: the new list, now recorded in `State.parts` |
+| `the hardware parts are not recorded: …` | the new list could not be saved: the next round reads them again |
 | `kept …: …; the build's is not written` | a setting the lamp changed itself is kept, with why |
 | `the image's files were not written (…): this lamp's lamp-update-back is older than them, so install again` | `lamp-update-apply` didn't record them: an older `back` passes them over |
 | `/etc/pai/setup/reset-plan.json was not written: this lamp's lamp-update-back is older than it, so install again` | the same for the reset plan (#806) |
