@@ -5485,12 +5485,14 @@ A pause is a later grant with share 0, and every lamp takes a later revision
 over the one it holds. Before signing it checks:
 
 - GitHub stable's envelope is byte for byte the pinned build's own
-  (`lampos-lamp-voice-<seq>`), and carries level 20, `lamp-update` and 1,000 bps. A build that asks level 18 or 19 is
-  still signed for when the grant is a pause (share 0) or its build already has
-  a live stable grant: it can be paused, cut, kept and resumed after a pause,
-  but never take a first wave or a gate. The Gate and
-  development-feed grants likewise renew a level-18 or 19 build's grant for the same
-  lamps only, and the bench takes level 20 only;
+  (`lampos-lamp-voice-<seq>`), and carries level 19 or 20, `lamp-update` and 1,000 bps.
+  A build that carries a hardware part's files asks 20, since `lamp-update` refuses
+  one below (`manifest::PARTS_UPDATER`), so a level-19 build carries no parts. A
+  build that asks level 18 is still signed for when the grant is a pause (share 0)
+  or its build already has a live stable grant: it can be paused, cut, kept and
+  resumed after a pause, but never take a first wave or a gate. The Gate and
+  development-feed grants likewise renew a level-18 build's grant for the same
+  lamps only, and the bench takes level 19 or 20 only;
 - the CDN's envelope verifies with the same key and is its mirror: the same
   manifest but for the files and model URLs, with its files under
   `lampos/stable/<seq>/files/`;

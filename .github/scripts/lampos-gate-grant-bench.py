@@ -31,7 +31,7 @@ def issue(build, key_file, public_file, lamp, sequence, commit, digest):
     require(hashlib.sha256(envelope).hexdigest() == digest, "wrong envelope pin")
     m = P["S"]["verified"](json.loads(envelope), public)
     require(m["sequence"] == sequence and m["commit"] == commit and m["files_url"] == URL
-            and m["min_updater"] == 20 and m["rollout_bps"] == 1000, "wrong guest manifest")
+            and m["min_updater"] in (19, 20) and m["rollout_bps"] == 1000, "wrong guest manifest")
     updaters = [f for f in m["files"] if f["name"] == "lamp-update"]
     binary = (build / "lamp-update").read_bytes()
     require(len(updaters) == 1 and binary and len(binary) == updaters[0]["size"]

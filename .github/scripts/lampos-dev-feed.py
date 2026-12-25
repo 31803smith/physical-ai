@@ -100,9 +100,9 @@ def plan(gate_ids, now, public):
             revision = live["revision"] + 1
         else:
             require(live["sequence"] < seq, "live feed grant is for a newer build")
-    # A build that asks updater 18 or 19 keeps the lamps it already admits; a first grant or
-    # one that adds a lamp needs 20.
-    require(level == 20 or renewal, "wrong signed build policy")
+    # A build that asks updater 18 keeps the lamps it already admits; a first grant or one
+    # that adds a lamp needs 19 or 20 (20 when it carries parts).
+    require(level in (19, 20) or renewal, "wrong signed build policy")
     fields = dict(channel="lamp-voice", sequence=seq, github_envelope_sha256=digest,
                   cdn_envelope_sha256=digest, revision=revision, audience="gate", share_bps=10000,
                   gate_ids=gate_ids, not_before=now, expires_at=now + WINDOW)

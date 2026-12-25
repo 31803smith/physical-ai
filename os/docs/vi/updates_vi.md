@@ -807,12 +807,14 @@ tỷ lệ 0, và mọi đèn nhận phiên bản sau thay cho quyền đang gi�
 tác vụ kiểm tra:
 
 - bản kê trên GitHub Stable giống từng byte bản kê của chính bản dựng cố định
-  (`lampos-lamp-voice-<seq>`), và mang cấp 20, `lamp-update` và 1.000 điểm cơ bản.
-  Bản dựng đòi cấp 18 hoặc 19 vẫn được ký khi lần cấp là tạm dừng (phần 0) hoặc
+  (`lampos-lamp-voice-<seq>`), và mang cấp 19 hoặc 20, `lamp-update` và 1.000 điểm
+  cơ bản. Bản dựng mang tệp của một bộ phận phần cứng đòi cấp 20, vì `lamp-update`
+  từ chối khi thấp hơn (`manifest::PARTS_UPDATER`), nên bản dựng cấp 19 không mang
+  bộ phận nào. Bản dựng đòi cấp 18 vẫn được ký khi lần cấp là tạm dừng (phần 0) hoặc
   bản dựng đó đã có lần cấp stable đang có hiệu lực: vẫn tạm dừng, giảm, giữ
   nguyên và chạy lại sau khi tạm dừng được, nhưng không bao giờ nhận đợt đầu
   hay Gate. Quyền Gate và quyền của kênh phát triển cũng chỉ gia hạn cho
-  bản dựng cấp 18 hoặc 19 với đúng các đèn đã có, còn bàn thử chỉ nhận cấp 20;
+  bản dựng cấp 18 với đúng các đèn đã có, còn bàn thử chỉ nhận cấp 19 hoặc 20;
 - bản kê trên CDN xác minh được bằng cùng khóa và là bản sao của nó: cùng nội
   dung, chỉ khác địa chỉ tệp và mô hình, với tệp nằm dưới
   `lampos/stable/<seq>/files/`;

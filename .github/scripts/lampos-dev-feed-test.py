@@ -168,14 +168,13 @@ class Feed(unittest.TestCase):
             self.run_feed()
         self.assertEqual(self.live()["revision"], 3)
 
+    def test_a_level_19_head_with_no_parts_takes_a_first_grant(self):
+        self.build(90002, level=19)
+        self.run_feed()
+        self.assertEqual(self.live()["sequence"], 90002)
+
     def test_a_level_18_head_only_renews_the_lamps_it_already_admits(self):
-        self.renews(18)
-
-    def test_a_level_19_head_only_renews_the_lamps_it_already_admits(self):
-        self.renews(19)
-
-    def renews(self, level):
-        self.build(90002, level=level)
+        self.build(90002, level=18)
         with self.assertRaisesRegex(ValueError, "wrong signed build policy"):
             self.run_feed()
         self.assertNotIn(F.ASSET, self.names())
