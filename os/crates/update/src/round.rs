@@ -2177,10 +2177,11 @@ impl Run<'_, '_> {
                 .image
                 .iter()
                 .any(|file| image::carried_alone(&manifest.image, &self.parts, &file.path));
-        let others = manifest.image.iter().any(|file| {
-            !manifest::journal_file(&file.path) && !image::is_part(&file.variant)
-        });
-        if !manifest.image.is_empty() && !self.config.image && (!journal_only || others) {
+        let others = manifest
+            .image
+            .iter()
+            .any(|file| !manifest::journal_file(&file.path) && !image::is_part(&file.variant));
+        if !self.config.image && others {
             self.say(&format!(
                 "build {}'s image files {}are not written: {}=on is not set",
                 manifest.sequence,

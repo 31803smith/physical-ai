@@ -114,7 +114,7 @@ pub fn carried_alone(image: &[ImageFile], parts: &[String], path: &str) -> bool 
     manifest::journal_file(path)
         || image
             .iter()
-            .any(|file| file.path == path && parts.iter().any(|part| *part == file.variant))
+            .any(|file| file.path == path && parts.contains(&file.variant))
 }
 
 /// The parts a lamp has: those recorded, and those `found` now

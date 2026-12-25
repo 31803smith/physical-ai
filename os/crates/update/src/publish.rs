@@ -964,6 +964,54 @@ mod tests {
         assert_eq!(too_old.needed, crate::rollout::LEVEL);
     }
 
+    /// #12862, R16b: `manifest --parts-image` carries each part's own files
+    /// and nothing else of the image; the build asks updater 20, so a lamp
+    /// on 19 reads it as too new and climbs to the lamp-update it carries
+    /// before anything of it is written.
+    #[test]
+    fn the_parts_files_alone_ask_updater_20_so_a_lamp_on_19_climbs_first() {
+        let folder = tempfile::tempdir().unwrap();
+        let out = folder.path().join("out");
+        let deploy = folder.path().join("deploy");
+        fs::create_dir_all(&out).unwrap();
+        fs::create_dir_all(&deploy).unwrap();
+        fs::write(out.join("lamp-update"), b"update").unwrap();
+        let Some(lamp) = crate::repo_file::path("robots/lamp") else {
+            return;
+        };
+        let parts = crate::image::parts_from(crate::image::PARTS_SHIPPED).unwrap();
+        let image = crate::image::parts_from_tree(&lamp, &parts).unwrap();
+        assert!(!image.is_empty());
+        assert!(
+            image
+                .iter()
+                .all(|file| crate::image::is_part(&file.variant))
+        );
+        let skills = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../skills");
+        let made = make_with(
+            &out,
+            &deploy,
+            &skills,
+            "lamp-voice",
+            10,
+            &"e".repeat(40),
+            "https://channel.test/build-10/",
+            None,
+            Vec::new(),
+            Vec::new(),
+            image.clone(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(made.image, image);
+        assert_eq!(made.min_updater, Some(manifest::PARTS_UPDATER));
+        let written = fs::read(out.join("manifest.json")).unwrap();
+        let too_old = manifest::too_old(&written, manifest::PARTS_UPDATER - 1).unwrap();
+        assert_eq!(too_old.needed, manifest::PARTS_UPDATER);
+        assert_eq!(too_old.carried.unwrap().name, "lamp-update");
+        assert!(manifest::too_old(&written, manifest::PARTS_UPDATER).is_none());
+    }
+
     /// Every unit a build carries for a dev lamp by name (`deploy/lamp-*/`
     /// with its LAMP.md), made from the repository's own folders, leaves
     /// that lamp's round free to take the product's units once it is a
