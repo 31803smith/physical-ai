@@ -104,6 +104,19 @@ pub fn for_parts(
     (settings, shipped)
 }
 
+/// Whether the image file at `path` is written with the image switch off
+/// (`LAMP_UPDATE_IMAGE`): one of the journal's (#7254,
+/// [`manifest::JOURNAL_FILES`]), or one of `parts`' own files in `image`
+/// (#12862, R16b), so a lamp's hardware parts reach it on every build
+/// without the rest of the image. A lamp with no part gets the journal's
+/// alone, as before.
+pub fn carried_alone(image: &[ImageFile], parts: &[String], path: &str) -> bool {
+    manifest::journal_file(path)
+        || image
+            .iter()
+            .any(|file| file.path == path && parts.iter().any(|part| *part == file.variant))
+}
+
 /// The parts a lamp has: those recorded, and those `found` now
 /// (crate::hardware::Reader::parts), in [`PARTS`]' order. A part once
 /// recorded stays, so a later unsure or unread look never takes its files

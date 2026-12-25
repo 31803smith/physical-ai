@@ -679,6 +679,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(Path(options["--models"]), self.root.resolve() / "os/deploy/product/models.json")
         self.assertNotIn("--journal-image", made[0])
         self.assertNotIn("--image", options)
+        self.assertEqual(Path(options["--parts-image"]), self.root.resolve() / "robots/lamp")
 
     def test_excluded_bytes_are_verified_before_any_updater_execution(self):
         for name in sorted(EXCLUDED):
