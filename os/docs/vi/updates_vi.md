@@ -735,7 +735,16 @@ danh sách chuyển: đó là cách một đèn khách chuyển trên nguồn st
 các vòng cập nhật của nó trước một đợt (#12192, gate trước một đợt, bên dưới). Những
 đèn mà tỷ lệ 10% nhận được cố định theo tên máy của từng đèn và SHA-256 của
 phong bì bản phát hành (`member`), nên biết được ngay khi phong bì đã ký,
-trước khi công bố quyền:
+trước khi công bố quyền.
+
+Tên máy được đọc lại ở mỗi lần kiểm tra quyền (`rollout::authorize_for`), và
+phải là `lamp-` cùng bốn ký tự hex viết thường. Khi lamp-update chạy không có
+`--lamp`, như mọi unit của sản phẩm vẫn chạy, định danh là tên máy lúc kiểm
+tra, không phải tên nó đọc lúc khởi động (`Config::lamp_from_host`): điểm phát
+Wi-Fi của bước cài đặt đặt tên `lamp-xxxx` cho đèn mới sau khi lamp-update đã
+chạy, và một tên chỉ đọc một lần khiến mọi vòng bị từ chối `rollout_identity`
+cho tới khi khởi động lại (#12192 c8054687844, đèn 21233 trên nguồn stable).
+`--lamp` ghi trên dòng lệnh vẫn phải trùng tên máy. Để in các đèn được nhận:
 
     python3 -IB .github/scripts/lampos-rollout-members.py \
         --envelope-sha256 <github_envelope_sha256> [--share-bps 1000] < hosts.txt

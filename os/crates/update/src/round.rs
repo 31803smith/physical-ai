@@ -97,6 +97,12 @@ pub struct Config {
     pub key: [u8; 32],
     /// This lamp's name: which of the build's lamp folders is its own.
     pub lamp: String,
+    /// `lamp` was read from /etc/hostname, not given (`--lamp`): the rollout
+    /// identity then follows the host name at each round (`rollout::authorize_for`).
+    /// A fresh lamp is named `lamp-xxxx` by setup's hotspot after lamp-update
+    /// has started, and a name read once refused every grant until a restart
+    /// (#12192 c8054687844, 21233 lamps on the stable feed).
+    pub lamp_from_host: bool,
     /// Act. Without it, say what would be done and write nothing.
     pub apply: bool,
     /// How long to wait for a quiet moment before leaving the switch for
@@ -6313,6 +6319,7 @@ mod tests {
             channel_url: "https://channel.test/".into(),
             key: [0; 32],
             lamp: "lamp-06c1".into(),
+            lamp_from_host: false,
             apply: false,
             quiet_wait: Duration::ZERO,
             watch: Duration::ZERO,

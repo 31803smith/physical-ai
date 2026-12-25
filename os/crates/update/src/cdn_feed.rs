@@ -592,6 +592,7 @@ mod tests {
             channel_url: url.into(),
             key: [7; 32],
             lamp: "lamp-06c1".into(),
+            lamp_from_host: false,
             apply: true,
             quiet_wait: std::time::Duration::ZERO,
             watch: std::time::Duration::ZERO,
