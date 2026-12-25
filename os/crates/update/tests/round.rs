@@ -806,6 +806,7 @@ impl Lamp {
             channel_url: CHANNEL.into(),
             key: key.public_key().as_ref().try_into().unwrap(),
             lamp: "lamp-4ace".into(),
+            lamp_from_host: false,
             apply: true,
             quiet_wait: Duration::from_secs(600),
             watch: Duration::from_secs(60),

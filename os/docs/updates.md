@@ -5417,7 +5417,17 @@ guest moves on the stable feed by its own rounds before a wave (#12192, the
 gate before a wave, below). Which lamps a 10%
 share takes is fixed by each lamp's hostname and the release envelope's
 SHA-256 (`member`), so it is known once the envelope is signed, before the
-grant is published:
+grant is published.
+
+The hostname is read again at each grant check (`rollout::authorize_for`),
+and it must be `lamp-` plus four lowercase hex characters. When lamp-update is
+started without `--lamp`, as every product unit starts it, the identity is
+the hostname at that check, not the one it read at its start
+(`Config::lamp_from_host`): setup's hotspot names a fresh lamp `lamp-xxxx`
+after lamp-update has started, and a name read once refused every round
+`rollout_identity` until a restart (#12192 c8054687844, 21233 lamps on the
+stable feed). A `--lamp` given on the command line must still be the
+hostname. To print the lamp members:
 
     python3 -IB .github/scripts/lampos-rollout-members.py \
         --envelope-sha256 <github_envelope_sha256> [--share-bps 1000] < hosts.txt

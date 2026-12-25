@@ -349,6 +349,7 @@ mod tests {
                 channel_url: "https://channel.test/".into(),
                 key: [0; 32],
                 lamp: "lamp-06c1".into(),
+                lamp_from_host: false,
                 apply: true,
                 quiet_wait: Duration::ZERO,
                 watch: Duration::ZERO,

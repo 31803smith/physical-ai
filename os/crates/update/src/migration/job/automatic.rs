@@ -507,6 +507,7 @@ mod tests {
             channel_url: cdn_feed::CDN.into(),
             key: [0; 32],
             lamp: "lamp-06c1".into(),
+            lamp_from_host: false,
             apply: true,
             quiet_wait: std::time::Duration::ZERO,
             watch: std::time::Duration::ZERO,

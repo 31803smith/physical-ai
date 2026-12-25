@@ -1067,6 +1067,7 @@ fn config(
         channel_url,
         key,
         lamp,
+        lamp_from_host: !options.contains_key("lamp"),
         apply,
         quiet_wait: seconds(options, "quiet-wait-s", 3600)?,
         watch: seconds(options, "watch-s", 60)?,
