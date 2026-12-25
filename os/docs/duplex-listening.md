@@ -1383,11 +1383,16 @@ The journal gives each held line's verdict once it closes, with the time from th
 - **A person's line, lamp quiet:** admitted at its first word instead of at once. Whether its answer comes any later has to be measured on the lamp.
 - **Stops and cut-ins over the lamp's answer:** they begin over its voice, so they are admitted as before.
 
-**On the lamp** (to be filled in from a run on the Lite):
-- first answer p50 and p95, against v1;
-- empty lines, and asks lost;
-- the time from a line's opening to its first word, and to its last when none is heard;
-- the stop and cut-in delays, before and after.
+**On the lamp.** Measured on lamp-9e5f with build 25464, 25 December. The same e2e200 (200 asks in 35 voices, each over a real Lite floor) ran twice: once on the stock voice and once with this voice swapped in, so only the voice differs.
+- **Asks answered:** 179 of 200, against 119 stock. The lamp woke on 149 and 148.
+- **Answers lost because a newer line cancelled them** (answered, never played): 44, against 105 stock.
+- **Lines opened with the lamp quiet:** 342. Of these, 229 were admitted on a word, 98 were the room's, 14 were admitted because another line began first, and 1 because speech to text gave no answer.
+- **First word:** p50 1664 ms after the line opened, p90 3553 ms.
+- **Asks closed into quiet:** 0. Five asks had a line opened during them judged the room's, and all five were answered.
+- **First answer, from the words being heard:** p50 900 ms, p95 1823 ms, against 973 / 1896 ms stock and 1228 / 2252 ms on v1 (Kai, build 20876).
+- **First answer, from the end of the ask:** p50 3979 ms, p95 8666 ms, against 3699 / 10658 ms stock, over each answered ask's own request.
+- **Stops:** 1 of 3 and 0 of 3, the same as stock.
+- **Cut-ins:** 3 of 3 and 2 of 3, against 2 of 3 and 2 of 3 stock.
 
 Off the Lite, none of this runs.
 
