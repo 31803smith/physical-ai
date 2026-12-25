@@ -1875,7 +1875,7 @@ kiểm tra nhật ký cập nhật và việc khởi động các dịch vụ.
 Mọi bản dựng mang tệp riêng của từng part (`manifest --parts-image
 robots/lamp`, `deploy/image/parts.json`) và không mang gì khác của ảnh hệ
 thống, nên yêu cầu `min_updater` 20. Với bản dựng như vậy, đèn đọc part của
-mình cả khi `LAMP_UPDATE_IMAGE` tắt (`parts_of`), và lượt cập nhật chỉ nhờ
+mình cả khi công tắc ảnh hệ thống (`image::SWITCH`) tắt (`parts_of`), và lượt cập nhật chỉ nhờ
 `lamp-update-apply` ghi tệp nhật ký và tệp của part đèn có (`image_journal`
 cùng `parts` trong `request.json`, `image` tắt). Cả hai bên chọn cùng một tập
 theo một luật, `image::carried_alone`: đường dẫn là tệp nhật ký, hoặc là tệp

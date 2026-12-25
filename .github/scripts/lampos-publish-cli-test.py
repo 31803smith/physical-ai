@@ -130,6 +130,11 @@ class CliTests(unittest.TestCase):
         self.assertNotIn(f"{P.HEAD}-10", self.fake.release_map)
         self.assertEqual(P.tree_info(self.artifact), original)
 
+    def parts(self):
+        """Each hardware part's own file, as the publisher carries them (--parts-image)."""
+        parts = json.loads((SOURCE / "os/deploy/image/parts.json").read_bytes())["parts"]
+        return {(part, path) for part, paths in parts.items() for path in paths}
+
     def test_real_manifest_sign_check_and_classified_upload_rehearsal(self):
         original = P.tree_info(self.artifact)
         receipt = self.publish()
@@ -143,8 +148,10 @@ class CliTests(unittest.TestCase):
         pinned = json.loads((SOURCE / "os/deploy/product/models.json").read_text())["models"]
         self.assertTrue(pinned)
         self.assertEqual(manifest["models"], pinned)
-        # Migrated lamps still clean up logs under /var/lib/lamp-journal.
-        self.assertFalse(manifest.get("image"))
+        # Migrated lamps still clean up logs under /var/lib/lamp-journal: no
+        # file of the image but the hardware parts' own (#12862, R16b).
+        self.assertEqual({(f["variant"], f["path"]) for f in manifest["image"]}, self.parts())
+        self.assertEqual(manifest["min_updater"], 20)
         self.assertTrue(any(call[1] == "check" for call in self.fake.updater_calls))
 
     def test_explicit_journal_image_in_offline_manifest(self):
@@ -170,7 +177,7 @@ class CliTests(unittest.TestCase):
             "/usr/local/libexec/pai-journal-keep",
         }
         self.assertEqual({(f["variant"], f["path"]) for f in manifest["image"]},
-                         {(v, path) for v in variants for path in journal})
+                         {(v, path) for v in variants for path in journal} | self.parts())
         for entry in manifest["image"]:
             if entry["path"].endswith("zz-lamp-journal.conf"):
                 self.assertIn("ForwardToSyslog=no", entry["text"].splitlines())

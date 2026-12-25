@@ -105,7 +105,7 @@ pub fn for_parts(
 }
 
 /// Whether the image file at `path` is written with the image switch off
-/// (`LAMP_UPDATE_IMAGE`): one of the journal's (#7254,
+/// ([`SWITCH`]): one of the journal's (#7254,
 /// [`manifest::JOURNAL_FILES`]), or one of `parts`' own files in `image`
 /// (#12862, R16b), so a lamp's hardware parts reach it on every build
 /// without the rest of the image. A lamp with no part gets the journal's

@@ -158,7 +158,7 @@ manifest  writes DIR/manifest.json for the binaries in --binaries, the units of
           --journal-image DIR: carry only the journal files for each variant.
           --parts-image DIR: carry each hardware part's own files of DIR (robots/lamp's
           overrides/<part>, each listed in --deploy's image/parts.json), which a lamp
-          with that part writes with LAMP_UPDATE_IMAGE off too; N is then at least 20.
+          with that part writes with the image switch off too; N is then at least 20.
 sign      writes the signed envelope (lampos-manifest.json) for a manifest, with a
           private key: an unencrypted PKCS#8 Ed25519 key in base64.
 product-skills writes into --out the skill folders a lamp gets from --skills
