@@ -387,6 +387,10 @@ class Publisher:
             # The product's pinned models (os/docs/updates.md): a lamp fetches
             # them only where LAMP_UPDATE_MODELS=on.
             "--models", self.source / "os/deploy/product/models.json",
+            # The hardware parts' own files (#12862, R16b): a lamp with a part
+            # writes them with the image switch off; the rest of the image stays
+            # off (#7254). The build then asks updater 20.
+            "--parts-image", self.source / "robots/lamp",
         )
         key = self.work / "signing.key"
         try:

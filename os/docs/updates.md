@@ -1712,7 +1712,7 @@ lamp-update sdk-refresh
 lamp-update retire-rename
 lamp-update check-units --cat FILE [--product DIR] [--image DIR [--variant NAME]]
 lamp-update manifest --binaries DIR --deploy DIR --skills DIR --channel NAME --sequence N --commit SHA --files-url URL
-                     [--min-updater N] [--models FILE] [--settings on|off] [--image DIR | --journal-image DIR]
+                     [--min-updater N] [--models FILE] [--settings on|off] [--image DIR | --journal-image DIR] [--parts-image DIR]
 lamp-update sign --key-file PRIVATE --manifest FILE --out FILE
 lamp-update public-key --key-file PRIVATE
 lamp-update --help
@@ -2126,7 +2126,7 @@ are by the step that says them, with `…` for what changes (`round.rs`'s
 | `the image's files are not written: they cannot be read: …` | the image's files in the build can't be read |
 | `the image's files are not written: /etc/autonomous/hardware-profile names no variant` | the lamp's hardware profile says no variant |
 | `the image's files are not written: /etc/autonomous/hardware-profile cannot be read: …` | the hardware profile can't be read |
-| `this lamp's hardware parts: …` | the build carries a part's files, the image switch is on, and the parts the lamp has (`parts_of`, "The image's own files") differ from the ones recorded: the new list, now recorded in `State.parts` |
+| `this lamp's hardware parts: …` | the build carries a part's files (with the image switch on or off), and the parts the lamp has (`parts_of`, "The image's own files") differ from the ones recorded: the new list, now recorded in `State.parts` |
 | `the hardware parts are not recorded: …` | the new list could not be saved: the next round reads them again |
 | `the settings writer's host steps did not run: …` | an up-to-date round's `Op::Host` ("The writer's host steps with no setting") failed: the next round asks again |
 | `the settings writer's host steps ran and are not recorded: …` | they ran, and `host-steps` could not be written: the next round asks again |
@@ -3756,9 +3756,12 @@ path it doesn't know, and ignores a field it doesn't know.
   and the sound cards the amp follows (`Lite,lamp_dac`).
   `lamp-update manifest --image robots/lamp` appends each part's own files
   after the variants', and a build carrying them asks `min_updater` 20 or
-  more (`manifest::PARTS_UPDATER`).
+  more (`manifest::PARTS_UPDATER`). `--parts-image robots/lamp` carries
+  each part's own files and nothing else of the image, and the release
+  publisher passes it for every build (#12862, R16b), so a lamp on 19 climbs
+  to the build's updater first.
 - **Which parts a lamp has.** Read only for a build that carries a part's
-  file, with the switch on, by the reader that makes `hardware`
+  file, with the switch on or off, by the reader that makes `hardware`
   (`hardware::Reader::parts`): `hat-v2` when the board reads v2, or it
   can't tell and `factory.env`'s last `HAT=` is `v2`; `body-v2` when the
   arm is v2 (`ARM=`, else the head pitch servo's own lower limit in
@@ -3812,14 +3815,17 @@ path it doesn't know, and ignores a field it doesn't know.
   with that variant's, and a difference fails the check.
 
 Off, or absent: none of the image's files is written, except the journal's
-(below); neither they nor `/etc/autonomous/hardware-profile` is read (a
-build carrying a journal file has the profile read for it), and the round
-says so (a build with both says `image files but the journal's are not
-written`) (`build N's image files are not written:
-LAMP_UPDATE_IMAGE=on is not set`). On, a profile or image file that can't be
+and the lamp's own parts' (below); neither they nor
+`/etc/autonomous/hardware-profile` is read (a build carrying a journal file,
+or a part's file the lamp has, has the profile read for it), and the round
+says so for a variant's file it leaves (a build with both says `image files
+but the journal's are not written`) (`build N's image files are not written:
+LAMP_UPDATE_IMAGE=on is not set`). A part's file of a part the lamp does not
+have is not the lamp's, so a v1 lamp says nothing of it. On, a profile or image file that can't be
 read is said, and the rest of the build goes on without the image's files.
 
-The release publisher omits both image options. Migrated lamps still use
+The release publisher omits both image options and passes `--parts-image`
+alone (below). Migrated lamps still use
 `lamp-journal-setup.timer` to clean up `/var/lib/lamp-journal`. Switching
 to the new timer alone would leave expired logs in that directory.
 
@@ -3845,6 +3851,20 @@ No new manifest field, so no `min_updater`: a writer older than
 `image_journal` ignores it and writes no image file at all, and the round
 finds them not written as it does for any file the writer left. journald is
 never restarted or signalled: its drop-in is read at the next boot. A second round finds them as written and changes nothing.
+
+**The hardware parts' files, with the switch off (#12862, R16b).** Every
+build carries each part's own files (`manifest --parts-image robots/lamp`,
+`deploy/image/parts.json`), and nothing else of the image, so it asks
+`min_updater` 20. A lamp reads its parts for such a build with the switch
+off too (`parts_of`), and the round asks `lamp-update-apply` for the
+journal's files and its parts' files alone (`image_journal` with `parts` in
+`request.json`, `image` off). Both take the same subset by one rule,
+`image::carried_alone`: a path that is a journal file, or the file of a part
+the lamp has. The part's file replaces the variant's at its path
+(`image::for_parts`) and is written only where the lamp has a version the
+part or its variant shipped, as above. A v1 lamp, or any lamp with no part,
+writes none of them and records no part. A lamp with the image switch on
+writes them as before.
 
 ## What was measured, and where
 
@@ -5417,7 +5437,17 @@ guest moves on the stable feed by its own rounds before a wave (#12192, the
 gate before a wave, below). Which lamps a 10%
 share takes is fixed by each lamp's hostname and the release envelope's
 SHA-256 (`member`), so it is known once the envelope is signed, before the
-grant is published:
+grant is published.
+
+The hostname is read again at each grant check (`rollout::authorize_for`),
+and it must be `lamp-` plus four lowercase hex characters. When lamp-update is
+started without `--lamp`, as every product unit starts it, the identity is
+the hostname at that check, not the one it read at its start
+(`Config::lamp_from_host`): setup's hotspot names a fresh lamp `lamp-xxxx`
+after lamp-update has started, and a name read once refused every round
+`rollout_identity` until a restart (#12192 c8054687844, 21233 lamps on the
+stable feed). A `--lamp` given on the command line must still be the
+hostname. To print the lamp members:
 
     python3 -IB .github/scripts/lampos-rollout-members.py \
         --envelope-sha256 <github_envelope_sha256> [--share-bps 1000] < hosts.txt
@@ -5485,12 +5515,14 @@ A pause is a later grant with share 0, and every lamp takes a later revision
 over the one it holds. Before signing it checks:
 
 - GitHub stable's envelope is byte for byte the pinned build's own
-  (`lampos-lamp-voice-<seq>`), and carries level 20, `lamp-update` and 1,000 bps. A build that asks level 18 or 19 is
-  still signed for when the grant is a pause (share 0) or its build already has
-  a live stable grant: it can be paused, cut, kept and resumed after a pause,
-  but never take a first wave or a gate. The Gate and
-  development-feed grants likewise renew a level-18 or 19 build's grant for the same
-  lamps only, and the bench takes level 20 only;
+  (`lampos-lamp-voice-<seq>`), and carries level 19 or 20, `lamp-update` and 1,000 bps.
+  A build that carries a hardware part's files asks 20, since `lamp-update` refuses
+  one below (`manifest::PARTS_UPDATER`), so a level-19 build carries no parts. A
+  build that asks level 18 is still signed for when the grant is a pause (share 0)
+  or its build already has a live stable grant: it can be paused, cut, kept and
+  resumed after a pause, but never take a first wave or a gate. The Gate and
+  development-feed grants likewise renew a level-18 build's grant for the same
+  lamps only, and the bench takes level 19 or 20 only;
 - the CDN's envelope verifies with the same key and is its mirror: the same
   manifest but for the files and model URLs, with its files under
   `lampos/stable/<seq>/files/`;

@@ -12,7 +12,7 @@ Program a robot from your terminal, in Python or in JavaScript. No robot needed:
 You need Python 3.10 to 3.13. Work in a [virtual environment](guide/python-setup.md).
 
 ```sh
-pip install physical-ai-sdk==0.1.113rc14
+pip install physical-ai-sdk==0.1.113rc15
 ```
 
 Check it with `pai --version`.

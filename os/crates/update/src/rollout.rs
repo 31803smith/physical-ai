@@ -322,7 +322,10 @@ pub(crate) fn authorize_for(
     let host = std::str::from_utf8(&host)
         .map_err(|_| "invalid lamp identity")?
         .trim();
-    if host != config.lamp
+    // Without `--lamp` the identity is the host's name now, not the one read
+    // when lamp-update started (`Config::lamp_from_host`); a name given on
+    // the command line must still be the host's.
+    if (!config.lamp_from_host && host != config.lamp)
         || !host.strip_prefix("lamp-").is_some_and(|s| {
             s.len() == 4
                 && s.bytes()
@@ -505,6 +508,7 @@ mod tests {
                 channel_url: "https://channel.test/".into(),
                 key: public,
                 lamp: host.into(),
+                lamp_from_host: false,
                 apply: true,
                 quiet_wait: std::time::Duration::ZERO,
                 watch: std::time::Duration::ZERO,
@@ -582,6 +586,114 @@ mod tests {
             assert!(attempt(purpose, &github, 2, ALL).is_err());
             attempt(purpose, &github, 3, ALL).unwrap();
             assert!(attempt(purpose, &cdn, 2, 0).is_err());
+        }
+    }
+
+    /// #12192 c8054687844: lamp-update read the image's own name at its
+    /// start, and setup named the lamp `lamp-abcd` after it. Without
+    /// `--lamp`, its next round is admitted by the host's name now; with
+    /// `--lamp` naming another lamp, it is still refused.
+    #[test]
+    fn a_lamp_named_after_the_updater_started_is_admitted_at_its_next_round() {
+        struct Feed(Vec<u8>);
+        impl crate::fetch::Channel for Feed {
+            fn fetch(
+                &mut self,
+                _: &str,
+                _: u64,
+                out: &mut dyn std::io::Write,
+            ) -> Result<u64, crate::fetch::Fetch> {
+                out.write_all(&self.0).unwrap();
+                Ok(self.0.len() as u64)
+            }
+        }
+        let key = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
+        let key = Ed25519KeyPair::from_pkcs8(key.as_ref()).unwrap();
+        let public: [u8; 32] = key.public_key().as_ref().try_into().unwrap();
+        let github = release(&key, "origin.test");
+        let now = crate::records::unix_ms() / 1000;
+        let grant = Grant {
+            channel: "lamp-voice".into(),
+            sequence: 23456,
+            github_envelope_sha256: manifest::sha256_hex(&github),
+            cdn_envelope_sha256: manifest::sha256_hex(&github),
+            revision: 1,
+            not_before: now - 1,
+            expires_at: now + 3600,
+            share_bps: ALL,
+            audience: Audience::Stable,
+            gate_ids: vec![],
+        };
+        let payload = serde_json::to_vec(&grant).unwrap();
+        let msg = [FORMAT.as_bytes(), b"\0", &payload].concat();
+        let signed = serde_json::to_vec(&Envelope {
+            format: FORMAT.into(),
+            key: manifest::fingerprint(&public),
+            authorization: STANDARD.encode(payload),
+            signature: STANDARD.encode(key.sign(&msg)),
+        })
+        .unwrap();
+        // (the host's name now, the name it started with, read from the
+        // host, what it says)
+        for (host, started, from_host, said) in [
+            ("lamp-abcd", "lamp", true, None),
+            (
+                "lamp-abcd",
+                "lamp",
+                false,
+                Some("unverified rollout identity"),
+            ),
+            (
+                "lamp-abcd",
+                "lamp-dcba",
+                false,
+                Some("unverified rollout identity"),
+            ),
+            ("lamp-abcd", "lamp-abcd", false, None),
+            // Still `lamp-` and four lowercase hex: a host not yet named is refused.
+            ("lamp", "lamp", true, Some("unverified rollout identity")),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir(dir.path().join("etc")).unwrap();
+            // The name setup gave the lamp after lamp-update started.
+            std::fs::write(dir.path().join("etc/hostname"), format!("{host}\n")).unwrap();
+            let config = crate::round::Config {
+                root: dir.path().to_owned(),
+                units: "/etc/systemd/system/".into(),
+                records: "/var/lib/lampos-update/".into(),
+                channel: "lamp-voice".into(),
+                channel_url: "https://channel.test/".into(),
+                key: public,
+                lamp: started.into(),
+                lamp_from_host: from_host,
+                apply: true,
+                quiet_wait: std::time::Duration::ZERO,
+                watch: std::time::Duration::ZERO,
+                keep_free: 0,
+                self_switch: true,
+                running: None,
+                updater: manifest::UPDATER,
+                models: false,
+                models_file: false,
+                settings: false,
+                product_settings: false,
+                image: false,
+                first_update: false,
+                auto_update: false,
+                writer_from: None,
+            };
+            let got = authorize_for(
+                &config,
+                dir.path(),
+                &mut Feed(signed.clone()),
+                &github,
+                Purpose::StableSwitch,
+            );
+            assert_eq!(
+                got.err(),
+                said,
+                "{host}, started as {started}, from host {from_host}"
+            );
         }
     }
 

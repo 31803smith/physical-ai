@@ -122,11 +122,12 @@ def plan(inputs, start, now, public, work):
         require(end <= start + GATE_LONGEST, "oversized gate lease")
     github, cdn, level = envelopes(seq, inputs, public, work)
     grant, _, names = live(public, work)
-    # A build that asks updater 18 or 19 and already has a stable wave can still be paused, cut,
-    # kept, or resumed after a pause; only a first wave (or a gate) needs a build that asks 20.
+    # A build that asks updater 18 and already has a stable wave can still be paused, cut,
+    # kept, or resumed after a pause; only a first wave (or a gate) needs a build that asks 19
+    # or 20. A build that carries a hardware part's files asks 20: lamp-update refuses one below.
     held = grant if grant and grant["sequence"] == seq and grant["audience"] == "stable" else None
-    require(level == 20 or share == 0 or bool(held),
-            "wrong signed build policy: a first grant needs updater 20")
+    require(level in (19, 20) or share == 0 or bool(held),
+            "wrong signed build policy: a first grant needs updater 19 or 20")
     revision = 1
     if grant:
         require(grant["channel"] == "lamp-voice" and grant["audience"] in ("stable", "gate"),

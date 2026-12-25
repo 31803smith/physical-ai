@@ -735,7 +735,16 @@ danh sách chuyển: đó là cách một đèn khách chuyển trên nguồn st
 các vòng cập nhật của nó trước một đợt (#12192, gate trước một đợt, bên dưới). Những
 đèn mà tỷ lệ 10% nhận được cố định theo tên máy của từng đèn và SHA-256 của
 phong bì bản phát hành (`member`), nên biết được ngay khi phong bì đã ký,
-trước khi công bố quyền:
+trước khi công bố quyền.
+
+Tên máy được đọc lại ở mỗi lần kiểm tra quyền (`rollout::authorize_for`), và
+phải là `lamp-` cùng bốn ký tự hex viết thường. Khi lamp-update chạy không có
+`--lamp`, như mọi unit của sản phẩm vẫn chạy, định danh là tên máy lúc kiểm
+tra, không phải tên nó đọc lúc khởi động (`Config::lamp_from_host`): điểm phát
+Wi-Fi của bước cài đặt đặt tên `lamp-xxxx` cho đèn mới sau khi lamp-update đã
+chạy, và một tên chỉ đọc một lần khiến mọi vòng bị từ chối `rollout_identity`
+cho tới khi khởi động lại (#12192 c8054687844, đèn 21233 trên nguồn stable).
+`--lamp` ghi trên dòng lệnh vẫn phải trùng tên máy. Để in các đèn được nhận:
 
     python3 -IB .github/scripts/lampos-rollout-members.py \
         --envelope-sha256 <github_envelope_sha256> [--share-bps 1000] < hosts.txt
@@ -807,12 +816,14 @@ tỷ lệ 0, và mọi đèn nhận phiên bản sau thay cho quyền đang gi�
 tác vụ kiểm tra:
 
 - bản kê trên GitHub Stable giống từng byte bản kê của chính bản dựng cố định
-  (`lampos-lamp-voice-<seq>`), và mang cấp 20, `lamp-update` và 1.000 điểm cơ bản.
-  Bản dựng đòi cấp 18 hoặc 19 vẫn được ký khi lần cấp là tạm dừng (phần 0) hoặc
+  (`lampos-lamp-voice-<seq>`), và mang cấp 19 hoặc 20, `lamp-update` và 1.000 điểm
+  cơ bản. Bản dựng mang tệp của một bộ phận phần cứng đòi cấp 20, vì `lamp-update`
+  từ chối khi thấp hơn (`manifest::PARTS_UPDATER`), nên bản dựng cấp 19 không mang
+  bộ phận nào. Bản dựng đòi cấp 18 vẫn được ký khi lần cấp là tạm dừng (phần 0) hoặc
   bản dựng đó đã có lần cấp stable đang có hiệu lực: vẫn tạm dừng, giảm, giữ
   nguyên và chạy lại sau khi tạm dừng được, nhưng không bao giờ nhận đợt đầu
   hay Gate. Quyền Gate và quyền của kênh phát triển cũng chỉ gia hạn cho
-  bản dựng cấp 18 hoặc 19 với đúng các đèn đã có, còn bàn thử chỉ nhận cấp 20;
+  bản dựng cấp 18 với đúng các đèn đã có, còn bàn thử chỉ nhận cấp 19 hoặc 20;
 - bản kê trên CDN xác minh được bằng cùng khóa và là bản sao của nó: cùng nội
   dung, chỉ khác địa chỉ tệp và mô hình, với tệp nằm dưới
   `lampos/stable/<seq>/files/`;
@@ -1868,9 +1879,25 @@ chiếu mã băm của từng tệp và mở từng kho hai lần bằng mã đ�
 Bài này đổi tên thư mục cục bộ. Bài kiểm tra trên máy ảo cùng kiến trúc
 kiểm tra nhật ký cập nhật và việc khởi động các dịch vụ.
 
+## Tệp của các part phần cứng khi công tắc tắt (#12862, R16b)
+
+Mọi bản dựng mang tệp riêng của từng part (`manifest --parts-image
+robots/lamp`, `deploy/image/parts.json`) và không mang gì khác của ảnh hệ
+thống, nên yêu cầu `min_updater` 20. Với bản dựng như vậy, đèn đọc part của
+mình cả khi công tắc ảnh hệ thống (`image::SWITCH`) tắt (`parts_of`), và lượt cập nhật chỉ nhờ
+`lamp-update-apply` ghi tệp nhật ký và tệp của part đèn có (`image_journal`
+cùng `parts` trong `request.json`, `image` tắt). Cả hai bên chọn cùng một tập
+theo một luật, `image::carried_alone`: đường dẫn là tệp nhật ký, hoặc là tệp
+của một part mà đèn có. Tệp của part thay tệp của cấu hình ở cùng đường dẫn
+(`image::for_parts`) và chỉ được ghi khi tệp trên đèn là một bản mà part hay
+cấu hình đó đã phát hành. Đèn v1, hay đèn không có part nào, không ghi tệp
+nào trong số đó, không ghi nhận part nào và không báo gì về chúng. Đèn bật
+công tắc ảnh hệ thống vẫn ghi như trước.
+
 ## Nhật ký hệ thống (#7254)
 
-Quy trình phát hành không dùng `--image` hay `--journal-image`. Sau khi
+Quy trình phát hành không dùng `--image` hay `--journal-image`; nó chỉ
+truyền `--parts-image` (xem bên dưới). Sau khi
 chuyển đổi, đèn vẫn cần `lamp-journal-setup.timer` để xoá nhật ký hết hạn
 trong `/var/lib/lamp-journal`. Nếu chỉ đổi bộ hẹn giờ, nhật ký cũ sẽ còn lại.
 
@@ -1913,8 +1940,11 @@ ký, mỗi mục gồm `variant`, `path`, `text`, `sha256` và `shipped`.
   và các card mà bộ khuếch đại theo, `Lite,lamp_dac`). `lamp-update manifest
   --image` thêm tệp riêng của từng part sau tệp của các cấu hình, và bản dựng
   mang chúng yêu cầu `min_updater` ít nhất 20 (`manifest::PARTS_UPDATER`).
-- **Đèn có part nào.** Chỉ đọc khi bản dựng mang tệp của một part và công tắc
-  đang bật, bằng chính bộ đọc tạo ra `hardware` (`hardware::Reader::parts`):
+  `--parts-image robots/lamp` chỉ mang tệp riêng của từng part, không mang gì
+  khác của ảnh hệ thống, và quy trình phát hành truyền nó cho mọi bản dựng
+  (#12862, R16b), nên đèn ở cấp 19 leo lên trình cập nhật của bản dựng trước.
+- **Đèn có part nào.** Chỉ đọc khi bản dựng mang tệp của một part, dù công tắc
+  bật hay tắt, bằng chính bộ đọc tạo ra `hardware` (`hardware::Reader::parts`):
   `hat-v2` khi bo mạch đọc ra v2, hoặc bo mạch không chắc và dòng `HAT=` cuối
   của `factory.env` là `v2`; `body-v2` khi cánh tay là v2 (`ARM=`, không thì
   giới hạn dưới của servo gật đầu trong mục 5 của `SERVO_CAL=`). Bo mạch đọc

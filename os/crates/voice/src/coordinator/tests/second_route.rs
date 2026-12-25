@@ -2012,7 +2012,7 @@ fn run(script: Script) -> Run {
         cut_keeps_name: false,
         asker_first: crate::asker_first::Mode::Off,
         follows_on: false,
-        paused: Box::new(|| false),
+        paused: Box::new(paused_12837),
         microphone: crate::options::Microphone::Mic2,
         end_silence_blocks: None,
         early_end_blocks: script.early_end_blocks,
@@ -8842,4 +8842,187 @@ fn a_look_answer_cut_without_a_full_look_is_not_parked() {
         run.summary()
     );
     assert!(run.events("look_resumed").is_empty(), "{}", run.summary());
+}
+
+/// #12837's coordinator runs: the second route alone, the person's
+/// question held unanswered (its chat still streaming, the lamp quiet),
+/// then a line of 2 s begun after its end; with `veto`, the ReSpeaker
+/// Lite's, as the coordinator's start would make it there.
+fn quiet_line_after_a_question_12837(veto: Option<crate::coordinator::lite_veto::LiteVeto>) -> Run {
+    crate::coordinator::lite_veto::TEST_VETO.with(|kept| *kept.borrow_mut() = veto);
+    let run = run(Script {
+        second: false,
+        only: true,
+        second_holds: true,
+        speak_again: Some(When::Ended(1)),
+        speak_again_bursts: Some((200, 200, 200)),
+        mute_at_frame: Some(800),
+        ..Script::question(Live::Answer(12))
+    });
+    crate::coordinator::lite_veto::TEST_VETO.with(|kept| kept.borrow_mut().take());
+    run
+}
+
+/// A veto whose stream hears a word in the question's line at once, and
+/// `then` in the line after it; and how many lines it has begun to hear.
+fn lite_veto_12837(
+    then: crate::coordinator::lite_veto::Heard,
+) -> (
+    crate::coordinator::lite_veto::LiteVeto,
+    Arc<std::sync::atomic::AtomicUsize>,
+) {
+    use crate::coordinator::lite_veto::{Heard, LiteVeto, Scripted};
+    let ears = Scripted::hearing([Heard::WordAfter(1), then]);
+    let begun = ears.begun.clone();
+    (LiteVeto::new(Box::new(ears)), begun)
+}
+
+thread_local! {
+    /// #12837: the scripted stream's count of lines begun; with it set,
+    /// the keeper pauses the lamp from the second line's first block on,
+    /// while that line is held. Unset, the keeper never pauses, as before.
+    static PAUSE_FROM_12837: std::cell::RefCell<Option<Arc<std::sync::atomic::AtomicUsize>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn paused_12837() -> bool {
+    PAUSE_FROM_12837.with(|begun| {
+        begun
+            .borrow()
+            .as_ref()
+            .is_some_and(|begun| begun.load(Ordering::SeqCst) >= 2)
+    })
+}
+
+fn started_12837(run: &Run) -> Vec<u64> {
+    run.seen
+        .second
+        .iter()
+        .filter_map(|input| match input {
+            ProviderInput::Start { request, .. } => Some(*request),
+            _ => None,
+        })
+        .collect()
+}
+
+fn interrupted_12837(run: &Run) -> bool {
+    run.trace
+        .iter()
+        .any(|event| event.to_string().contains("user_interrupted"))
+}
+
+/// #12837 off the ReSpeaker Lite: the quiet line is admitted at once, as
+/// ever, and cuts the question before it short.
+#[test]
+fn off_the_lite_a_quiet_line_is_admitted_as_before_and_cuts_the_question_short() {
+    let _one = super::pilot_faults::one_session();
+    let run = quiet_line_after_a_question_12837(None);
+    run.assert_clean();
+    assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
+    assert!(interrupted_12837(&run), "{}", run.summary());
+    assert!(whole_line(&run.seen.second, 2) > 0);
+}
+
+/// #12837 on the Lite: a quiet line in which speech to text heard no word
+/// by its end, and said none, is the room's and never admitted: no Start,
+/// nothing cancelled, the question before it still in hand.
+#[test]
+fn on_the_lite_a_quiet_line_with_no_word_is_never_admitted_and_cancels_nothing() {
+    let _one = super::pilot_faults::one_session();
+    let (veto, begun) = lite_veto_12837(crate::coordinator::lite_veto::Heard::Said(""));
+    let run = quiet_line_after_a_question_12837(Some(veto));
+    run.assert_clean();
+    assert_eq!(begun.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(started_12837(&run), [1], "{}", run.summary());
+    assert!(!interrupted_12837(&run), "{}", run.summary());
+    whole_line(&run.seen.second, 1);
+}
+
+/// #12837 on the Lite: a keeper's pause begun while a quiet line was held
+/// for its words stops it, though they were a person's: no Start, nothing
+/// cancelled, and the journal says a sound was not taken while paused (the
+/// Reviewer-lead's P2 on #12843).
+#[test]
+fn on_the_lite_a_pause_begun_while_a_line_is_held_stops_it_though_a_person_spoke() {
+    let _one = super::pilot_faults::one_session();
+    let (veto, begun) = lite_veto_12837(crate::coordinator::lite_veto::Heard::Said(
+        "what time is it",
+    ));
+    PAUSE_FROM_12837.with(|pause| *pause.borrow_mut() = Some(begun.clone()));
+    let run = quiet_line_after_a_question_12837(Some(veto));
+    PAUSE_FROM_12837.with(|pause| pause.borrow_mut().take());
+    run.assert_clean();
+    assert_eq!(begun.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(started_12837(&run), [1], "{}", run.summary());
+    assert!(!interrupted_12837(&run), "{}", run.summary());
+    assert!(
+        run.trace
+            .iter()
+            .any(|event| event["kind"] == "input_not_taken_paused"),
+        "{}",
+        run.summary()
+    );
+}
+
+/// #12837 on the Lite: a quiet line is admitted as soon as speech to text
+/// hears a word in it, with every block an ordinary admission carries, in
+/// order.
+#[test]
+fn on_the_lite_a_quiet_line_is_admitted_whole_at_its_first_word() {
+    let _one = super::pilot_faults::one_session();
+    let before = quiet_line_after_a_question_12837(None);
+    let (veto, begun) = lite_veto_12837(crate::coordinator::lite_veto::Heard::WordAfter(80));
+    let run = quiet_line_after_a_question_12837(Some(veto));
+    run.assert_clean();
+    assert_eq!(begun.load(Ordering::SeqCst), 2, "{}", run.summary());
+    assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
+    assert!(interrupted_12837(&run), "{}", run.summary());
+    assert_eq!(
+        whole_line(&run.seen.second, 2),
+        whole_line(&before.seen.second, 2),
+        "{}",
+        run.summary()
+    );
+}
+
+/// #12837 on the Lite: a line whose words speech to text cannot give is
+/// admitted, whole, at its end. Held to its end, it carries its quiet tail
+/// before the End too: never less than an admission at once sends.
+#[test]
+fn on_the_lite_a_line_with_no_answer_from_speech_to_text_is_admitted_whole() {
+    let _one = super::pilot_faults::one_session();
+    let before = quiet_line_after_a_question_12837(None);
+    let (veto, _) = lite_veto_12837(crate::coordinator::lite_veto::Heard::Lost);
+    let run = quiet_line_after_a_question_12837(Some(veto));
+    run.assert_clean();
+    assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
+    assert!(
+        whole_line(&run.seen.second, 2) >= whole_line(&before.seen.second, 2),
+        "{}",
+        run.summary()
+    );
+}
+
+/// #12837 on the Lite: a line begun over the lamp's voice (a cut-in) is
+/// admitted at once, never held for its words.
+#[test]
+fn on_the_lite_a_line_over_the_lamps_voice_is_admitted_at_once() {
+    let _one = super::pilot_faults::one_session();
+    let (veto, begun) = lite_veto_12837(crate::coordinator::lite_veto::Heard::Said(""));
+    crate::coordinator::lite_veto::TEST_VETO.with(|kept| *kept.borrow_mut() = Some(veto));
+    let run = run(Script {
+        second: false,
+        only: true,
+        second_packets: 60,
+        speak_again: Some(When::Accepted(8)),
+        speak_again_bursts: Some((200, 200, 200)),
+        turns: 2,
+        turn_taking: TurnTaking::VadOnly,
+        ..Script::question(Live::Answer(60))
+    });
+    crate::coordinator::lite_veto::TEST_VETO.with(|kept| kept.borrow_mut().take());
+    run.assert_clean();
+    // The question's line alone was held.
+    assert!(begun.load(Ordering::SeqCst) <= 1, "{}", run.summary());
+    assert_eq!(started_12837(&run), [1, 2], "{}", run.summary());
 }
