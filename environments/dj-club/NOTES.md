@@ -8,6 +8,7 @@ The deck plays six 30-second tracks. When `music/now` gives you a `next_cue`, se
 - Remember who was at the booth when a `voice/heard.request` began. The person there can change before the line finishes.
 - Within a request, each `text` replaces the previous partial transcript. Act on a request only once.
 - The practice crowd reacts to the music you play.
+- Your own music goes in on the site: sign in, open this room and add audio files to its crate, eight at most. They join `sim/facts` `crate` in your official nights, each with `"yours": true` beside its `bpm`, `drops_at_s` and `energy`. Practice has the club's records only, so choose from whatever is in `crate` and never from a fixed list of titles.
 - Watch `crowd/energy` every three seconds. Build the set gradually and listen for song requests and requests to ease up. Silence and abrupt tempo changes cool the floor.
 
 ## Reachy Mini · mark the opening beat
