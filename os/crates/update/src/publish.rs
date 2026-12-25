@@ -976,6 +976,8 @@ mod tests {
         fs::create_dir_all(&out).unwrap();
         fs::create_dir_all(&deploy).unwrap();
         fs::write(out.join("lamp-update"), b"update").unwrap();
+        // Renamed, as every release since the move: its image paths.
+        fs::write(out.join("pai-voice"), b"voice").unwrap();
         let Some(lamp) = crate::repo_file::path("robots/lamp") else {
             return;
         };
