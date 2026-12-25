@@ -154,7 +154,8 @@ pub struct Request {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub image: bool,
     /// Only the journal's files among the image's are written, with
-    /// `image` off (#7254, [`manifest::JOURNAL_FILES`]). A writer older
+    /// `image` off (#7254, [`manifest::JOURNAL_FILES`]), and the files of
+    /// the lamp's `parts` (#12862, `image::carried_alone`). A writer older
     /// than this field ignores it and writes no image file.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub image_journal: bool,
@@ -1052,9 +1053,12 @@ fn apply(
             Some(variant) => {
                 let (mut files, shipped) =
                     image::for_parts(&signed.image, &variant, &request.parts);
-                // With `image` off, the journal's files alone (#7254).
+                // With `image` off, the journal's files and the lamp's parts'
+                // alone (#7254, #12862).
                 if !request.image {
-                    files.retain(|file| manifest::journal_file(&file.path));
+                    files.retain(|file| {
+                        image::carried_alone(&signed.image, &request.parts, &file.path)
+                    });
                 }
                 if files
                     .iter()

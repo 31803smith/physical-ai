@@ -2167,19 +2167,21 @@ impl Run<'_, '_> {
         // The image's files only with the switch on: off, none is written
         // and the hardware profile is not read, except that a build
         // carrying one of the journal's files (#7254,
-        // `manifest::JOURNAL_FILES`) has those asked for alone, and the
-        // profile read for them. On, one that can't be read is said, and
-        // the rest of the build goes on without them.
+        // `manifest::JOURNAL_FILES`) or a part's the lamp has (#12862,
+        // `image::carried_alone`) has those asked for alone, and the
+        // profile read for them. A part's file the lamp has no part for is
+        // not the lamp's, so not said. On, one that can't be read is said,
+        // and the rest of the build goes on without them.
         let journal_only = !self.config.image
             && manifest
                 .image
                 .iter()
-                .any(|file| manifest::journal_file(&file.path));
+                .any(|file| image::carried_alone(&manifest.image, &self.parts, &file.path));
         let others = manifest
             .image
             .iter()
-            .any(|file| !manifest::journal_file(&file.path));
-        if !manifest.image.is_empty() && !self.config.image && (!journal_only || others) {
+            .any(|file| !manifest::journal_file(&file.path) && !image::is_part(&file.variant));
+        if !self.config.image && others {
             self.say(&format!(
                 "build {}'s image files {}are not written: {}=on is not set",
                 manifest.sequence,
@@ -2197,7 +2199,9 @@ impl Run<'_, '_> {
                     let (mut files, shipped) =
                         image::for_parts(&manifest.image, &variant, &self.parts);
                     if journal_only {
-                        files.retain(|file| manifest::journal_file(&file.path));
+                        files.retain(|file| {
+                            image::carried_alone(&manifest.image, &self.parts, &file.path)
+                        });
                     }
                     apply::plan(
                         &self.config.root,
@@ -2241,17 +2245,17 @@ impl Run<'_, '_> {
     }
 
     /// The lamp's hardware parts, read only for a build that carries a
-    /// part's image files with the image switch on (#12862): those
+    /// part's image files, with the image switch on or off (#12862, R16b:
+    /// a part's files are carried alone, `image::carried_alone`): those
     /// recorded, and those the hardware reads now
     /// (crate::hardware::Reader::parts), a new one recorded at once; a
     /// recorded `hat-v2` is dropped once the board reads v1. Any
     /// other build: none, and nothing is read.
     fn parts_of(&mut self, state: &mut State, manifest: &Manifest) -> Vec<String> {
-        if !self.config.image
-            || !manifest
-                .image
-                .iter()
-                .any(|file| image::is_part(&file.variant))
+        if !manifest
+            .image
+            .iter()
+            .any(|file| image::is_part(&file.variant))
         {
             return Vec::new();
         }
@@ -2383,7 +2387,7 @@ impl Run<'_, '_> {
         let image = wrote && self.config.image;
         let journal = wrote && !self.config.image;
         let writer = apply::writer(&self.config.root, self.world.systemd)?;
-        let parts = if image { &self.parts[..] } else { &[] };
+        let parts = if wrote { &self.parts[..] } else { &[] };
         apply::stage_journal(&records, op, sequence, envelope, image, journal, parts)
             .map_err(|error| format!("the settings cannot be staged: {error}"))?;
         self.world

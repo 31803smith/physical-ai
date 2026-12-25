@@ -6346,6 +6346,64 @@ fn a_part_the_lamp_has_is_recorded_its_file_written_and_it_stays() {
     }
 }
 
+/// #12862, R16b: with `LAMP_UPDATE_IMAGE` off a build carrying a part's
+/// files has a lamp with that part write them, and nothing else of the
+/// image; a v1 lamp writes none of them, records no part and says nothing
+/// of them.
+#[test]
+fn with_image_off_a_lamp_writes_its_parts_files_and_a_v1_lamp_none() {
+    for hat in [false, true] {
+        let (mut lamp, ran) = lamp_with_image();
+        lamp.config.image = false;
+        let record = lamp.root.join("var/lib/lamp-test/factory.env");
+        fs::create_dir_all(record.parent().unwrap()).unwrap();
+        if hat {
+            fs::write(&record, "HAT=v2 (PL4 wired, PL5 wired)\n").unwrap();
+        }
+        publish_image(
+            &mut lamp,
+            2,
+            vec![ImageFile {
+                variant: "hat-v2".into(),
+                ..image_file(SPEAKER, "speaker hat 2", &["speaker 1"])
+            }],
+        );
+        let outcome = lamp.round();
+        assert!(
+            matches!(outcome, Outcome::Switched(2) | Outcome::UpToDate(2)),
+            "{outcome:?} {:?}",
+            lamp.said
+        );
+        let speaker = if hat { "speaker hat 2" } else { "speaker 1" };
+        assert_eq!(lamp.read(SPEAKER), speaker);
+        assert_eq!(lamp.read(ASOUND), "asound 1");
+        assert_eq!(
+            lamp.state()["parts"],
+            if hat {
+                serde_json::json!(["hat-v2"])
+            } else {
+                serde_json::Value::Null
+            }
+        );
+        assert!(
+            !lamp.said.iter().any(|line| line.contains("image files")),
+            "{:?}",
+            lamp.said
+        );
+        assert!(
+            !lamp
+                .calls()
+                .iter()
+                .any(|call| call == "restart lamp-voice.service"),
+            "{:?}",
+            lamp.calls()
+        );
+        if !hat {
+            assert!(ran.borrow().is_empty(), "{:?}", ran.borrow());
+        }
+    }
+}
+
 #[test]
 fn with_image_off_the_images_files_are_not_written_and_that_is_said() {
     let (mut lamp, ran) = lamp_with_image();
