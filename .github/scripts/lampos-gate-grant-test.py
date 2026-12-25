@@ -267,15 +267,15 @@ class Gate(unittest.TestCase):
         self.assertEqual(len(self.uploads), 2)
         self.assertEqual(sorted(a["name"] for a in self.release["assets"]), ["lampos-rollout-r1.json", P.ASSET])
 
-    def test_a_level_18_build_only_renews_the_lamps_it_already_admits(self):
-        self.renews(18)
-
-    def test_a_level_19_build_only_renews_the_lamps_it_already_admits(self):
-        self.renews(19)
-
-    def renews(self, level):
+    def test_a_level_19_build_with_no_parts_takes_a_first_grant(self):
+        self.manifest["min_updater"] = 19
+        self.seal()
         self.dispatch()
-        self.manifest["min_updater"] = level
+        self.assertEqual(json.loads(base64.b64decode(json.loads(self.uploads[0])["authorization"]))["revision"], 1)
+
+    def test_a_level_18_build_only_renews_the_lamps_it_already_admits(self):
+        self.dispatch()
+        self.manifest["min_updater"] = 18
         self.seal()
         # The live grant, signed for these bytes while the build could still take a first one.
         fields = json.loads(base64.b64decode(json.loads(self.uploads[0])["authorization"]))
@@ -358,7 +358,7 @@ class Gate(unittest.TestCase):
 
     def test_signed_wrong_policy_and_mismatched_key(self):
         for change in (dict(sequence=21525), dict(channel="stable"), dict(files=[]),
-                       dict(files_url="https://example.org/"), dict(min_updater=19), dict(rollout_bps=10000)):
+                       dict(files_url="https://example.org/"), dict(min_updater=18), dict(rollout_bps=10000)):
             with patch.dict(self.manifest, change), self.assertRaises(ValueError):
                 self.seal()
                 self.dispatch()
